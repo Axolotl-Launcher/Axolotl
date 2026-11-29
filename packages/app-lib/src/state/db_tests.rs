@@ -4516,6 +4516,66 @@ async fn legacy_startup_imports_and_backs_up_at_long_windows_paths() {
 }
 
 #[tokio::test]
+async fn legacy_startup_imports_large_recovery_records_and_skips_task_history()
+{
+    use crate::state::store::{Handle, content_file_operations};
+
+    let temporary = tempfile::tempdir().unwrap();
+    let path = temporary.path().join("app.db");
+    let legacy = connect_app_db(&path).await.unwrap();
+    sqlx::query(
+        "INSERT INTO instances(id,path,install_stage,launcher_feature_version,name,created,modified) VALUES('example','example','installed','none','Example',0,0)",
+    )
+    .execute(&legacy)
+    .await
+    .unwrap();
+    let payload = format!(
+        r#"{{"schema_version":1,"root":"profiles/example","delete":false,"files":[],"extension":"{}"}}"#,
+        "a".repeat(16 * 1024 * 1024)
+    );
+    sqlx::query("INSERT INTO content_file_operations(instance_id,payload) VALUES('example',?)")
+        .bind(&payload)
+        .execute(&legacy)
+        .await
+        .unwrap();
+    sqlx::raw_sql(
+        "CREATE TABLE task_history(id TEXT PRIMARY KEY,instance_id TEXT,kind TEXT NOT NULL,status TEXT NOT NULL,created INTEGER NOT NULL,finished INTEGER,payload TEXT NOT NULL);
+         INSERT INTO task_history VALUES('history','example','create_instance','succeeded',0,1,'{}');",
+    )
+    .execute(&legacy)
+    .await
+    .unwrap();
+    legacy.close().await;
+    drop(legacy);
+    let original = tokio::fs::read(&path).await.unwrap();
+
+    let core = connect_at(temporary.path()).await.unwrap();
+    let (imported, committed) =
+        content_file_operations::get(&Handle::new(core.clone()), "example")
+            .await
+            .unwrap()
+            .unwrap();
+    assert!(
+        imported == payload,
+        "recovery payload changed during import"
+    );
+    assert!(!committed);
+    let archived: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM main.operation_publications WHERE kind='$legacy' AND id LIKE 'task_history:%')
+             OR EXISTS(SELECT 1 FROM main.operation_opaque WHERE kind='task_history')",
+    )
+    .fetch_one(&core)
+    .await
+    .unwrap();
+    assert!(!archived);
+    assert!(
+        tokio::fs::read(path).await.unwrap() == original,
+        "startup modified the original database"
+    );
+    core.close().await;
+}
+
+#[tokio::test]
 async fn startup_retries_pending_operation_takeover_without_opening_retired_channel()
  {
     let temporary = tempfile::tempdir().unwrap();

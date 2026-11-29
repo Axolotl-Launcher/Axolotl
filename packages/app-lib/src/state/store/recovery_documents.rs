@@ -838,8 +838,9 @@ pub(crate) async fn import_legacy_with_progress(
     if let Some(source) = &source {
         let frozen: Value =
             serde_json::from_str(include_str!("database_baseline.json"))?;
+        // The optional task archive has no recovery or file obligations.
         let tables: Vec<String> = sqlx::query_scalar(
-            "SELECT name FROM sqlite_schema WHERE type='table'",
+            "SELECT name FROM sqlite_schema WHERE type='table' AND name COLLATE NOCASE <> 'task_history'",
         )
         .fetch_all(source)
         .await?;
@@ -1480,19 +1481,6 @@ async fn capture_legacy(
         .await?;
     }
     let quoted_table = format!("\"{}\"", table.replace('"', "\"\""));
-    let size_expression = columns
-        .iter()
-        .map(|column| {
-            format!("COALESCE(length(\"{}\"),0)", column.replace('"', "\"\""))
-        })
-        .collect::<Vec<_>>()
-        .join("+");
-    let oversized:bool=sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT EXISTS(SELECT 1 FROM {quoted_table} WHERE ({size_expression})>16777216)"))).fetch_one(&mut *connection).await?;
-    if oversized {
-        return Err(invalid(
-            "Legacy operation row exceeds bounded import; original database retained",
-        ));
-    }
     let mut rows = sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT * FROM {quoted_table}"
     )))

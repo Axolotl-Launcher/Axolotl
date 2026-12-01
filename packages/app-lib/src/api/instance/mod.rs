@@ -2,6 +2,7 @@
 
 mod backup;
 mod content;
+pub mod content_baselines;
 mod core_components;
 
 mod get;

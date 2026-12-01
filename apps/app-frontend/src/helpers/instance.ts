@@ -845,6 +845,16 @@ export async function queue_content_change(
     })
 }
 
+export async function get_content_changelog_sources(
+    instanceId: string,
+): Promise<import('./content-changelog').ContentChangelogSources> {
+    return await invoke('plugin:instance|instance_get_content_changelog_sources', { instanceId })
+}
+
+export async function mark_content_baseline(instanceId: string): Promise<void> {
+    return await invoke('plugin:instance|instance_mark_content_baseline', { instanceId })
+}
+
 export async function restore_pack_member_default(
     instanceId: string,
     memberId: string,

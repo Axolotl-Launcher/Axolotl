@@ -8,20 +8,28 @@ pub(crate) async fn remove_instance(
     instance_id: &str,
     state: &State,
 ) -> crate::Result<()> {
-    remove_instance_with_policy(instance_id, state, false).await
+    remove_instance_with_policy(instance_id, state, false, false).await
 }
 
 pub(crate) async fn remove_instance_preserving_external_files(
     instance_id: &str,
     state: &State,
 ) -> crate::Result<()> {
-    remove_instance_with_policy(instance_id, state, true).await
+    remove_instance_with_policy(instance_id, state, true, false).await
+}
+
+pub(crate) async fn remove_abandoned_modpack_instance(
+    instance_id: &str,
+    state: &State,
+) -> crate::Result<()> {
+    remove_instance_with_policy(instance_id, state, false, true).await
 }
 
 async fn remove_instance_with_policy(
     instance_id: &str,
     state: &State,
     preserve_external_files: bool,
+    require_abandoned_modpack: bool,
 ) -> crate::Result<()> {
     crate::state::store::recovery_mode::ensure_writable(&state.pool)?;
     let _maintenance_guard =
@@ -32,17 +40,19 @@ async fn remove_instance_with_policy(
         )
         .into());
     }
-    crate::api::instance::begin_instance_deletion(instance_id).await?;
+    crate::api::instance::begin_instance_deletion(instance_id, state).await?;
     state.content_refresh.invalidate(instance_id).await;
-    let result = remove_instance_files_and_state(
+    let result = remove_instance_files_and_state_checked(
         instance_id,
         state,
         preserve_external_files,
+        require_abandoned_modpack,
     )
     .await;
     if let Err(error) = result {
         if let Err(cancel_error) =
-            crate::api::instance::cancel_instance_deletion(instance_id).await
+            crate::api::instance::cancel_instance_deletion(instance_id, state)
+                .await
         {
             tracing::warn!(
                 instance_id,
@@ -52,13 +62,29 @@ async fn remove_instance_with_policy(
         }
         return Err(error);
     }
-    crate::api::instance::delete_instance_backups(instance_id).await
+    crate::api::instance::delete_instance_backups(instance_id, state).await
 }
 
+#[cfg(test)]
 async fn remove_instance_files_and_state(
     instance_id: &str,
     state: &State,
     preserve_external_files: bool,
+) -> crate::Result<()> {
+    remove_instance_files_and_state_checked(
+        instance_id,
+        state,
+        preserve_external_files,
+        false,
+    )
+    .await
+}
+
+async fn remove_instance_files_and_state_checked(
+    instance_id: &str,
+    state: &State,
+    preserve_external_files: bool,
+    require_abandoned_modpack: bool,
 ) -> crate::Result<()> {
     let _synced_options_lock = state.lock_synced_options().await;
     let _instance_lock = state.lock_instance_content(instance_id).await;
@@ -85,6 +111,18 @@ async fn remove_instance_files_and_state(
             &state.directories.instances_dir(),
         )
         .await?;
+    if require_abandoned_modpack
+        && (!missing_managed_profile
+            || instance.install_stage
+                != crate::state::InstanceInstallStage::MinecraftInstalling
+            || instance.last_played.is_some()
+            || instance.submitted_time_played != 0
+            || instance.recent_time_played != 0)
+    {
+        return Err(crate::ErrorKind::InputError(
+            "The previous install still has an instance. Review it in the library before removing it and retrying the installation.".into(),
+        ).into());
+    }
     crate::state::store::compatibility::ensure_instance_supported(
         &state.pool,
         instance_id,
@@ -410,6 +448,87 @@ mod tests {
             );
             state.pool.close().await;
         }
+    }
+
+    #[tokio::test]
+    async fn failed_new_modpack_deletion_can_be_retried_without_false_receipt()
+    {
+        use crate::install::{model::*, recovery::apply_cleanup};
+
+        let (_temp, state) = state_with_one_instance().await;
+        let profile = state.directories.instances_dir().join("example");
+        let mut job = InstallJobState::new(InstallRequest::CreateModpackInstance {
+            location: crate::api::pack::install_from::CreatePackLocation::FromFile {
+                path: state.directories.config_dir.join("test.mrpack"),
+            },
+            post_install_edit: None,
+            game_dir_override: None,
+        });
+        job.target = InstallTarget::NewInstance {
+            instance_id: Some("instance".into()),
+        };
+        job.cleanup = InstallCleanup::DeleteNewInstance {
+            instance_id: Some("instance".into()),
+        };
+        sqlx::query(
+            "CREATE TRIGGER instances.reject_test_delete BEFORE DELETE ON instances
+             BEGIN SELECT RAISE(ABORT, 'test delete failure'); END"
+        ).execute(&state.pool).await.unwrap();
+
+        let error = apply_cleanup(&mut job, &state).await.unwrap_err();
+        assert!(error.to_string().contains("test delete failure"), "{error}");
+        assert!(!profile.exists());
+        assert!(!job.instance_deleted());
+        assert!(
+            instance_rows::get_instance_by_id("instance", &state.pool)
+                .await
+                .unwrap()
+                .is_some()
+        );
+        sqlx::query("DROP TRIGGER instances.reject_test_delete")
+            .execute(&state.pool)
+            .await
+            .unwrap();
+
+        apply_cleanup(&mut job, &state).await.unwrap();
+        assert!(job.instance_deleted());
+        assert!(
+            instance_rows::get_instance_by_id("instance", &state.pool)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert!(crate::state::instances::adapters::sqlite::content_sets::get_applied_content_set("instance", &state.pool).await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn abandoned_modpack_cleanup_requires_a_missing_unplayed_profile() {
+        let (_temp, state) = state_with_one_instance().await;
+        let profile = state.directories.instances_dir().join("example");
+        crate::state::instances::commands::set_instance_install_stage(
+            "instance",
+            crate::state::InstanceInstallStage::MinecraftInstalling,
+            &state.pool,
+        )
+        .await
+        .unwrap();
+
+        assert!(
+            remove_abandoned_modpack_instance("instance", &state)
+                .await
+                .is_err()
+        );
+        assert!(profile.is_dir());
+        std::fs::remove_dir(&profile).unwrap();
+        remove_abandoned_modpack_instance("instance", &state)
+            .await
+            .unwrap();
+        assert!(
+            instance_rows::get_instance_by_id("instance", &state.pool)
+                .await
+                .unwrap()
+                .is_none()
+        );
     }
 
     #[tokio::test]

@@ -391,6 +391,27 @@ pub(crate) async fn repair_pack_members_in_transaction(
     Ok(result.rows_affected() != 0)
 }
 
+pub(crate) async fn get_pack_member_for_entry_in_transaction(
+    content_set_id: &str,
+    entry_id: &str,
+    preferred_key: &str,
+    tx: &mut Transaction<'_, Sqlite>,
+) -> crate::Result<Option<PackMember>> {
+    let row = sqlx::query_as::<_, PackMemberRow>(
+        "SELECT * FROM instance_pack_members
+         WHERE content_set_id = ? AND content_entry_id = ?
+           AND member_key NOT LIKE 'shared:%'
+         ORDER BY (member_key = ?) DESC, id
+         LIMIT 1",
+    )
+    .bind(content_set_id)
+    .bind(entry_id)
+    .bind(preferred_key)
+    .fetch_optional(&mut **tx)
+    .await?;
+    row.map(TryInto::try_into).transpose()
+}
+
 pub(crate) async fn upsert_pack_member_in_transaction(
     member: &PackMember,
     tx: &mut Transaction<'_, Sqlite>,

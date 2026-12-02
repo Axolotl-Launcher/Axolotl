@@ -594,11 +594,19 @@ pub async fn job_support_details(job_id: Uuid) -> crate::Result<String> {
 pub async fn retry_job(job_id: Uuid) -> crate::Result<InstallJobSnapshot> {
     let state = State::get().await?;
     let mut job = store::get_required(job_id, &state).await?;
-    let instance = if job.state.retry_from_checkpoint {
-        current_instance_id(&job.state)
-    } else {
-        admission::request_instance(&job.state.request)
-    };
+    let pending_new_instance_cleanup = job.state.rollback_error.is_some()
+        && matches!(
+            job.state.cleanup,
+            InstallCleanup::DeleteNewInstance {
+                instance_id: Some(_)
+            }
+        );
+    let instance =
+        if job.state.retry_from_checkpoint || pending_new_instance_cleanup {
+            current_instance_id(&job.state)
+        } else {
+            admission::request_instance(&job.state.request)
+        };
     let _admission = admission::lock(&state, instance.as_deref()).await?;
     job = store::get_required(job_id, &state).await?;
     if matches!(
@@ -637,14 +645,20 @@ pub async fn retry_job(job_id: Uuid) -> crate::Result<InstallJobSnapshot> {
     }
 
     if job.state.rollback_error.is_some()
-        && job
+        && (matches!(
+            job.state.cleanup,
+            InstallCleanup::DeleteNewInstance {
+                instance_id: Some(_)
+            }
+        ) || job
             .state
             .rollback
             .as_ref()
             .and_then(|rollback| rollback.content.as_ref())
-            .is_some_and(|snapshot| snapshot.retain_original_files)
+            .is_some_and(|snapshot| snapshot.retain_original_files))
     {
         recovery::apply_cleanup(&mut job.state, &state).await?;
+        job.state.retry_from_checkpoint = false;
     }
     let resume_checkpoint = prepare_pack_retry(&mut job.state, &state).await?;
     if !resume_checkpoint {

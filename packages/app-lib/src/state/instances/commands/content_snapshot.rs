@@ -1227,10 +1227,13 @@ fn snapshot_item(
             can_change_version: present
                 && has_provider
                 && project_type != crate::state::ProjectType::Schematic,
-            can_restore_pack_default: member.is_some()
-                && (override_kind != PackMemberOverrideKind::None
-                    || materialization_state
-                        == PackMemberMaterializationState::Missing),
+            can_restore_pack_default: member.is_some_and(|member| {
+                (present && override_kind == PackMemberOverrideKind::Disabled)
+                    || (member.provider_release_id.is_some()
+                        && (override_kind != PackMemberOverrideKind::None
+                            || materialization_state
+                                == PackMemberMaterializationState::Missing))
+            }),
         },
         content,
         dependency: None,

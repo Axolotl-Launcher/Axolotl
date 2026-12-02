@@ -2003,6 +2003,7 @@ async fn record_project_files_atomic_with_plan(
         &[],
         database_permit,
         plan,
+        None,
         state,
     )
     .await
@@ -2916,6 +2917,31 @@ pub(crate) async fn record_project_files_atomic_with_permit(
     .await
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum MrpackFileSource {
+    Download,
+    Override,
+}
+
+pub(crate) async fn record_mrpack_files(
+    instance_id: &str,
+    records: &[ProjectFileRecord],
+    database_permit: tokio::sync::SemaphorePermit<'_>,
+    source: MrpackFileSource,
+    state: &State,
+) -> crate::Result<()> {
+    record_project_files_transaction(
+        instance_id,
+        records,
+        &[],
+        Some(database_permit),
+        None,
+        Some(source),
+        state,
+    )
+    .await
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn record_project_files_atomic_with_pending_completion(
     instance_id: &str,
@@ -2930,6 +2956,7 @@ async fn record_project_files_atomic_with_pending_completion(
         verified_pending,
         database_permit,
         None,
+        None,
         state,
     )
     .await
@@ -2941,11 +2968,13 @@ async fn record_project_files_transaction(
     verified_pending: &[(CurseForgeProjectId, CurseForgeFileId)],
     database_permit: Option<tokio::sync::SemaphorePermit<'_>>,
     plan: Option<&ResolveContentPlan>,
+    mrpack_source: Option<MrpackFileSource>,
     state: &State,
 ) -> crate::Result<()> {
     if records.is_empty() {
         return Ok(());
     }
+    let mrpack_overrides = mrpack_source == Some(MrpackFileSource::Override);
     let verified_artifacts = crate::resources::packs::artifacts(
         state,
         records,
@@ -2992,6 +3021,17 @@ async fn record_project_files_transaction(
     )
     .await?;
     for record in records {
+        let override_changed_file = if mrpack_overrides {
+            files::get_instance_file_by_relative_path(
+                &scope.instance.id,
+                &record.relative_path,
+                &mut *tx,
+            )
+            .await?
+            .is_none_or(|file| !file.sha1.eq_ignore_ascii_case(&record.sha1))
+        } else {
+            false
+        };
         let file_name = Path::new(&record.relative_path)
             .file_name()
             .unwrap_or_default()
@@ -3057,7 +3097,7 @@ async fn record_project_files_transaction(
                 &mut tx,
             )
             .await?;
-        } else {
+        } else if !mrpack_overrides || override_changed_file {
             crate::resources::installed::delete_installed_artifact(
                 &entry.id, &mut tx,
             )
@@ -3076,26 +3116,84 @@ async fn record_project_files_transaction(
                     )
                 },
             );
+            let existing = if mrpack_source.is_some() {
+                pack_members::get_pack_member_for_entry_in_transaction(
+                    &scope.content_set_id,
+                    &entry.id,
+                    &member_key,
+                    &mut tx,
+                )
+                .await?
+            } else {
+                None
+            };
+            let identical_override = mrpack_overrides
+                && existing.as_ref().is_some_and(|member| {
+                    member.expected_sha1.as_deref().is_some_and(|sha1| {
+                        sha1.eq_ignore_ascii_case(&record.sha1)
+                    })
+                });
+            if override_changed_file {
+                content_entries::delete_provider_refs_for_entry_in_transaction(
+                    &entry.id, &mut tx,
+                )
+                .await?;
+                content_entries::delete_dependency_edges_for_parent_in_transaction(
+                    &entry.id,
+                    &mut tx,
+                )
+                .await?;
+                content_entries::delete_update_check_for_entry_in_transaction(
+                    &entry.id, &mut tx,
+                )
+                .await?;
+            }
+            let stored_override =
+                existing.as_ref().filter(|_| identical_override);
             pack_members::upsert_pack_member_in_transaction(
                 &PackMember {
-                    id: format!("pack-member:{}", entry.id),
+                    id: existing.as_ref().map_or_else(
+                        || {
+                            if mrpack_source.is_some() {
+                                format!("pack-member:{}", uuid::Uuid::new_v4())
+                            } else {
+                                format!("pack-member:{}", entry.id)
+                            }
+                        },
+                        |member| member.id.clone(),
+                    ),
                     content_set_id: scope.content_set_id.clone(),
                     content_entry_id: Some(entry.id.clone()),
-                    member_key,
+                    member_key: existing
+                        .as_ref()
+                        .map_or(member_key, |member| member.member_key.clone()),
                     project_type: record.project_type,
                     expected_relative_path: record.relative_path.clone(),
                     provider: record
                         .provider_ref
                         .as_ref()
-                        .map(ContentProviderRef::provider),
+                        .map(ContentProviderRef::provider)
+                        .or_else(|| {
+                            stored_override.and_then(|member| member.provider)
+                        }),
                     provider_project_id: record
                         .provider_ref
                         .as_ref()
-                        .map(ContentProviderRef::database_project_id),
+                        .map(ContentProviderRef::database_project_id)
+                        .or_else(|| {
+                            stored_override.and_then(|member| {
+                                member.provider_project_id.clone()
+                            })
+                        }),
                     provider_release_id: record
                         .provider_ref
                         .as_ref()
-                        .and_then(ContentProviderRef::database_release_id),
+                        .and_then(ContentProviderRef::database_release_id)
+                        .or_else(|| {
+                            stored_override.and_then(|member| {
+                                member.provider_release_id.clone()
+                            })
+                        }),
                     required: true,
                     expected_sha1: Some(record.sha1.clone()),
                     expected_size: Some(record.size),
@@ -3104,7 +3202,9 @@ async fn record_project_files_transaction(
                         PackMemberMaterializationState::Present,
                     override_kind: if !file.enabled {
                         PackMemberOverrideKind::Disabled
-                    } else if record.source_kind == ContentSourceKind::Local {
+                    } else if !mrpack_overrides
+                        && record.source_kind == ContentSourceKind::Local
+                    {
                         PackMemberOverrideKind::Version
                     } else {
                         PackMemberOverrideKind::None
@@ -3116,6 +3216,19 @@ async fn record_project_files_transaction(
                 &mut tx,
             )
             .await?;
+            if mrpack_overrides
+                && file.enabled
+                && let Some(member) = existing.as_ref()
+                && member.override_kind != PackMemberOverrideKind::None
+            {
+                pack_members::set_pack_member_override_in_transaction(
+                    &member.id,
+                    PackMemberMaterializationState::Present,
+                    PackMemberOverrideKind::None,
+                    &mut tx,
+                )
+                .await?;
+            }
         }
         if let Some((project_id, file_id)) =
             record.provider_ref.as_ref().and_then(|provider_ref| {
@@ -4637,6 +4750,102 @@ mod tests {
     use super::*;
     use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
     use std::time::Duration;
+
+    #[tokio::test]
+    async fn mrpack_overrides_keep_the_member_and_replace_its_expected_bytes() {
+        let root = tempfile::tempdir().unwrap();
+        let directories = crate::state::DirectoryInfo {
+            settings_dir: root.path().into(),
+            config_dir: root.path().into(),
+            app_identifier: "mrpack-overrides-test".into(),
+        };
+        let pool = crate::state::store::databases::open(root.path())
+            .await
+            .unwrap();
+        let state = crate::state::test_state(directories, pool).await.unwrap();
+        let instance = crate::state::instances::commands::create_instance(
+            crate::state::instances::commands::CreateInstance {
+                name: "Overrides".into(),
+                path: None,
+                game_version: "1.21.1".into(),
+                loader: crate::state::ModLoader::Vanilla,
+                loader_version: None,
+                icon_path: None,
+                link: crate::state::InstanceLink::Unmanaged,
+                symlink_target: None,
+                game_dir_override: None,
+            },
+            &state,
+        )
+        .await
+        .unwrap();
+        let scope = resolve_content_scope(&instance.id, None, &state)
+            .await
+            .unwrap();
+        let downloaded = ProjectFileRecord {
+            relative_path: "mods/example.jar".into(),
+            sha1: "a".repeat(40),
+            size: 1,
+            project_type: ProjectType::Mod,
+            source_kind: ContentSourceKind::Local,
+            ownership_kind: ContentOwnershipKind::PackManaged,
+            provider_ref: Some(ContentProviderRef::Modrinth {
+                project_id: crate::state::ModrinthProjectId::new("abcdefgh")
+                    .unwrap(),
+                version_id: Some(
+                    crate::state::ModrinthVersionId::new("ijklmnop").unwrap(),
+                ),
+            }),
+            origin: false,
+            known_modrinth_project_id: None,
+            known_modrinth_version_id: None,
+        };
+        let mut override_record = downloaded.clone();
+        override_record.provider_ref = None;
+        override_record.sha1 = "b".repeat(40);
+        override_record.size = 2;
+        let mut original_member_id = None;
+        for (source, record) in [
+            (MrpackFileSource::Download, &downloaded),
+            (MrpackFileSource::Override, &override_record),
+            (MrpackFileSource::Override, &override_record),
+            (MrpackFileSource::Download, &downloaded),
+            (MrpackFileSource::Override, &override_record),
+        ] {
+            let permit = state.acquire_install_db_permit().await.unwrap();
+            record_mrpack_files(
+                &instance.id,
+                std::slice::from_ref(record),
+                permit,
+                source,
+                &state,
+            )
+            .await
+            .unwrap();
+            let members = pack_members::get_pack_members(
+                &scope.content_set_id,
+                &state.pool,
+            )
+            .await
+            .unwrap();
+            let [member] = members.as_slice() else {
+                panic!("expected one member: {members:?}")
+            };
+            assert_eq!(
+                &member.id,
+                original_member_id.get_or_insert_with(|| member.id.clone())
+            );
+            assert_eq!(member.member_key, "modrinth:abcdefgh:mod");
+            assert_eq!(
+                member.expected_sha1.as_deref(),
+                Some(record.sha1.as_str())
+            );
+            assert_eq!(member.expected_size, Some(record.size));
+            if source == MrpackFileSource::Override {
+                assert!(member.provider_release_id.is_none());
+            }
+        }
+    }
 
     #[test]
     fn materialization_keys_reject_case_collisions_on_insensitive_platforms() {

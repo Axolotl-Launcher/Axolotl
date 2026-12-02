@@ -1,7 +1,7 @@
 use super::model::{
-    InstallCleanup, InstallInterruptReason, InstallJobEvent,
-    InstallJobEventKind, InstallJobSnapshot, InstallJobState, InstallJobStatus,
-    InstallPhaseDetails, InstallPhaseId, InstallProgress,
+    DownloadItemStatus, InstallCleanup, InstallInterruptReason,
+    InstallJobEvent, InstallJobEventKind, InstallJobSnapshot, InstallJobState,
+    InstallJobStatus, InstallPhaseDetails, InstallPhaseId, InstallProgress,
 };
 use super::store;
 use crate::state::State;
@@ -44,7 +44,7 @@ pub async fn build_job_support_details(
 
     write_environment_details(&mut details);
     write_timeline(&mut details, &job.state.events);
-    write_content_summary(&mut details, &job.state.events);
+    write_content_summary(&mut details, &snapshot);
     write_errors(&mut details, &snapshot);
     write_raw_snapshot(&mut details, &snapshot);
     write_latest_log(&mut details, state).await;
@@ -244,42 +244,37 @@ fn timeline_event_description(event: &InstallJobEvent) -> Option<String> {
     }
 }
 
-fn write_content_summary(details: &mut String, events: &[InstallJobEvent]) {
-    let started = events.iter().rev().find_map(|event| match &event.kind {
-        InstallJobEventKind::ContentDownloadStarted { files, bytes } => {
-            Some((*files, *bytes))
-        }
-        _ => None,
-    });
-    let completed = events
+fn write_content_summary(details: &mut String, snapshot: &InstallJobSnapshot) {
+    let completed = snapshot
+        .items
         .iter()
-        .filter_map(|event| match &event.kind {
-            InstallJobEventKind::ContentFileCompleted { path, bytes } => {
-                Some((path.as_str(), *bytes))
-            }
-            _ => None,
+        .filter(|item| item.status == DownloadItemStatus::Completed)
+        .map(|item| (item.name.as_str(), item.bytes_downloaded))
+        .collect::<Vec<_>>();
+    let skipped = snapshot
+        .items
+        .iter()
+        .filter(|item| item.status == DownloadItemStatus::Skipped)
+        .map(|item| {
+            (
+                item.name.as_str(),
+                item.error.as_deref().unwrap_or_default(),
+            )
         })
         .collect::<Vec<_>>();
-    let skipped = events
+    let failed = snapshot
+        .items
         .iter()
-        .filter_map(|event| match &event.kind {
-            InstallJobEventKind::ContentFileSkipped {
-                path, reason, ..
-            } => Some((path.as_str(), reason.as_str())),
-            _ => None,
-        })
-        .collect::<Vec<_>>();
-    let failed = events
-        .iter()
-        .filter_map(|event| match &event.kind {
-            InstallJobEventKind::ContentFileFailed { path, reason, .. } => {
-                Some((path.as_str(), reason.as_str()))
-            }
-            _ => None,
+        .filter(|item| item.status == DownloadItemStatus::Failed)
+        .map(|item| {
+            (
+                item.name.as_str(),
+                item.error.as_deref().unwrap_or_default(),
+            )
         })
         .collect::<Vec<_>>();
 
-    if started.is_none()
+    if snapshot.summary.files_total.is_none()
         && completed.is_empty()
         && skipped.is_empty()
         && failed.is_empty()
@@ -289,7 +284,7 @@ fn write_content_summary(details: &mut String, events: &[InstallJobEvent]) {
 
     let _ = writeln!(details);
     let _ = writeln!(details, "Content activity");
-    if let Some((files, bytes)) = started {
+    if let Some(files) = snapshot.summary.files_total {
         let _ = writeln!(
             details,
             "Completed files: {} / {files}, skipped files: {}, failed files: {}",
@@ -297,7 +292,7 @@ fn write_content_summary(details: &mut String, events: &[InstallJobEvent]) {
             skipped.len(),
             failed.len()
         );
-        if let Some(bytes) = bytes {
+        if let Some(bytes) = snapshot.summary.bytes_total {
             let _ = writeln!(
                 details,
                 "Expected content size: {}",
@@ -733,6 +728,42 @@ mod tests {
     use crate::state::store::minecraft_users::{
         AccountType as StoredAccountType, MinecraftUserRecord,
     };
+
+    #[test]
+    fn repeated_completions_count_each_content_path_once() {
+        let mut state = InstallJobState::new(
+            super::super::model::InstallRequest::DownloadJava {
+                vendor: "test".into(),
+                version: 21,
+            },
+        );
+        for _ in 0..2 {
+            state.record_event(InstallJobEventKind::ContentDownloadStarted {
+                files: 178,
+                bytes: Some(178),
+            });
+            for index in 0..178 {
+                state.record_event(InstallJobEventKind::ContentFileCompleted {
+                    path: format!("mods/{index}.jar"),
+                    bytes: 1,
+                });
+            }
+        }
+        let job = store::InstallJobRecord {
+            id: uuid::Uuid::new_v4(),
+            instance_id: None,
+            kind: state.request.kind(),
+            status: InstallJobStatus::Failed,
+            state,
+            created: chrono::Utc::now(),
+            modified: chrono::Utc::now(),
+            finished: Some(chrono::Utc::now()),
+            dismissed: false,
+        };
+        let mut details = String::new();
+        write_content_summary(&mut details, &job.snapshot());
+        assert!(details.contains("Completed files: 178 / 178"), "{details}");
+    }
 
     async fn test_pool() -> sqlx::SqlitePool {
         let pool = sqlx::sqlite::SqlitePoolOptions::new()

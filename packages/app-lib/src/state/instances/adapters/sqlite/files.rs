@@ -216,10 +216,10 @@ pub(crate) struct UpsertInstanceFile<'a> {
     pub icon_path: Option<&'a str>,
 }
 
-pub(crate) async fn get_instance_file_by_relative_path(
+pub(crate) async fn get_instance_file_by_relative_path<'e>(
     instance_id: &str,
     relative_path: &str,
-    pool: &SqlitePool,
+    executor: impl sqlx::Executor<'e, Database = Sqlite>,
 ) -> crate::Result<Option<InstanceFile>> {
     let row = sqlx::query_as::<_, InstanceFileRow>(
         "
@@ -230,7 +230,7 @@ pub(crate) async fn get_instance_file_by_relative_path(
     )
     .bind(instance_id)
     .bind(relative_path)
-    .fetch_optional(pool)
+    .fetch_optional(executor)
     .await?;
 
     row.map(TryInto::try_into).transpose()

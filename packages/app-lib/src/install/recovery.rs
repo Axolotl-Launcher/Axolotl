@@ -399,27 +399,45 @@ pub async fn apply_cleanup(
     }
     match job_state.cleanup.clone() {
         InstallCleanup::DeleteNewInstance { instance_id } => {
-            if let Some(instance_id) = instance_id
-                && !job_state.instance_deleted()
-            {
-                let preserve_external_files = matches!(
-                    &job_state.request,
-                    InstallRequest::ImportInstance { symlink: true, .. }
-                );
-                if preserve_external_files {
-                    crate::state::remove_instance_preserving_external_files(
+            if let Some(instance_id) = instance_id {
+                let already_marked =
+                    job_state.deletion_recorded(Some(&instance_id));
+                if already_marked {
+                    if job_state.rollback_error.is_some()
+                        && matches!(
+                            &job_state.request,
+                            InstallRequest::CreateModpackInstance { .. }
+                        )
+                        && matches!(&job_state.target, InstallTarget::NewInstance { instance_id: Some(target) } if target == &instance_id)
+                    {
+                        crate::state::instances::commands::remove_abandoned_modpack_instance(
+                            &instance_id,
+                            state,
+                        ).await?;
+                    } else {
+                        return Ok(());
+                    }
+                } else {
+                    let preserve_external_files = matches!(
+                        &job_state.request,
+                        InstallRequest::ImportInstance { symlink: true, .. }
+                    );
+                    if preserve_external_files {
+                        crate::state::remove_instance_preserving_external_files(
                         &instance_id,
                         state,
                     )
                     .await?;
-                } else {
-                    crate::state::remove_instance(&instance_id, state).await?;
+                    } else {
+                        crate::state::remove_instance(&instance_id, state)
+                            .await?;
+                    }
+                    job_state.record_event(
+                        InstallJobEventKind::TargetInstanceDeleted {
+                            instance_id: instance_id.clone(),
+                        },
+                    );
                 }
-                job_state.record_event(
-                    InstallJobEventKind::TargetInstanceDeleted {
-                        instance_id: instance_id.clone(),
-                    },
-                );
                 if let Err(error) =
                     emit_instance(&instance_id, InstancePayloadType::Removed)
                         .await

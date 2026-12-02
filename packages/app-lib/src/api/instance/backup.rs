@@ -2680,10 +2680,10 @@ pub async fn instance_delete_summary(
 
 pub(crate) async fn delete_instance_backups(
     instance_id: &str,
+    state: &State,
 ) -> crate::Result<()> {
-    let state = State::get().await?;
     let _repository_guard = REPOSITORY_LOCK.lock().await;
-    let Some((repository, pool)) = open_repository(&state, false).await? else {
+    let Some((repository, pool)) = open_repository(state, false).await? else {
         return Ok(());
     };
     delete_snapshots_in_pool(&repository, &pool, None, Some(instance_id))
@@ -2702,10 +2702,10 @@ pub(crate) async fn delete_instance_backups(
 
 pub(crate) async fn begin_instance_deletion(
     instance_id: &str,
+    state: &State,
 ) -> crate::Result<()> {
-    let state = State::get().await?;
     let _repository_guard = REPOSITORY_LOCK.lock().await;
-    let Some((_, pool)) = open_repository(&state, false).await? else {
+    let Some((_, pool)) = open_repository(state, false).await? else {
         return Ok(());
     };
     sqlx::query(
@@ -2723,10 +2723,10 @@ pub(crate) async fn begin_instance_deletion(
 
 pub(crate) async fn cancel_instance_deletion(
     instance_id: &str,
+    state: &State,
 ) -> crate::Result<()> {
-    let state = State::get().await?;
     let _repository_guard = REPOSITORY_LOCK.lock().await;
-    let Some((_, pool)) = open_repository(&state, false).await? else {
+    let Some((_, pool)) = open_repository(state, false).await? else {
         return Ok(());
     };
     sqlx::query("DELETE FROM pending_instance_deletions WHERE instance_id = ?")

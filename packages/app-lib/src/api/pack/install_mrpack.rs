@@ -321,11 +321,11 @@ async fn persist_modpack_record_batch(
         }
         permit = state.acquire_install_db_permit() => permit?,
     };
-    crate::state::instances::commands::record_project_files_atomic_with_permit(
+    crate::state::instances::commands::record_mrpack_files(
         instance_id,
         &records,
-        &[],
-        Some(database_permit),
+        database_permit,
+        crate::state::instances::commands::MrpackFileSource::Download,
         &state,
     )
     .await
@@ -1225,12 +1225,40 @@ pub(crate) async fn install_zipped_mrpack_files_with_reporter(
         num_files,
         content_total_bytes,
     };
+    let mut manifest_destinations = HashMap::new();
+    let mut resolved_destinations = HashMap::new();
+    let path_key = crate::state::instances::commands::materialization_path_key;
     for file in &pack.files {
+        let destination = content_context.resolve_install_path(file);
         io::join_within_root(
             &content_context.instance_full_path,
-            &content_context.resolve_install_path(file),
+            &destination,
         )?;
+        manifest_destinations
+            .insert(path_key(file.path.as_str()), destination.clone());
+        resolved_destinations.insert(path_key(&destination), destination);
     }
+    let override_specs = resolve_override_targets(
+        override_specs
+            .into_iter()
+            .map(|mut spec| {
+                let key = path_key(&spec.relative_path);
+                if let Some(destination) = resolved_destinations
+                    .get(&key)
+                    .or_else(|| manifest_destinations.get(&key))
+                {
+                    spec.target_path = io::safe_relative_join(
+                        &instance_full_path,
+                        destination,
+                    )?;
+                    spec.relative_path.clone_from(destination);
+                }
+                Ok(spec)
+            })
+            .collect::<crate::Result<Vec<_>>>()?,
+        &client_overrides_prefix,
+        cfg!(any(target_os = "windows", target_os = "macos")),
+    )?;
     let skipped_missing_content_paths = Arc::new(
         reporter
             .current_state()
@@ -2208,11 +2236,11 @@ pub(crate) async fn install_zipped_mrpack_files_with_reporter(
             permit = state.acquire_install_db_permit() => permit?,
         };
         let record_result =
-            crate::state::instances::commands::record_project_files_atomic_with_permit(
+            crate::state::instances::commands::record_mrpack_files(
                 &instance_id,
                 &override_records,
-                &[],
-                Some(database_permit),
+                database_permit,
+                crate::state::instances::commands::MrpackFileSource::Override,
                 state,
             )
             .await;

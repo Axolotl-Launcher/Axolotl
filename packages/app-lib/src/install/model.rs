@@ -1794,12 +1794,21 @@ impl InstallJobState {
     }
 
     pub fn instance_deleted(&self) -> bool {
-        self.events.iter().any(|event| {
-            matches!(
-                event.kind,
-                InstallJobEventKind::TargetInstanceDeleted { .. }
-            )
-        })
+        self.deletion_recorded(None)
+    }
+
+    pub(crate) fn deletion_recorded(&self, instance_id: Option<&str>) -> bool {
+        self.events
+            .iter()
+            .rev()
+            .take_while(|event| {
+                !matches!(event.kind, InstallJobEventKind::JobQueued { .. })
+            })
+            .any(|event| matches!(
+                &event.kind,
+                InstallJobEventKind::TargetInstanceDeleted { instance_id: target }
+                    if instance_id.is_none_or(|id| id == target)
+            ))
     }
 
     pub fn provider(&self) -> InstallJobProvider {

@@ -1,6 +1,6 @@
-//! The exit barrier (spec §8.6). Every `ExitRequested` starts a pass, so an
-//! exit interrupted earlier never leaves a stale one behind. Steps 1–5 run in
-//! `ExitRequested`, steps 6–7 in `Exit`:
+//! The exit barrier (spec §8.6). An ordinary close starts the barrier on a
+//! worker before requesting the native exit. Tauri's restart and direct Exit
+//! events use the event handlers when native shutdown has already begun:
 //!
 //! 1. arm `EXIT_DEADLINE_MS` with the cap this exit deserves and reset
 //!    `POOL_CLOSED`;
@@ -89,6 +89,15 @@ static POOL_CLOSED: AtomicBool = AtomicBool::new(false);
 /// The re-entrancy guard: set while one barrier runs.
 static EXIT_RUNNING: AtomicBool = AtomicBool::new(false);
 static WATCHDOG_STARTED: AtomicBool = AtomicBool::new(false);
+static PREPARED_EXIT: AtomicBool = AtomicBool::new(false);
+
+pub fn allow_prepared_exit() {
+    PREPARED_EXIT.store(true, Ordering::Release);
+}
+
+pub fn prepared_exit_allowed() -> bool {
+    PREPARED_EXIT.load(Ordering::Acquire)
+}
 /// Whether any barrier pass has run for this process. A macOS Quit reaches
 /// `RunEvent::Exit` without `ExitRequested`; the exit handler uses this to run
 /// the missing steps once.

@@ -735,7 +735,7 @@ fn handle_menu_event(app: &AppHandle, id: &str) {
                 }
             });
         }
-        "quit" => app.exit(0),
+        "quit" => crate::request_launcher_exit(app, 0),
         instance_id if instance_id.starts_with(LAUNCH_INSTANCE_PREFIX) => {
             let instance_id = instance_id
                 .trim_start_matches(LAUNCH_INSTANCE_PREFIX)

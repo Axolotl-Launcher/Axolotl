@@ -608,8 +608,47 @@ async fn exit_app(app: tauri::AppHandle, force: bool) -> api::Result<()> {
         }
         theseus::instance::interrupt_active_backup_operations().await?;
     }
-    app.exit(0);
+    request_launcher_exit(&app, 0);
     Ok(())
+}
+
+fn request_launcher_exit(app: &tauri::AppHandle, code: i32) {
+    if exit_barrier::prepared_exit_allowed() {
+        return;
+    }
+    let update_pending = update_is_pending(app);
+    let intent = if update_pending {
+        exit_barrier::ExitIntent::Update
+    } else {
+        exit_barrier::ExitIntent::Exit
+    };
+    let Some(pass) = exit_barrier::begin_with(
+        exit_barrier::now_millis(),
+        exit_barrier::cap_for(intent),
+    ) else {
+        return;
+    };
+    exit_barrier::watch_hard_cap();
+    let app = app.clone();
+    std::thread::spawn(move || {
+        run_exit_steps(&app);
+        if !update_pending {
+            exit_barrier::mark_pool_closed();
+            finish_database_session();
+        }
+        exit_barrier::allow_prepared_exit();
+        drop(pass);
+        app.exit(code);
+    });
+}
+
+fn finish_database_session() {
+    if let Some(state) = State::get_if_initialized()
+        && let Err(error) =
+            tauri::async_runtime::block_on(state.finish_database_session())
+    {
+        tracing::warn!(%error, "Could not record a clean database shutdown");
+    }
 }
 
 impl exit_barrier::Restarter for tauri::AppHandle {
@@ -676,9 +715,9 @@ fn update_is_pending(_app: &tauri::AppHandle) -> bool {
     false
 }
 
-/// Steps 2–5 of the exit barrier. `ExitRequested` normally runs this; a macOS
-/// Quit reaches `RunEvent::Exit` without that event, so the exit handler runs
-/// it once when no pass has happened.
+/// Steps 2–5 of the exit barrier. Ordinary closes run them before native exit.
+/// The event handlers cover a Tauri restart and a macOS Quit that reaches
+/// `RunEvent::Exit` directly.
 fn run_exit_steps(app: &tauri::AppHandle) {
     // Stop the debounced retry before the bounded exit flush: otherwise it
     // could wake during database shutdown or the installer and start an
@@ -1209,9 +1248,8 @@ fn main() {
                 #[cfg_attr(not(feature = "updater"), allow(unused_mut))]
                 let mut restart_after_update = false;
 
-                // Steps 1–5 of the exit barrier (`exit_barrier`). Every
-                // ExitRequested starts a pass; its intent selects the cap that
-                // pass and steps 6–7 get.
+                // Let the native event loop continue while ordinary shutdown
+                // work runs. Tauri handles the final prepared request normally.
                 if let tauri::RunEvent::ExitRequested { code, api, .. } = &event {
                     if lightweight_mode::prevent_implicit_tray_exit(app, *code) {
                         tracing::debug!("Keeping launcher alive after an implicit tray window exit request");
@@ -1219,22 +1257,20 @@ fn main() {
                         return;
                     }
                     tracing::debug!(?code, "Launcher process exit requested");
-                    let restart_requested = matches!(
-                        &event,
-                        tauri::RunEvent::ExitRequested {
-                            code: Some(code),
-                            ..
-                        } if *code == tauri::RESTART_EXIT_CODE
-                    );
-                    // The updater's elevation prompt is a wait by design; an
-                    // update must not be lost because steps 1–5 used the cap.
-                    let pending_update = update_is_pending(app);
-                    let intent = if pending_update {
+                    if exit_barrier::prepared_exit_allowed() {
+                        return;
+                    }
+                    if *code != Some(tauri::RESTART_EXIT_CODE) {
+                        api.prevent_exit();
+                        request_launcher_exit(app, code.unwrap_or(0));
+                        return;
+                    }
+                    // Tauri restart requests cannot be intercepted with
+                    // prevent_exit(). A pending installer keeps its own budget.
+                    let intent = if update_is_pending(app) {
                         exit_barrier::ExitIntent::Update
-                    } else if restart_requested {
-                        exit_barrier::ExitIntent::Restart
                     } else {
-                        exit_barrier::ExitIntent::Exit
+                        exit_barrier::ExitIntent::Restart
                     };
                     let pass = exit_barrier::begin_with(
                         exit_barrier::now_millis(),
@@ -1355,12 +1391,11 @@ fn main() {
                 // Steps 6–7 of the exit barrier.
                 if matches!(&event, tauri::RunEvent::Exit) {
                     tracing::debug!("Finishing launcher database session on process exit");
+                    let database_already_closed = exit_barrier::pool_closed();
                     exit_barrier::finish_exit(
                         || {
-                            if let Some(state) = State::get_if_initialized()
-                                && let Err(error) = tauri::async_runtime::block_on(state.finish_database_session())
-                            {
-                                tracing::warn!(%error, "Could not record a clean database shutdown");
+                            if !database_already_closed {
+                                finish_database_session();
                             }
                         },
                         restart_after_update,

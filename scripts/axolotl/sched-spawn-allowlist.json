@@ -504,6 +504,15 @@
       ]
     },
     {
+      "file": "apps/app/src/main.rs",
+      "form": "std::thread::spawn",
+      "count": 1,
+      "reason": "A single exit coordinator waits for launcher shutdown work off the native UI thread, letting WebKit and native window events finish before the final exit request.",
+      "sites": [
+        "request_launcher_exit: std::thread::spawn(move || {"
+      ]
+    },
+    {
       "file": "apps/app/src/exit_barrier.rs",
       "form": "std::thread::spawn",
       "count": 1,

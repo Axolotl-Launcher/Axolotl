@@ -545,7 +545,7 @@ where
             exclusions.push("resource-identities".into());
         }
         copy_regular(&settings_dir.join(layout::INSTALLATION), &staging.join(layout::INSTALLATION)).await?;
-        super::recovery_documents::backup(&staging.join("system.db"),&staging).await?;
+        super::recovery_documents::backup(&staging.join("system.db"), &staging, settings_dir).await?;
         let mut absent_authorities = backup_independent_files(settings_dir,&staging).await?;
         absent_authorities.extend(absent_settings);
         capture_missing_authorities(settings_dir, &staging, &mut exclusions, &mut absent_authorities).await?;

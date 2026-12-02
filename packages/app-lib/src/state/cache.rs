@@ -448,7 +448,14 @@ pub enum ReleaseChannel {
 }
 
 impl ReleaseChannel {
-    pub fn key(self) -> &'static str {
+    pub(crate) const PERSISTED_KEYS: [&str; 4] = [
+        Self::Release.key(),
+        Self::Beta.key(),
+        Self::Alpha.key(),
+        "all",
+    ];
+
+    pub const fn key(self) -> &'static str {
         match self {
             Self::Release => "release",
             Self::Beta => "beta",

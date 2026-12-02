@@ -556,7 +556,8 @@ where
         && (!matches!(
             row.launcher_feature_version.as_str(),
             "none" | "migrated_server_last_play_time" | "migrated_launch_hooks"
-        ) || !matches!(row.update_channel.as_str(), "release" | "beta"))
+        ) || !ReleaseChannel::PERSISTED_KEYS
+            .contains(&row.update_channel.as_str()))
     {
         return Err(crate::ErrorKind::InputError(format!(
             "Instance {} uses an unsupported persistent format",
@@ -627,7 +628,8 @@ where
         && (!matches!(
             row.launcher_feature_version.as_str(),
             "none" | "migrated_server_last_play_time" | "migrated_launch_hooks"
-        ) || !matches!(row.update_channel.as_str(), "release" | "beta"))
+        ) || !ReleaseChannel::PERSISTED_KEYS
+            .contains(&row.update_channel.as_str()))
     {
         return Err(crate::ErrorKind::InputError(format!(
             "Instance {} uses an unsupported persistent format",

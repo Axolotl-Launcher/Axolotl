@@ -1,6 +1,7 @@
 //! Unsupported persistent data is opaque, not absent. Reads may omit it, but
 //! mutation and collection cleanup must not consume its recovery information.
 
+use crate::state::ReleaseChannel;
 use sqlx::{Executor, Sqlite, SqliteConnection, SqlitePool};
 use std::collections::HashSet;
 
@@ -13,8 +14,11 @@ const SOURCES: &str = "'local','curseforge','mcarchive','modrinth_modpack','serv
 
 fn unsupported(id: &str) -> String {
     let artifact = unsupported_protocol("j.artifact", None);
+    let channels = ReleaseChannel::PERSISTED_KEYS
+        .map(|channel| format!("'{channel}'"))
+        .join(",");
     format!(
-        "EXISTS(SELECT 1 FROM instances i WHERE i.id={id} AND (i.install_stage NOT IN ({STAGES}) OR i.launcher_feature_version NOT IN ({FEATURES}) OR i.update_channel NOT IN ('release','beta'))) OR EXISTS(SELECT 1 FROM instance_loader_components c WHERE c.instance_id={id} AND (c.kind NOT IN ({COMPONENTS}) OR c.role NOT IN ('primary','adjunct'))) OR EXISTS(SELECT 1 FROM instance_content_sets c WHERE c.instance_id={id} AND (c.loader NOT IN ({LOADERS}) OR c.source_kind NOT IN ({SOURCES}) OR c.status NOT IN ('available','installing','stale','missing_files'))) OR EXISTS(SELECT 1 FROM instance_content_provider_refs r JOIN instance_content_entries e ON e.id=r.content_entry_id WHERE e.instance_id={id} AND r.provider NOT IN ('modrinth','curseforge','mcarchive','local')) OR EXISTS(SELECT 1 FROM instance_content_entries e WHERE e.instance_id={id} AND (e.project_type NOT IN ('mod','datapack','resourcepack','shader','shaderpack','schematic','world_save') OR e.source_kind NOT IN ({SOURCES}) OR e.ownership_kind NOT IN ('pack_managed','user_added','local_discovered') OR e.server_requirement NOT IN ('required','optional','unsupported','unknown') OR e.client_requirement NOT IN ('required','optional','unsupported','unknown'))) OR EXISTS(SELECT 1 FROM resource_installed_artifacts j JOIN instance_content_entries e ON e.id=j.entry_id WHERE e.instance_id={id} AND ({artifact}))"
+        "EXISTS(SELECT 1 FROM instances i WHERE i.id={id} AND (i.install_stage NOT IN ({STAGES}) OR i.launcher_feature_version NOT IN ({FEATURES}) OR i.update_channel NOT IN ({channels}))) OR EXISTS(SELECT 1 FROM instance_loader_components c WHERE c.instance_id={id} AND (c.kind NOT IN ({COMPONENTS}) OR c.role NOT IN ('primary','adjunct'))) OR EXISTS(SELECT 1 FROM instance_content_sets c WHERE c.instance_id={id} AND (c.loader NOT IN ({LOADERS}) OR c.source_kind NOT IN ({SOURCES}) OR c.status NOT IN ('available','installing','stale','missing_files'))) OR EXISTS(SELECT 1 FROM instance_content_provider_refs r JOIN instance_content_entries e ON e.id=r.content_entry_id WHERE e.instance_id={id} AND r.provider NOT IN ('modrinth','curseforge','mcarchive','local')) OR EXISTS(SELECT 1 FROM instance_content_entries e WHERE e.instance_id={id} AND (e.project_type NOT IN ('mod','datapack','resourcepack','shader','shaderpack','schematic','world_save') OR e.source_kind NOT IN ({SOURCES}) OR e.ownership_kind NOT IN ('pack_managed','user_added','local_discovered') OR e.server_requirement NOT IN ('required','optional','unsupported','unknown') OR e.client_requirement NOT IN ('required','optional','unsupported','unknown'))) OR EXISTS(SELECT 1 FROM resource_installed_artifacts j JOIN instance_content_entries e ON e.id=j.entry_id WHERE e.instance_id={id} AND ({artifact}))"
     )
 }
 
@@ -328,6 +332,28 @@ mod tests {
             assert!(unsupported_instances(&pool).await.unwrap().is_empty());
         }
         sqlx::query("INSERT INTO instance_content_sets(id,instance_id,name,source_kind,status,game_version,loader,created,modified) VALUES('set','instance','test','local','available','1.21','vanilla',0,0)").execute(&pool).await.unwrap();
+        for channel in ["beta", "alpha", "all", "release"] {
+            let mut tx = pool.begin().await.unwrap();
+            sqlx::query("UPDATE instances SET update_channel=?")
+                .bind(channel)
+                .execute(&mut *tx)
+                .await
+                .unwrap();
+            sqlx::query("UPDATE instance_content_sets SET modified=modified+1")
+                .execute(&mut *tx)
+                .await
+                .unwrap();
+            tx.commit().await.unwrap();
+            assert!(unsupported_instances(&pool).await.unwrap().is_empty());
+            assert_eq!(
+                instance_rows::get_instance_by_id("instance", &pool)
+                    .await
+                    .unwrap()
+                    .unwrap()
+                    .update_channel,
+                crate::state::ReleaseChannel::from_key(channel),
+            );
+        }
         for loader in [
             ModLoader::Vanilla,
             ModLoader::Forge,
@@ -436,6 +462,78 @@ mod tests {
                 .unwrap();
             assert!(unsupported_instances(&pool).await.unwrap().is_empty());
         }
+    }
+
+    #[tokio::test]
+    async fn instance_edit_round_trips_alpha_and_preserves_an_unknown_channel()
+    {
+        use crate::state::instances::commands::{
+            AppliedContentSetPatch, EditInstance, InstanceLaunchOverridesPatch,
+            edit_instance, get_instance_metadata,
+        };
+
+        let temporary = tempfile::tempdir().unwrap();
+        let pool = databases::open(temporary.path()).await.unwrap();
+        instance(&pool, "instance", "installed").await;
+        sqlx::raw_sql(
+            "INSERT INTO instance_content_sets(id,instance_id,name,source_kind,status,game_version,loader,created,modified) VALUES('set','instance','test','local','available','1.21','vanilla',0,0);
+             UPDATE instances SET applied_content_set_id='set' WHERE id='instance';",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        for channel in [ReleaseChannel::Alpha, ReleaseChannel::Release] {
+            edit_instance(
+                "instance",
+                EditInstance {
+                    update_channel: Some(channel),
+                    launch_overrides: Some(
+                        InstanceLaunchOverridesPatch::default(),
+                    ),
+                    content_set_patch: Some(AppliedContentSetPatch {
+                        protocol_version: Some(None),
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                },
+                &pool,
+            )
+            .await
+            .unwrap();
+            assert_eq!(
+                get_instance_metadata("instance", &pool)
+                    .await
+                    .unwrap()
+                    .unwrap()
+                    .instance
+                    .update_channel,
+                channel
+            );
+            assert_eq!(
+                instance_rows::get_instance_by_path("instance", &pool)
+                    .await
+                    .unwrap()
+                    .unwrap()
+                    .update_channel,
+                channel
+            );
+            assert!(unsupported_instances(&pool).await.unwrap().is_empty());
+        }
+
+        sqlx::query("UPDATE instances SET update_channel='future-channel' WHERE id='instance'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert!(unsupported_instance(&pool, "instance").await.unwrap());
+        assert!(get_instance_metadata("instance", &pool).await.is_err());
+        assert!(
+            sqlx::query("UPDATE instances SET update_channel='release' WHERE id='instance'")
+                .execute(&pool)
+                .await
+                .is_err()
+        );
+        pool.close().await;
     }
 
     #[tokio::test]

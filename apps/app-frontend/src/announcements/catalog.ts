@@ -30,6 +30,85 @@ export const ANNOUNCEMENT_CHANGE_TYPES: readonly AnnouncementChangeType[] = [
 
 export const launcherAnnouncements: readonly LauncherAnnouncement[] = [
     {
+        id: 'launcher-1.11.3',
+        version: '1.11.3',
+        publishedAt: '2026-12-02',
+        title: {
+            'en-US': 'Axolotl Launcher 1.11.3',
+            'zh-CN': 'Axolotl Launcher 1.11.3',
+        },
+        changes: {
+            added: [
+                {
+                    'en-US': 'Added support for custom relay addresses in RedStone Online 2.1.',
+                    'zh-CN': 'RedStone Online 2.1 新增自定义中继地址支持。',
+                },
+                {
+                    'en-US':
+                        'Added a way to review and dismiss unavailable recovery history from storage settings.',
+                    'zh-CN': '存储设置新增查看和清除不可用恢复历史提示的功能。',
+                },
+            ],
+            changed: [
+                {
+                    'en-US': 'Updated the multiplayer integration to RedStone Online 2.1.',
+                    'zh-CN': '将联机集成更新至 RedStone Online 2.1。',
+                },
+                {
+                    'en-US':
+                        'Improved storage analysis with progress reporting and cancellation during metadata analysis.',
+                    'zh-CN': '优化存储分析，读取文件信息时也会显示进度并支持取消。',
+                },
+                {
+                    'en-US':
+                        'Improved content update checks by reusing cached results after unrelated instance edits.',
+                    'zh-CN': '优化内容更新检查，在实例发生无关修改后复用已有检查结果。',
+                },
+                {
+                    'en-US':
+                        'Improved launcher shutdown responsiveness by moving ordinary shutdown work off the interface thread.',
+                    'zh-CN': '优化启动器退出响应，将常规退出工作移至界面线程之外。',
+                },
+            ],
+            fixed: [
+                {
+                    'en-US':
+                        'Fixed recovery history paths becoming unusable after launcher data was moved or copied.',
+                    'zh-CN': '修复移动或复制启动器数据后，恢复历史路径无法使用的问题。',
+                },
+                {
+                    'en-US':
+                        'Fixed missing or unreadable recovery history not being clearly reported in storage settings.',
+                    'zh-CN': '修复恢复历史缺失或无法读取时，存储设置中提示不明确的问题。',
+                },
+                {
+                    'en-US': 'Fixed stale managed instance profiles not being removed safely.',
+                    'zh-CN': '修复无法安全移除过期托管实例配置的问题。',
+                },
+                {
+                    'en-US':
+                        'Fixed linked PCL instances not rediscovering their version manifests after the version directory moved.',
+                    'zh-CN': '修复关联的 PCL 实例在版本目录移动后，无法重新找到版本配置的问题。',
+                },
+                {
+                    'en-US':
+                        'Fixed world datapacks becoming unavailable for deletion while content scans were running.',
+                    'zh-CN': '修复内容扫描期间无法删除世界数据包的问题。',
+                },
+                {
+                    'en-US':
+                        'Fixed the alpha update channel being rejected when processing instance settings.',
+                    'zh-CN': '修复处理实例设置时拒绝 alpha 更新通道的问题。',
+                },
+                {
+                    'en-US':
+                        'Fixed the back-to-top button overlapping pagination controls on browse pages.',
+                    'zh-CN': '修复浏览页面的返回顶部按钮遮挡分页控件的问题。',
+                },
+            ],
+        },
+    },
+    {
         id: 'launcher-1.11.2',
         version: '1.11.2',
         publishedAt: '2026-11-28',

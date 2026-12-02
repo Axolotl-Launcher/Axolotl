@@ -122,7 +122,7 @@ async fn remove_instance_files_and_state(
                     "Direct instance link metadata is incomplete".to_string(),
                 )
             })?
-            .version_dir()
+            .stored_version_dir()
     } else if let Some(game_dir_override) = instance
         .game_dir_override
         .as_deref()

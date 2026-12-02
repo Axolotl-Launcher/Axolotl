@@ -356,14 +356,33 @@ impl DirectLinkedLaunch {
         self.assets_dir().join("log_configs")
     }
 
-    pub(crate) fn version_dir(&self) -> PathBuf {
+    pub(crate) fn stored_version_dir(&self) -> PathBuf {
         self.version_json
             .as_deref()
             .and_then(Path::parent)
-            .map(Path::to_path_buf)
-            .unwrap_or_else(|| {
-                self.dot_minecraft.join("versions").join(&self.version_id)
-            })
+            .map_or_else(
+                || self.dot_minecraft.join("versions").join(&self.version_id),
+                Path::to_owned,
+            )
+    }
+
+    pub(crate) fn version_dir(&self) -> PathBuf {
+        let stored = self.stored_version_dir();
+        if matches!(
+            self.dialect,
+            LinkedLauncherDialect::Pcl | LinkedLauncherDialect::PclCe
+        ) && self
+            .version_json
+            .as_deref()
+            .is_some_and(|path| matches!(path.try_exists(), Ok(false)))
+        {
+            let conventional =
+                self.dot_minecraft.join("versions").join(&self.version_id);
+            if conventional != stored && conventional.is_dir() {
+                return conventional;
+            }
+        }
+        stored
     }
 
     pub(crate) fn client_jar(&self, jar_id: &str) -> PathBuf {

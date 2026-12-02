@@ -4046,6 +4046,12 @@
   "app.instance.launch-instance": {
     "message": "启动实例"
   },
+  "app.instance.linked-directory-unavailable": {
+    "message": "关联目录不可用"
+  },
+  "app.instance.linked-directory-unavailable-help": {
+    "message": "请恢复 Minecraft 目录或在启动器设置中更新目录位置。"
+  },
   "app.instance.linked-to": {
     "message": "关联到"
   },

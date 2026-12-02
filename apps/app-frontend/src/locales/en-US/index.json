@@ -4046,6 +4046,12 @@
   "app.instance.launch-instance": {
     "message": "Launch instance"
   },
+  "app.instance.linked-directory-unavailable": {
+    "message": "Linked folder unavailable"
+  },
+  "app.instance.linked-directory-unavailable-help": {
+    "message": "Restore the Minecraft folder or update its location in launcher settings."
+  },
   "app.instance.linked-to": {
     "message": "Linked to"
   },

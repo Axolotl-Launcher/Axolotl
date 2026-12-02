@@ -658,12 +658,26 @@ fn resolve_pcl_json(
         }
     }
 
-    let path = match version_json {
-        Some(path) => path.to_path_buf(),
-        None if dialect == LinkedLauncherDialect::PclCe => {
-            pcl_ce_json::discover(&root.join("versions").join(version_id))?
+    let path = match version_json.map(|path| (path, path.try_exists())) {
+        Some((path, Ok(true))) => path.to_path_buf(),
+        Some((path, Err(error))) => {
+            return Err(crate::ErrorKind::FSError(format!(
+                "Failed to read local version JSON {}: {error}",
+                path.display()
+            ))
+            .into());
         }
-        None => discover_version_json(root, version_id)?,
+        _ => {
+            let version_dir = root.join("versions").join(version_id);
+            let discovered = if dialect == LinkedLauncherDialect::PclCe {
+                pcl_ce_json::discover(&version_dir)
+            } else {
+                discover_version_json(root, version_id)
+            };
+            discovered.map_err(|error| crate::ErrorKind::LauncherError(format!(
+                "Cannot load Minecraft version {version_id} from {}. Repair the instance in PCL or update the linked folder. {error}", version_dir.display()
+            )))?
+        }
     };
     let mut child = if dialect == LinkedLauncherDialect::PclCe {
         pcl_ce_json::read(&path)?
@@ -2152,6 +2166,35 @@ mod tests {
         lite.as_object_mut().unwrap().remove("jar");
         lite["logging"] = Value::Null;
         assert_eq!(load(&lite, LinkedLauncherDialect::PclCe).main_class, None);
+    }
+
+    #[test]
+    fn pcl_rediscovers_a_missing_recorded_manifest_under_the_linked_root() {
+        let original = tempdir().unwrap();
+        let root = tempdir().unwrap();
+        let minecraft = root
+            .path()
+            .join("PCL \u{6d4b}\u{8bd5}\u{5b9e}\u{4f8b}")
+            .join(".minecraft");
+        write_json(
+            &minecraft,
+            "demo",
+            "demo.json",
+            json!({"id":"demo", "mainClass":"demo.Main"}),
+        );
+        let stale = original.path().join("versions/demo/demo.json");
+        let loaded = load_version_for_dialect(
+            &minecraft,
+            "demo",
+            Some(&stale),
+            LinkedLauncherDialect::Pcl,
+        )
+        .unwrap();
+        assert_eq!(loaded.main_class.as_deref(), Some("demo.Main"));
+        assert_eq!(
+            loaded.manifest_paths.last(),
+            Some(&minecraft.join("versions/demo/demo.json"))
+        );
     }
 
     #[test]

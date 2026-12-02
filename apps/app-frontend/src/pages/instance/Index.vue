@@ -125,6 +125,12 @@
                             v-if="instance?.symlink_target && symlinkWarning.isHidden.value"
                             class="w-1.5 h-1.5 rounded-full bg-surface-5"
                         ></div>
+                        <Badge
+                            v-if="unavailableLinkedInstanceId === instance.id"
+                            v-tooltip="formatMessage(messages.linkedDirectoryUnavailableHelp)"
+                            color="orange"
+                            :type="formatMessage(messages.linkedDirectoryUnavailable)"
+                        />
                         <SymlinkInstanceWarning
                             v-if="instance?.symlink_target && symlinkWarning.isHidden.value"
                             :symlink-target="instance.symlink_target"
@@ -179,6 +185,11 @@
                         </Button>
                         <Button
                             v-else-if="playing === false && loading === false && !isServerInstance"
+                            v-tooltip="
+                                unavailableLinkedInstanceId === instance.id
+                                    ? formatMessage(messages.linkedDirectoryUnavailableHelp)
+                                    : undefined
+                            "
                             type="colored"
                             color="brand"
                             size="xl"
@@ -494,6 +505,14 @@ const props = defineProps<{
 const { formatMessage } = useVIntl()
 
 const messages = defineMessages({
+    linkedDirectoryUnavailable: {
+        id: 'app.instance.linked-directory-unavailable',
+        defaultMessage: 'Linked folder unavailable',
+    },
+    linkedDirectoryUnavailableHelp: {
+        id: 'app.instance.linked-directory-unavailable-help',
+        defaultMessage: 'Restore the Minecraft folder or update its location in launcher settings.',
+    },
     instanceNotFound: {
         id: 'app.instance.not-found',
         defaultMessage: 'This instance is no longer available.',
@@ -564,6 +583,7 @@ function cachedInstance(instanceId: string) {
 retainInstanceView(computed(() => instanceKeys.detail(props.id)))
 const instance = ref<GameInstance>(cachedInstance(props.id))
 const instancePending = ref(!instance.value)
+const unavailableLinkedInstanceId = ref<string | null>(null)
 const instanceId = computed(() => instance.value?.id)
 const postUpgradeNoticeQuery = usePostUpgradeNotice(() => instance.value?.id ?? props.id)
 const postUpgradeNotice = computed(() => postUpgradeNoticeQuery.data.value ?? null)
@@ -688,6 +708,18 @@ async function fetchInstance() {
         nextInstance,
     )
     activeInstanceId.value = nextInstance?.id
+    if (nextInstance.linked_dot_minecraft) {
+        void get_full_path(requestedId).then(
+            () => {
+                if (isCurrent()) unavailableLinkedInstanceId.value = null
+            },
+            () => {
+                if (isCurrent()) unavailableLinkedInstanceId.value = requestedId
+            },
+        )
+    } else {
+        unavailableLinkedInstanceId.value = null
+    }
     isServerInstance.value =
         nextInstance?.link?.type === 'server_project_modpack' ||
         linkedProjectV3.value?.minecraft_server != null

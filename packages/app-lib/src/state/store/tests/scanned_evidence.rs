@@ -173,6 +173,38 @@ async fn adding_an_unrelated_file_retains_exact_completed_evidence_but_late_old_
 }
 
 #[tokio::test]
+async fn unrelated_mutation_keeps_completed_checks_across_a_revision_bump() {
+    let (_root, handle, check) = fixture().await;
+    sqlx::query(
+        "UPDATE instance_content_sets SET revision=revision+1 WHERE id='set'",
+    )
+    .execute(handle.pool())
+    .await
+    .unwrap();
+    let key = RefreshCheckKey {
+        instance_id: "instance".into(),
+        entry_id: "entry".into(),
+    };
+    assert_eq!(
+        ContentRefreshChecks::get(&handle, &key).await.unwrap(),
+        Some(check)
+    );
+
+    sqlx::query(
+        "UPDATE instances SET update_channel='beta' WHERE id='instance'",
+    )
+    .execute(handle.pool())
+    .await
+    .unwrap();
+    assert!(
+        ContentRefreshChecks::get(&handle, &key)
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[tokio::test]
 async fn changed_bytes_and_changed_entry_association_cannot_inherit_a_completed_result()
  {
     for association_changed in [false, true] {

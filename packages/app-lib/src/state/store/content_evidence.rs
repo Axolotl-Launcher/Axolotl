@@ -109,8 +109,8 @@ pub(crate) async fn read<T: DeserializeOwned>(
         .bind(kind).bind(instance).bind(id).fetch_optional(database.pool()?).await;
     match row {
         Ok(Some((guard, payload)))
-            if serde_json::from_str::<Guard>(&guard).ok().as_ref()
-                == Some(expected) =>
+            if serde_json::from_str::<Guard>(&guard)
+                .is_ok_and(|saved| matches_for_read(kind, saved, expected)) =>
         {
             let value: serde_json::Value =
                 serde_json::from_str(&payload).ok()?;
@@ -149,17 +149,8 @@ pub(crate) async fn read_scoped<T: DeserializeOwned>(
             let file =
                 entries.and_then(|entries| entries.get(&id)).unwrap_or(&id);
             let expected = expected.get(file)?;
-            let mut saved = serde_json::from_str::<Guard>(&guard).ok()?;
-            // Byte fingerprints still require current path, identity, bytes
-            // and location; unrelated relationship revisions do not change
-            // that physical baseline. Consumers validate native attributes.
-            if kind == "fingerprint"
-                && matches!((saved.revision, expected.revision),
-                    (Some(previous), Some(current)) if previous >= 0 && previous <= current)
-            {
-                saved.revision = expected.revision;
-            }
-            if &saved != expected {
+            let saved = serde_json::from_str::<Guard>(&guard).ok()?;
+            if !matches_for_read(kind, saved, expected) {
                 return None;
             }
             let raw: serde_json::Value = serde_json::from_str(&payload).ok()?;
@@ -172,6 +163,19 @@ pub(crate) async fn read_scoped<T: DeserializeOwned>(
             Some((id, serde_json::from_value(raw).ok()?))
         })
         .collect()
+}
+
+fn matches_for_read(kind: &str, mut saved: Guard, expected: &Guard) -> bool {
+    // Completed results describe one file and target. An unrelated edit can
+    // advance the set revision without changing either. Writes still require
+    // the current revision and reads still check the file and location.
+    if matches!(kind, "fingerprint" | "presentation" | "check")
+        && matches!((saved.revision, expected.revision),
+            (Some(previous), Some(current)) if previous >= 0 && previous <= current)
+    {
+        saved.revision = expected.revision;
+    }
+    &saved == expected
 }
 
 /// Used only after a journaled rename. The caller must validate the new

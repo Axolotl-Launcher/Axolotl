@@ -382,7 +382,7 @@ it.each([1024, 680])('storage overview and cleanup use real components at %i px'
             path: `${import.meta.env.VITE_AXOLOTL_VISUAL_EVIDENCE}/deleting-${width}.png`,
         })
     vi.mocked(scanStorage).mockReturnValueOnce(new Promise(() => {}))
-    const nextAnalysis: Awaited<ReturnType<typeof analyzeMeta>> =
+    const nextAnalysis: NonNullable<Awaited<ReturnType<typeof analyzeMeta>>> =
         await vi.mocked(analyzeMeta).mock.results[0].value
     vi.mocked(analyzeMeta).mockResolvedValue({
         ...nextAnalysis,

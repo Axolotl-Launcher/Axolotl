@@ -149,8 +149,13 @@ export function cancelStorageScan(requestId: string): Promise<void> {
     return invoke('plugin:storage|storage_scan_cancel', { requestId })
 }
 
-export function analyzeMeta(): Promise<MetaAnalysis> {
-    return invoke('plugin:storage|storage_meta_analyze')
+export function analyzeMeta(
+    requestId: string,
+    progress: (visited: number) => void,
+): Promise<MetaAnalysis | null> {
+    const onProgress = new Channel<number>()
+    onProgress.onmessage = progress
+    return invoke('plugin:storage|storage_meta_analyze', { requestId, onProgress })
 }
 
 export function cleanMeta(id: string, groups: string[]): Promise<MetaCleanupResult> {

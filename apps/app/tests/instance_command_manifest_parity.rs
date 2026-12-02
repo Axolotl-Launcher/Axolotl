@@ -11,6 +11,7 @@ fn storage_scan_commands_match_frontend_and_main_window_permissions() {
     for command in [
         "storage_scan",
         "storage_scan_cancel",
+        "storage_meta_analyze",
         "storage_recovery_history",
     ] {
         assert!(runtime.contains(command));

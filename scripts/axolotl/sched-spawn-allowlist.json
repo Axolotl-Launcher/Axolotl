@@ -2527,7 +2527,7 @@
       "count": 2,
       "reason": "phase-0 baseline: blocking work on the shared blocking pool, which L0 must stop using (T3.6)",
       "sites": [
-        "analyze_meta: let result = tokio::task::spawn_blocking(move || {",
+        "analyze_meta_with_progress: let result = tokio::task::spawn_blocking(move || {",
         "clean_meta: let result = tokio::task::spawn_blocking(move || {"
       ]
     },

@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { ChevronRightIcon } from '@modrinth/assets'
 import { Button, Checkbox, NewModal, useFormatBytes, useVIntl } from '@modrinth/ui'
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 
 import { errorText } from '@/helpers/error-text'
 import {
     analyzeMeta,
+    cancelStorageScan,
     cleanMeta,
     type MetaAnalysis,
     type MetaCleanupResult,
@@ -23,6 +24,16 @@ const formatBytes = useFormatBytes()
 const analysis = ref<MetaAnalysis | null>(null)
 const selected = ref<string[]>([])
 const analyzing = ref(false)
+const visited = ref(0)
+const cancelling = ref(false)
+const cancelled = ref(false)
+const cancelFailed = ref(false)
+let requestId: string | null = null
+
+onBeforeUnmount(() => {
+    if (requestId && !cancelling.value) void cancelStorageScan(requestId).catch(console.warn)
+    requestId = null
+})
 const cleaning = ref(false)
 const closing = ref(false)
 const refreshingTotals = ref(false)
@@ -122,16 +133,49 @@ function categorySelected(items: MetaGroup[]) {
 
 async function analyze() {
     if (analyzing.value || cleaning.value) return
+    const id = crypto.randomUUID()
+    requestId = id
     analyzing.value = true
+    cancelled.value = false
+    cancelFailed.value = false
+    visited.value = 0
     error.value = null
     try {
-        analysis.value = await analyzeMeta()
+        const outcome = await analyzeMeta(id, (count) => {
+            if (requestId === id) visited.value = count
+        })
+        if (requestId !== id) return
+        if (!outcome) {
+            cancelled.value = true
+            return
+        }
+        analysis.value = outcome
         selected.value = []
     } catch (cause) {
+        if (requestId !== id) return
         error.value = 'analyzeFailed'
         console.warn('[storage] Metadata analysis failed', cause)
     } finally {
-        analyzing.value = false
+        if (requestId === id) {
+            requestId = null
+            analyzing.value = false
+            cancelling.value = false
+        }
+    }
+}
+
+async function cancelAnalysis() {
+    const id = requestId
+    if (!id || cancelling.value) return
+    cancelling.value = true
+    cancelFailed.value = false
+    try {
+        await cancelStorageScan(id)
+    } catch (cause) {
+        if (requestId !== id) return
+        cancelling.value = false
+        cancelFailed.value = true
+        console.warn('[storage] Could not cancel metadata analysis', cause)
     }
 }
 
@@ -218,12 +262,25 @@ async function clean() {
                     formatMessage(storageMessages.availableSpace, { size: formatBytes(unusedSize) })
                 }}</span>
             </div>
-            <Button :loading="analyzing" :disabled="cleaning" @click="analyze">{{
-                formatMessage(
-                    analyzing ? storageMessages.analyzingMeta : storageMessages.analyzeMeta,
-                )
+            <Button v-if="analyzing" :disabled="cancelling" @click="cancelAnalysis">{{
+                formatMessage(cancelling ? storageMessages.cancellingScan : storageMessages.cancel)
+            }}</Button>
+            <Button v-else :disabled="cleaning" @click="analyze">{{
+                formatMessage(storageMessages.analyzeMeta)
             }}</Button>
         </div>
+        <p v-if="analyzing" role="status" class="m-0 text-sm text-[var(--color-text-tertiary)]">
+            {{ formatMessage(storageMessages.analyzingMeta) }}
+            <template v-if="visited">
+                · {{ formatMessage(storageMessages.scanItems, { count: visited }) }}</template
+            >
+        </p>
+        <p v-if="cancelled" role="status" class="m-0 text-sm">
+            {{ formatMessage(storageMessages.scanCancelled) }}
+        </p>
+        <p v-if="cancelFailed" role="alert" class="m-0 text-sm">
+            {{ formatMessage(storageMessages.cancelScanFailed) }}
+        </p>
         <div
             v-if="result"
             role="status"

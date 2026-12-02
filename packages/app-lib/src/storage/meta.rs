@@ -16,6 +16,43 @@ static PLANS: LazyLock<Mutex<HashMap<String, CleanupPlan>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 const PLAN_AGE: Duration = Duration::from_secs(15 * 60);
 
+type LegacyHashes = HashMap<
+    PathBuf,
+    (
+        u64,
+        cap_std::time::SystemTime,
+        cap_std::time::SystemTime,
+        String,
+    ),
+>;
+static LEGACY_HASHES: LazyLock<std::sync::Mutex<LegacyHashes>> =
+    LazyLock::new(std::sync::Mutex::default);
+
+struct AnalysisProgress<F> {
+    cancel: tokio_util::sync::CancellationToken,
+    emit: F,
+    visited: u64,
+    next_update: std::time::Instant,
+}
+
+impl<F: Fn(u64)> AnalysisProgress<F> {
+    fn visit(&mut self) -> std::io::Result<()> {
+        if self.cancel.is_cancelled() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::Interrupted,
+                "Metadata analysis cancelled",
+            ));
+        }
+        self.visited += 1;
+        let now = std::time::Instant::now();
+        if now >= self.next_update {
+            (self.emit)(self.visited);
+            self.next_update = now + SCAN_PROGRESS_INTERVAL;
+        }
+        Ok(())
+    }
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct MetaGroup {
     pub id: String,
@@ -811,14 +848,17 @@ fn opened_root(directories: &DirectoryInfo) -> std::io::Result<Dir> {
 
 fn collect(
     root: &Dir,
+    root_path: &Path,
     relative: &str,
     refs: &References,
     groups: &mut BTreeMap<String, MetaGroup>,
     files: &mut Vec<Candidate>,
     warnings: &mut Vec<MetaWarning>,
+    progress: &mut AnalysisProgress<impl Fn(u64)>,
 ) -> std::io::Result<()> {
     let dir = directory(root, relative)?;
     for entry in dir.entries()? {
+        progress.visit()?;
         let entry = entry?;
         let name = entry.file_name().to_string_lossy().into_owned();
         let path = if relative.is_empty() {
@@ -844,9 +884,12 @@ fn collect(
             continue;
         }
         if metadata.is_dir() {
-            if let Err(error) =
-                collect(root, &path, refs, groups, files, warnings)
-            {
+            if let Err(error) = collect(
+                root, root_path, &path, refs, groups, files, warnings, progress,
+            ) {
+                if progress.cancel.is_cancelled() {
+                    return Err(error);
+                }
                 warnings.push(MetaWarning::new(
                     MetaWarningKind::UnreadablePath,
                     path,
@@ -873,7 +916,13 @@ fn collect(
         let used = if path.starts_with("resources/")
             && refs.used(&path) == Some(false)
         {
-            if verified_legacy_copy(root, &path, size, refs)? {
+            if verified_legacy_copy(
+                root,
+                &path,
+                size,
+                refs,
+                Some((&metadata, root_path, &progress.cancel)),
+            )? {
                 Some(false)
             } else {
                 None
@@ -904,6 +953,11 @@ fn verified_legacy_copy(
     relative: &str,
     size: u64,
     refs: &References,
+    analysis: Option<(
+        &cap_std::fs::Metadata,
+        &Path,
+        &tokio_util::sync::CancellationToken,
+    )>,
 ) -> std::io::Result<bool> {
     use sha1_smol::Sha1;
     use std::io::Read;
@@ -912,6 +966,27 @@ fn verified_legacy_copy(
     };
     if !expected.iter().any(|(length, _)| *length == size) {
         return Ok(false);
+    }
+    let saved_attributes = analysis.and_then(|(meta, root, _)| {
+        Some((
+            root.join(relative),
+            meta.modified().ok()?,
+            meta.created().ok()?,
+        ))
+    });
+    let matches = |hash: &str| {
+        expected
+            .iter()
+            .any(|(length, expected)| *length == size && expected == hash)
+    };
+    if let Some((path, modified, created)) = &saved_attributes
+        && let Some((len, mtime, creation, hash)) = LEGACY_HASHES
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .get(path)
+        && (*len, *mtime, *creation) == (size, *modified, *created)
+    {
+        return Ok(matches(hash));
     }
     let (parent, name) = relative
         .rsplit_once('/')
@@ -923,6 +998,12 @@ fn verified_legacy_copy(
     let mut digest = Sha1::new();
     let mut buffer = [0; 65536];
     loop {
+        if analysis.is_some_and(|(_, _, cancel)| cancel.is_cancelled()) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::Interrupted,
+                "Metadata analysis cancelled",
+            ));
+        }
         let length = file.read(&mut buffer)?;
         if length == 0 {
             break;
@@ -930,29 +1011,73 @@ fn verified_legacy_copy(
         digest.update(&buffer[..length]);
     }
     let hash = digest.hexdigest();
-    Ok(expected
-        .iter()
-        .any(|(length, expected)| *length == size && *expected == hash))
+    if let Some((path, modified, created)) = saved_attributes
+        && let Ok(current) = file.metadata()
+        && current.len() == size
+        && current.modified().ok() == Some(modified)
+        && current.created().ok() == Some(created)
+    {
+        let mut hashes = LEGACY_HASHES
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        if hashes.len() < 4096 || hashes.contains_key(&path) {
+            hashes.insert(path, (size, modified, created, hash.clone()));
+        }
+    }
+    Ok(matches(&hash))
 }
 
 pub async fn analyze_meta() -> crate::Result<MetaAnalysis> {
+    analyze_meta_with_progress(
+        tokio_util::sync::CancellationToken::new(),
+        |_| {},
+    )
+    .await
+}
+
+pub async fn analyze_meta_until_cancelled(
+    progress: impl Fn(u64) + Send + 'static,
+    cancelled: impl Future<Output = ()>,
+) -> crate::Result<Option<MetaAnalysis>> {
+    let cancel = tokio_util::sync::CancellationToken::new();
+    let _cancel_worker = cancel.clone().drop_guard();
+    tokio::select! {
+        biased;
+        _ = cancelled => Ok(None),
+        result = analyze_meta_with_progress(cancel, progress) => result.map(Some),
+    }
+}
+
+async fn analyze_meta_with_progress(
+    cancel: tokio_util::sync::CancellationToken,
+    emit: impl Fn(u64) + Send + 'static,
+) -> crate::Result<MetaAnalysis> {
     let _usage = usage::lease().await?;
     let directories = dirs()?;
     let state = crate::State::get().await?;
     let refs = references(&directories, Some(&state.pool)).await;
     let root_path = identity(&directories.metadata_dir());
     let mut warnings = refs.warnings.clone();
+    let scan_root = root_path.clone();
+    let mut progress = AnalysisProgress {
+        cancel,
+        emit,
+        visited: 0,
+        next_update: std::time::Instant::now(),
+    };
     let result = tokio::task::spawn_blocking(move || {
         let mut groups = BTreeMap::new();
         let mut files = Vec::new();
         match opened_root(&directories) {
             Ok(root) => collect(
                 &root,
+                &scan_root,
                 "",
                 &refs,
                 &mut groups,
                 &mut files,
                 &mut warnings,
+                &mut progress,
             )?,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => return Err(error),
@@ -1061,6 +1186,7 @@ fn remove_candidates(
                     &file.relative,
                     file.size,
                     refs,
+                    None,
                 )?
             {
                 return Ok(false);

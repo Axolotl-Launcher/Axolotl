@@ -245,6 +245,7 @@ async function handleAction(node: StorageNode) {
                 </Button>
             </div>
             <ProgressBar
+                :waiting="!scanProgress?.completed"
                 :progress="scanProgress?.completed ?? 0"
                 :max="scanProgress?.total ?? 1"
                 full-width

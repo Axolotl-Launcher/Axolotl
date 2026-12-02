@@ -3,11 +3,15 @@ import { IntlMessageFormat } from 'intl-messageformat'
 import { afterEach, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 
-import { analyzeMeta, cleanMeta } from '@/helpers/storage'
+import { analyzeMeta, cancelStorageScan, cleanMeta, type MetaAnalysis } from '@/helpers/storage'
 
 import MetaStorageCleanup from './MetaStorageCleanup.vue'
 
-vi.mock('@/helpers/storage', () => ({ analyzeMeta: vi.fn(), cleanMeta: vi.fn() }))
+vi.mock('@/helpers/storage', () => ({
+    analyzeMeta: vi.fn(),
+    cancelStorageScan: vi.fn(),
+    cleanMeta: vi.fn(),
+}))
 vi.mock('@modrinth/ui', () => ({
     Admonition: defineComponent({
         setup:
@@ -73,6 +77,28 @@ afterEach(() => {
 function button(wrapper: ReturnType<typeof mount>, text: string) {
     return wrapper.findAll('button').find((element) => element.text() === text)!
 }
+it('reports scanned entries and cancels the active request', async () => {
+    let finish!: (result: MetaAnalysis | null) => void
+    vi.mocked(analyzeMeta).mockImplementation((_id, progress) => {
+        progress(37)
+        return new Promise((resolve) => {
+            finish = resolve
+        })
+    })
+    vi.mocked(cancelStorageScan).mockImplementation(async () => finish(null))
+    const wrapper = mount(MetaStorageCleanup, { props: { refreshStorage: async () => true } })
+    mounted.push(wrapper)
+
+    await button(wrapper, 'Check unused files').trigger('click')
+    expect(wrapper.text()).toContain('37 items checked')
+    await button(wrapper, 'Cancel').trigger('click')
+    await flushPromises()
+    expect(cancelStorageScan).toHaveBeenCalledExactlyOnceWith(
+        vi.mocked(analyzeMeta).mock.calls[0]![0],
+    )
+    expect(wrapper.text()).toContain('Storage scan stopped.')
+})
+
 async function analyzed() {
     vi.mocked(analyzeMeta).mockResolvedValue({
         id: 'plan',

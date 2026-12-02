@@ -236,7 +236,10 @@ pub async fn review_recovery_history(
     )
     .await
 }
-pub use meta::{MetaAnalysis, MetaCleanupResult, analyze_meta, clean_meta};
+pub use meta::{
+    MetaAnalysis, MetaCleanupResult, analyze_meta,
+    analyze_meta_until_cancelled, clean_meta,
+};
 
 static SCAN_LOCK: LazyLock<tokio::sync::Mutex<()>> =
     LazyLock::new(|| tokio::sync::Mutex::new(()));

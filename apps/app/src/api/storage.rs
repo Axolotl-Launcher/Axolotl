@@ -77,8 +77,19 @@ pub async fn storage_cache_clear() -> Result<CacheCleanupResult> {
 
 #[tracing::instrument(skip_all, level = "info")]
 #[tauri::command]
-pub async fn storage_meta_analyze() -> Result<MetaAnalysis> {
-    Ok(theseus::storage::analyze_meta().await?)
+pub async fn storage_meta_analyze(
+    request_id: uuid::Uuid,
+    on_progress: tauri::ipc::Channel<u64>,
+) -> Result<Option<MetaAnalysis>> {
+    let cancellation =
+        SearchCancellation::register(format!("storage-scan:{request_id}"));
+    Ok(theseus::storage::analyze_meta_until_cancelled(
+        move |visited| {
+            let _ = on_progress.send(visited);
+        },
+        cancellation.cancelled(),
+    )
+    .await?)
 }
 
 #[tracing::instrument(skip_all, level = "info")]

@@ -115,6 +115,7 @@ mod tests {
         let (minecraft, mut metadata) =
             create_direct_link_fixture("paths-unavailable").await;
         metadata.instance.linked_launcher = Some("pcl".into());
+        metadata.instance.linked_version_id = Some(label.into());
         let folder = minecraft.path().join("versions").join(label);
         metadata.instance.linked_version_json_path = Some(
             folder

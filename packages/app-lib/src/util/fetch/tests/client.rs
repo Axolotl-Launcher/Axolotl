@@ -90,6 +90,7 @@ fn file_client_tls_config(
         .unwrap()
         .self_signed(&key)
         .unwrap();
+    crate::util::http::ensure_tls_provider();
     let mut config = rustls::ServerConfig::builder()
         .with_no_client_auth()
         .with_single_cert(

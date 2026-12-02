@@ -36,7 +36,7 @@ use rustls_pki_types::ServerName;
 use std::collections::HashMap;
 use std::net::IpAddr;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, Once};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::net::TcpStream;
 use tokio::sync::Mutex as AsyncMutex;
@@ -506,10 +506,7 @@ fn tls_config() -> Arc<ClientConfig> {
             config
         };
     }
-    static INSTALL_PROVIDER: Once = Once::new();
-    INSTALL_PROVIDER.call_once(|| {
-        let _ = rustls::crypto::ring::default_provider().install_default();
-    });
+    crate::util::http::ensure_tls_provider();
     static CONFIG: std::sync::LazyLock<Mutex<[Option<Arc<ClientConfig>>; 2]>> =
         std::sync::LazyLock::new(|| Mutex::new([None, None]));
     let mut guard = CONFIG

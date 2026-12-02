@@ -95,6 +95,7 @@ impl TlsFixture {
             params.not_after = rcgen::date_time_ymd(2021, 1, 1);
         }
         let cert = params.signed_by(&leaf_key, &issuer).unwrap();
+        crate::util::http::ensure_tls_provider();
         let mut config = rustls::ServerConfig::builder()
             .with_no_client_auth()
             .with_single_cert(

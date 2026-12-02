@@ -99,6 +99,7 @@ impl EndpointFixture {
             .unwrap()
             .signed_by(&leaf_key, &issuer)
             .unwrap();
+        crate::util::http::ensure_tls_provider();
         let config = rustls::ServerConfig::builder()
             .with_no_client_auth()
             .with_single_cert(

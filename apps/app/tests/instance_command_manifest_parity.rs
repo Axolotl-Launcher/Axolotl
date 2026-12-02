@@ -8,7 +8,11 @@ fn storage_scan_commands_match_frontend_and_main_window_permissions() {
         manifest_commands(include_str!("../build.rs"), "storage")
     );
     let frontend = include_str!("../../app-frontend/src/helpers/storage.ts");
-    for command in ["storage_scan", "storage_scan_cancel"] {
+    for command in [
+        "storage_scan",
+        "storage_scan_cancel",
+        "storage_recovery_history",
+    ] {
         assert!(runtime.contains(command));
         assert!(frontend.contains(&format!("plugin:storage|{command}")));
     }

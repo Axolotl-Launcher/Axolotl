@@ -181,6 +181,44 @@ impl SelectedRecord {
             == Some(self))
     }
 
+    pub(crate) async fn decode_for_listing<T: DeserializeOwned>(
+        &self,
+    ) -> Option<T> {
+        use std::collections::HashMap;
+        use std::sync::{LazyLock, Mutex};
+        use std::time::{Duration, Instant};
+        static FAILURES: LazyLock<Mutex<HashMap<(PathBuf, String), Instant>>> =
+            LazyLock::new(Mutex::default);
+        let key = (
+            self.resolved_path
+                .clone()
+                .unwrap_or_else(|| PathBuf::from(&self.object_path)),
+            self.sha256.clone(),
+        );
+        let retry_after = Duration::from_secs(30);
+        if FAILURES
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .get(&key)
+            .is_some_and(|failed| failed.elapsed() < retry_after)
+        {
+            return None;
+        }
+        match self.decode().await {
+            Ok(value) => Some(value),
+            Err(error) => {
+                let mut failed =
+                    FAILURES.lock().unwrap_or_else(|error| error.into_inner());
+                failed.retain(|_, at| at.elapsed() < retry_after);
+                if failed.len() < 4096 {
+                    failed.insert(key, Instant::now());
+                }
+                tracing::debug!(kind=%self.kind,key=%self.key,%error,"Recovery record unavailable; original retained");
+                None
+            }
+        }
+    }
+
     pub(crate) async fn decode<T: DeserializeOwned>(&self) -> crate::Result<T> {
         if self.opaque {
             return Err(invalid(
@@ -345,6 +383,9 @@ pub(crate) async fn all<T: DeserializeOwned>(
     connection: &mut SqliteConnection,
     kind: &str,
 ) -> crate::Result<Vec<(String, T)>> {
+    if kind != "$legacy" {
+        return all_for_owner(connection, kind, None).await;
+    }
     let keys:Vec<String>=sqlx::query_scalar("SELECT id FROM main.operation_publications WHERE kind=? AND deleted=0 ORDER BY id").bind(kind).fetch_all(&mut *connection).await?;
     let mut records = Vec::new();
     for key in keys {
@@ -352,12 +393,26 @@ pub(crate) async fn all<T: DeserializeOwned>(
             Ok(Some(record)) => records.push((key, record)),
             Ok(None) => {}
             Err(error) => {
-                tracing::warn!(%kind,%key,%error,"Recovery record unavailable; original retained and other records continue")
+                tracing::debug!(%kind,%key,%error,"Recovery record unavailable; original retained and other records continue")
             }
         }
     }
     Ok(records)
 }
+pub(crate) async fn all_for_owner<T: DeserializeOwned>(
+    connection: &mut SqliteConnection,
+    kind: &str,
+    owner: Option<&str>,
+) -> crate::Result<Vec<(String, T)>> {
+    let mut records = Vec::new();
+    for selected in select_records(connection, kind, None, owner).await? {
+        if let Some(value) = selected.decode_for_listing().await {
+            records.push((selected.key, value));
+        }
+    }
+    Ok(records)
+}
+
 pub(crate) async fn write<T: Serialize>(
     connection: &mut SqliteConnection,
     kind: &str,
@@ -2013,6 +2068,70 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn completed_history_can_move_and_only_portable_history_can_be_dismissed()
+     {
+        let (root, pool, _) = removal_fixture().await;
+        let plan = json!({"instance_id":"first", "payload":"{}", "queued":false, "completed":true});
+        let mut connection = pool.acquire().await.unwrap();
+        write(
+            &mut connection,
+            "resource_operation_plans",
+            "history",
+            Some(&plan),
+        )
+        .await
+        .unwrap();
+        let path: String = sqlx::query_scalar(
+            "SELECT object_path FROM operation_publications WHERE id='history'",
+        )
+        .fetch_one(&mut *connection)
+        .await
+        .unwrap();
+        assert!(path.starts_with(PROFILES_PATH));
+        let original = resolve_path(&path, root.path(), root.path()).unwrap();
+        assert_eq!(
+            read::<Value>(
+                &mut connection,
+                "resource_operation_plans",
+                "history"
+            )
+            .await
+            .unwrap(),
+            Some(plan)
+        );
+        sqlx::query("INSERT INTO operation_publications(kind,id,instance_id,revision,object_path,sha256) VALUES('resource_execution_journals','pending','first',1,?,'missing')")
+            .bind(root.path().join("missing.json").to_string_lossy().as_ref()).execute(&mut *connection).await.unwrap();
+        drop(connection);
+        tokio::fs::remove_file(&original).await.unwrap();
+        assert!(
+            review_unavailable_history(&pool, &[])
+                .await
+                .unwrap()
+                .dismissible
+                .is_empty()
+        );
+        let previous =
+            PathBuf::from(format!("{}.previous", original.display()));
+        tokio::fs::remove_file(previous).await.unwrap();
+        let report = review_unavailable_history(&pool, &[]).await.unwrap();
+        assert_eq!(report.unavailable, 2);
+        assert_eq!(report.dismissible.len(), 1);
+        let report = review_unavailable_history(&pool, &report.dismissible)
+            .await
+            .unwrap();
+        assert_eq!(report.dismissed, 1);
+        assert_eq!(report.unavailable, 1);
+        let kept: bool = sqlx::query_scalar(
+            "SELECT NOT deleted FROM operation_publications WHERE id='pending'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert!(kept);
+        pool.close().await;
+    }
+
+    #[tokio::test]
     async fn removal_preserves_exact_generations_and_routes_later_writes_outside_profile()
      {
         let (root, pool, profile) = removal_fixture().await;
@@ -2559,6 +2678,81 @@ fn portable_history(kind: &str, value: &Value) -> bool {
         }
         _ => false,
     }
+}
+
+#[derive(Serialize)]
+pub struct RecoveryHistoryReport {
+    pub unavailable: usize,
+    pub dismissible: Vec<String>,
+    pub dismissed: usize,
+}
+
+pub(crate) async fn review_unavailable_history(
+    pool: &sqlx::SqlitePool,
+    approved: &[String],
+) -> crate::Result<RecoveryHistoryReport> {
+    let mut report = RecoveryHistoryReport {
+        unavailable: 0,
+        dismissible: Vec::new(),
+        dismissed: 0,
+    };
+    let mut connection = pool.acquire().await?;
+    if !active(&mut connection).await? {
+        return Ok(report);
+    }
+    let mut records = sqlx::query_as::<_, SelectedRecord>(
+        "SELECT id AS key,kind,instance_id,revision,object_path,sha256,
+         EXISTS(SELECT 1 FROM main.operation_opaque opaque WHERE opaque.kind=publication.kind) AS opaque
+         FROM main.operation_publications publication WHERE deleted=0 ORDER BY kind,id",
+    ).fetch_all(&mut *connection).await?;
+    resolve_selection(&mut connection, &mut records).await?;
+    drop(connection);
+    let approved = approved.iter().collect::<std::collections::HashSet<_>>();
+    for record in records {
+        let Err(error) = record.decode::<Value>().await else {
+            continue;
+        };
+        let missing = if matches!(error.raw.as_ref(), crate::ErrorKind::StdIOError(error) if error.kind() == std::io::ErrorKind::NotFound)
+            && let Some(path) = record.resolved_path.as_ref()
+        {
+            matches!(tokio::fs::symlink_metadata(path).await, Err(error) if error.kind() == std::io::ErrorKind::NotFound)
+        } else {
+            false
+        };
+        let portable = record.object_path.starts_with(SETTINGS_PATH)
+            || record.object_path.starts_with(PROFILES_PATH);
+        if portable
+            && missing
+            && !record.opaque
+            && matches!(
+                record.kind.as_str(),
+                "install_jobs"
+                    | "resource_operation_plans"
+                    | "resource_entry_graphs"
+            )
+        {
+            let identity = serde_json::to_vec(&(
+                &record.kind,
+                &record.key,
+                record.revision,
+                &record.object_path,
+                &record.sha256,
+            ))?;
+            let token = crate::state::recovery::record::digest(&identity);
+            if approved.contains(&token) {
+                let updated = sqlx::query("UPDATE main.operation_publications SET deleted=1, revision=revision+1
+                    WHERE kind=? AND id=? AND revision=? AND object_path=? AND sha256=? AND deleted=0
+                      AND NOT EXISTS(SELECT 1 FROM main.operation_opaque WHERE kind=?)")
+                    .bind(&record.kind).bind(&record.key).bind(record.revision).bind(&record.object_path)
+                    .bind(&record.sha256).bind(&record.kind).execute(pool).await?;
+                report.dismissed += updated.rows_affected() as usize;
+                continue;
+            }
+            report.dismissible.push(token);
+        }
+        report.unavailable += 1;
+    }
+    Ok(report)
 }
 
 fn has_file_obligation(kind: &str, value: &Value) -> bool {

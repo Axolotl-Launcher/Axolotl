@@ -25,6 +25,7 @@ vi.mock('@/helpers/storage', () => ({
     openStoragePaths: vi.fn(),
     analyzeMeta: vi.fn(),
     cleanMeta: vi.fn(),
+    reviewRecoveryHistory: vi.fn(),
 }))
 vi.mock('@/helpers/storage/preview-cache-usage', () => ({ previewCacheUsage: async () => 1200000 }))
 vi.mock('@/helpers/cache.js', () => ({ purgeLauncherCache: vi.fn() }))

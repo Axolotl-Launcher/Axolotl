@@ -53,7 +53,7 @@ pub(crate) async fn recover_published_jobs(
             }
             Ok(_) => {}
             Err(error) => {
-                tracing::warn!(job_id=%selected.key,%error,"Could not read prior install record; original retained");
+                tracing::debug!(job_id=%selected.key,%error,"Could not read prior install record; original retained");
             }
         }
     }

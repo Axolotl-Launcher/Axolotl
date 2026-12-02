@@ -57,6 +57,9 @@ vi.mock('./StorageTreeNode.vue', () => ({
 vi.mock('./CacheCleanupButton.vue', () => ({
     default: defineComponent({ setup: () => () => h('button', 'Clear cache') }),
 }))
+vi.mock('./RecoveryHistoryButton.vue', () => ({
+    default: defineComponent({ setup: () => () => h('button', 'Check recovery records') }),
+}))
 vi.mock('./MetaStorageCleanup.vue', () => ({
     default: defineComponent({ setup: () => () => h('input', { 'data-test': 'cleanup' }) }),
 }))

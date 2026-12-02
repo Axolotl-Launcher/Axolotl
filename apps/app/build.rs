@@ -1084,6 +1084,7 @@ fn main() {
                         "storage_cache_clear",
                         "storage_meta_analyze",
                         "storage_meta_clean",
+                        "storage_recovery_history",
                         "storage_open_paths",
                     ])
                     .default_permission(

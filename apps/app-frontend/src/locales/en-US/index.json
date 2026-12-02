@@ -17510,6 +17510,27 @@
   "app.settings.storage.analyzeFailed": {
     "message": "Metadata could not be analyzed. Try again after current operations finish."
   },
+  "app.settings.storage.recovery-dismiss": {
+    "message": "Remove unavailable history"
+  },
+  "app.settings.storage.recovery-dismiss-done": {
+    "message": "{count, plural, one {Removed # entry from history.} other {Removed # entries from history.}}"
+  },
+  "app.settings.storage.recovery-dismiss-failed": {
+    "message": "Could not remove history entries. Try again."
+  },
+  "app.settings.storage.recovery-dismiss-help": {
+    "message": "{count, plural, one {You can remove # unavailable entry from history. Its files are kept.} other {You can remove # unavailable entries from history. Their files are kept.}}"
+  },
+  "app.settings.storage.recovery-history": {
+    "message": "Check recovery records"
+  },
+  "app.settings.storage.recovery-review-failed": {
+    "message": "Could not check recovery records. Try again."
+  },
+  "app.settings.storage.recovery-unavailable": {
+    "message": "{count, plural, =0 {All recovery records are readable.} one {# recovery record is unavailable.} other {# recovery records are unavailable.}}"
+  },
   "app.settings.storage.analyzeMeta": {
     "message": "Check unused files"
   },

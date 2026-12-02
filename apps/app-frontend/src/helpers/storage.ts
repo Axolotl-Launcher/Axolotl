@@ -157,6 +157,16 @@ export function cleanMeta(id: string, groups: string[]): Promise<MetaCleanupResu
     return invoke('plugin:storage|storage_meta_clean', { id, groups })
 }
 
+export interface RecoveryHistoryReport {
+    unavailable: number
+    dismissible: string[]
+    dismissed: number
+}
+
+export function reviewRecoveryHistory(approved: string[] = []): Promise<RecoveryHistoryReport> {
+    return invoke('plugin:storage|storage_recovery_history', { approved })
+}
+
 export function openStoragePaths(paths: StoragePath[]): Promise<StorageOpenResult> {
     return invoke('plugin:storage|storage_open_paths', { paths })
 }

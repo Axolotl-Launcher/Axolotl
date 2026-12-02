@@ -212,7 +212,30 @@ mod meta;
 mod tests;
 pub(crate) mod usage;
 
+pub use crate::state::store::recovery_documents::RecoveryHistoryReport;
 pub use cache::{CacheCleanupResult, clear_cache};
+
+pub async fn review_recovery_history(
+    approved: &[String],
+) -> crate::Result<RecoveryHistoryReport> {
+    let state = crate::State::get().await?;
+    if !approved.is_empty() {
+        crate::state::store::recovery_mode::ensure_writable(&state.pool)?;
+    }
+    if crate::state::store::recovery_mode::root(&state.pool).is_none() {
+        crate::state::store::recovery_documents::rebind_copied_history(
+            &state.pool,
+            &state.directories.settings_dir,
+            &state.directories.config_dir,
+        )
+        .await?;
+    }
+    crate::state::store::recovery_documents::review_unavailable_history(
+        &state.pool,
+        approved,
+    )
+    .await
+}
 pub use meta::{MetaAnalysis, MetaCleanupResult, analyze_meta, clean_meta};
 
 static SCAN_LOCK: LazyLock<tokio::sync::Mutex<()>> =

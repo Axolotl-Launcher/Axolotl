@@ -155,6 +155,14 @@ impl Collection for InstallJobs {
         scope: &Self::Scope,
     ) -> crate::Result<Vec<(Self::Key, Self::Record)>> {
         if super::recovery_documents::active(conn).await? {
+            if let InstallJobScope::Instance(id) = scope {
+                return super::recovery_documents::all_for_owner(
+                    conn,
+                    "install_jobs",
+                    Some(id),
+                )
+                .await;
+            }
             return Ok(Self::read_all(conn)
                 .await?
                 .into_iter()
@@ -554,19 +562,17 @@ impl InstallJobs {
         // Each publication is decoded once even when several statuses are
         // requested. Filtering six statuses must not reread every file six times.
         for selected in selected {
-            match selected.decode::<InstallJobRecord>().await {
-                Ok(row)
-                    if statuses.is_none_or(|statuses| {
-                        statuses.contains(&row.status.as_str())
-                    }) =>
-                {
-                    rows.push((selected.key, row));
-                }
-                Ok(_) => {}
-                Err(error) if strict => return Err(error),
-                Err(error) => {
-                    tracing::debug!(key=%selected.key,%error,"Recovery record unavailable; original retained and other records continue")
-                }
+            let row = if strict {
+                Some(selected.decode::<InstallJobRecord>().await?)
+            } else {
+                selected.decode_for_listing().await
+            };
+            if let Some(row) = row
+                && statuses.is_none_or(|statuses| {
+                    statuses.contains(&row.status.as_str())
+                })
+            {
+                rows.push((selected.key, row));
             }
         }
         Ok(rows)

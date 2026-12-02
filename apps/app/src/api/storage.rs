@@ -5,8 +5,8 @@ use std::path::PathBuf;
 use tauri::Runtime;
 use tauri_plugin_opener::OpenerExt;
 use theseus::storage::{
-    CacheCleanupResult, MetaAnalysis, MetaCleanupResult, StoragePath,
-    StoragePathKind, StorageScanEvent, StorageTree,
+    CacheCleanupResult, MetaAnalysis, MetaCleanupResult, RecoveryHistoryReport,
+    StoragePath, StoragePathKind, StorageScanEvent, StorageTree,
 };
 
 pub fn init<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
@@ -17,6 +17,7 @@ pub fn init<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
             storage_cache_clear,
             storage_meta_analyze,
             storage_meta_clean,
+            storage_recovery_history,
             storage_open_paths
         ])
         .build()
@@ -87,6 +88,14 @@ pub async fn storage_meta_clean(
     groups: Vec<String>,
 ) -> Result<MetaCleanupResult> {
     Ok(theseus::storage::clean_meta(id, groups).await?)
+}
+
+#[tracing::instrument(skip_all, level = "info")]
+#[tauri::command]
+pub async fn storage_recovery_history(
+    approved: Vec<String>,
+) -> Result<RecoveryHistoryReport> {
+    Ok(theseus::storage::review_recovery_history(&approved).await?)
 }
 
 #[tracing::instrument(skip_all, level = "info")]

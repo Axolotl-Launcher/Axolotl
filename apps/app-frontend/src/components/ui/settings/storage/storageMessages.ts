@@ -247,6 +247,37 @@ export const storageMessages = defineMessages({
             'These directories are managed outside Axolotl and are excluded from the launcher total. Overlapping directories are listed once.',
     },
     analyzeMeta: { id: 'app.settings.storage.analyzeMeta', defaultMessage: 'Check unused files' },
+    recoveryHistory: {
+        id: 'app.settings.storage.recovery-history',
+        defaultMessage: 'Check recovery records',
+    },
+    recoveryUnavailable: {
+        id: 'app.settings.storage.recovery-unavailable',
+        defaultMessage:
+            '{count, plural, =0 {All recovery records are readable.} one {# recovery record is unavailable.} other {# recovery records are unavailable.}}',
+    },
+    recoveryDismiss: {
+        id: 'app.settings.storage.recovery-dismiss',
+        defaultMessage: 'Remove unavailable history',
+    },
+    recoveryDismissHelp: {
+        id: 'app.settings.storage.recovery-dismiss-help',
+        defaultMessage:
+            '{count, plural, one {You can remove # unavailable entry from history. Its files are kept.} other {You can remove # unavailable entries from history. Their files are kept.}}',
+    },
+    recoveryDismissDone: {
+        id: 'app.settings.storage.recovery-dismiss-done',
+        defaultMessage:
+            '{count, plural, one {Removed # entry from history.} other {Removed # entries from history.}}',
+    },
+    recoveryReviewFailed: {
+        id: 'app.settings.storage.recovery-review-failed',
+        defaultMessage: 'Could not check recovery records. Try again.',
+    },
+    recoveryDismissFailed: {
+        id: 'app.settings.storage.recovery-dismiss-failed',
+        defaultMessage: 'Could not remove history entries. Try again.',
+    },
     analyzingMeta: {
         id: 'app.settings.storage.analyzingMeta',
         defaultMessage: 'Checking file usage…',

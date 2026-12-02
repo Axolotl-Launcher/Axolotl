@@ -53,6 +53,7 @@ h2 = { workspace = true }
 heck = { workspace = true }
 hickory-resolver = { workspace = true }
 hmac = { workspace = true }
+hongshi-core21 = { package = "hongshi", git = "https://github.com/hongshionline/hongshionline-core21", rev = "9b07477d3baa8946a0d92e9798308e72173bb59c" }
 http = { workspace = true }
 hyper-util = { workspace = true, features = [
   "client-legacy",
@@ -145,6 +146,7 @@ tempfile = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, features = [
   "fs",
+  "io-std",
   "io-util",
   "macros",
   "net",

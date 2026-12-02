@@ -263,11 +263,11 @@ it.each(['pending', 'failed'] as const)(
     },
 )
 
-it('first room automatically installs and can be cancelled while its request is pending', async () => {
+it('first room launches the bundled core and can be cancelled while pending', async () => {
     let reject!: (error: unknown) => void
     fixture.host.mockImplementation(() => {
         fixture.state!.active_provider = 'hongshi'
-        fixture.state!.hongshi = { ...idle(), status: 'downloading', download_progress: 42 }
+        fixture.state!.hongshi = { ...idle(), status: 'starting' }
         return new Promise((_, fail) => {
             reject = fail
         })
@@ -280,9 +280,7 @@ it('first room automatically installs and can be cancelled while its request is 
     const wrapper = await rooms()
     expect(button(wrapper, 'Create public room').attributes('disabled')).toBeUndefined()
     await button(wrapper, 'Create public room').trigger('click')
-    await vi.waitFor(() =>
-        expect(wrapper.get('[role=progressbar]').attributes('aria-valuenow')).toBe('42'),
-    )
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Creating tunnel'))
     expect(button(wrapper, 'Cancel').attributes('disabled')).toBeUndefined()
     await button(wrapper, 'Cancel').trigger('click')
     await vi.waitFor(() => expect(button(wrapper, 'Create public room')).toBeTruthy())
@@ -291,11 +289,11 @@ it('first room automatically installs and can be cancelled while its request is 
     expect(fixture.notify).not.toHaveBeenCalled()
 })
 
-it('an unpublished macOS build keeps port and node inputs and succeeds on retry', async () => {
+it('a failed relay keeps port and node inputs and succeeds on retry', async () => {
     fixture.host
         .mockImplementationOnce(async () => {
-            fixture.state!.hongshi = { ...idle(), status: 'error', error_type: 'build_unavailable' }
-            throw { message: 'not uploaded yet (hongshic-macos-arm64)' }
+            fixture.state!.hongshi = { ...idle(), status: 'error', error_type: 'node_unavailable' }
+            throw { message: 'relay rejected the room' }
         })
         .mockImplementationOnce(async () => {
             fixture.state!.active_provider = 'hongshi'
@@ -310,7 +308,7 @@ it('an unpublished macOS build keeps port and node inputs and succeeds on retry'
     await wrapper.get('#hongshi-local-port').setValue('25578')
     await wrapper.findAll('select')[1].setValue('New region')
     await button(wrapper, 'Create public room').trigger('click')
-    await vi.waitFor(() => expect(wrapper.text()).toContain('not been published'))
+    await vi.waitFor(() => expect(wrapper.text()).toContain('No relay could create a room'))
     expect((wrapper.get('#hongshi-local-port').element as HTMLInputElement).value).toBe('25578')
     expect((wrapper.findAll('select')[1].element as HTMLSelectElement).value).toBe('New region')
     await button(wrapper, 'Create public room').trigger('click')
@@ -321,15 +319,15 @@ it('an unpublished macOS build keeps port and node inputs and succeeds on retry'
 it('an explicit manual port survives refreshed LAN detection, failure and retry', async () => {
     fixture.ports = [{ instance_id: 'game', instance_name: 'Detected game', port: 54321 }]
     fixture.host.mockImplementation(async () => {
-        fixture.state!.hongshi = { ...idle(), status: 'error', error_type: 'build_unavailable' }
-        throw { message: 'not uploaded yet' }
+        fixture.state!.hongshi = { ...idle(), status: 'error', error_type: 'node_unavailable' }
+        throw { message: 'relay unavailable' }
     })
     const wrapper = await rooms()
     expect((wrapper.findAll('select')[0].element as HTMLSelectElement).value).toBe('game')
     await wrapper.findAll('select')[0].setValue('manual')
     await wrapper.get('#hongshi-local-port').setValue('25582')
     await button(wrapper, 'Create public room').trigger('click')
-    await vi.waitFor(() => expect(wrapper.text()).toContain('not been published'))
+    await vi.waitFor(() => expect(wrapper.text()).toContain('No relay could create a room'))
     expect((wrapper.get('#hongshi-local-port').element as HTMLInputElement).value).toBe('25582')
     expect(fixture.host).toHaveBeenCalledExactlyOnceWith(25582, null, null)
     await button(wrapper, 'Create public room').trigger('click')
@@ -345,7 +343,7 @@ it('server sharing starts before navigation and preserves its port when the deta
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     fixture.host.mockImplementation(() => {
         fixture.state!.active_provider = 'hongshi'
-        fixture.state!.hongshi = { ...idle(), status: 'downloading', download_progress: 15 }
+        fixture.state!.hongshi = { ...idle(), status: 'starting' }
         return new Promise<void>((done) => {
             resolve = done
         })
@@ -367,7 +365,7 @@ it('server sharing starts before navigation and preserves its port when the deta
     const wrapper = await rooms()
     expect(button(wrapper, 'Cancel')).toBeTruthy()
     fixture.state!.active_provider = null
-    fixture.state!.hongshi = { ...idle(), status: 'error', error_type: 'install' }
+    fixture.state!.hongshi = { ...idle(), status: 'error', error_type: 'kernel_start' }
     resolve()
     await vi.waitFor(() => expect(wrapper.find('#hongshi-local-port').exists()).toBe(true))
     expect((wrapper.get('#hongshi-local-port').element as HTMLInputElement).value).toBe('25577')
@@ -389,4 +387,20 @@ it('preserves a settings draft when visiting console and files, including a dire
     await wrapper.get('nav').findAll('button')[2].trigger('click')
     expect(wrapper.get<HTMLInputElement>('[data-server-draft]').element.value).toBe('Unsaved name')
     expect(wrapper.get('[data-server-draft]').isVisible()).toBe(true)
+})
+
+it('opens a room on an explicitly entered 2.1 relay', async () => {
+    fixture.host.mockResolvedValue(undefined)
+    const wrapper = await rooms()
+    await wrapper.findAll('select')[1].setValue('custom')
+    expect(button(wrapper, 'Create public room').attributes('disabled')).toBeDefined()
+    await wrapper.get('#hongshi-relay-address').setValue(' relay.example.com:10021 ')
+    await button(wrapper, 'Create public room').trigger('click')
+    await vi.waitFor(() =>
+        expect(fixture.host).toHaveBeenCalledExactlyOnceWith(
+            25565,
+            'custom:relay.example.com:10021',
+            null,
+        ),
+    )
 })

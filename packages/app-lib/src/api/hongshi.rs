@@ -7,8 +7,8 @@ use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::{Arc, LazyLock};
-use std::time::{Duration, Instant, SystemTime};
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
+use std::time::{Duration, Instant};
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWriteExt};
 use tokio::net::{TcpStream, lookup_host};
 use tokio::process::{Child, Command};
 use tokio::sync::{Mutex, mpsc, oneshot, watch};
@@ -19,13 +19,11 @@ use tracing::{info, warn};
 
 use super::multiplayer::{self, MultiplayerProvider};
 
-const API_BASE: &str = "https://hongshi.site";
+pub const KERNEL_ARGUMENT: &str = "--axolotl-hongshi21-kernel";
 const NODE_ENDPOINT: &str = "https://hongshi.site/api/server/list";
-const CONTROL_PORT: u16 = 8080;
-const DATA_PORT: u16 = 8000;
+const CONTROL_PORT: u16 = 9768;
 const NODE_PROBE_TIMEOUT: Duration = Duration::from_millis(1500);
 const START_TIMEOUT: Duration = Duration::from_secs(20);
-const MAX_BINARY_SIZE: u64 = 256 * 1024 * 1024;
 const MAX_OUTPUT_LINE: usize = 64 * 1024;
 const NODE_CACHE_TTL: Duration = Duration::from_secs(60);
 const RATE_LIMIT_RETRY_DELAY: Duration = Duration::from_secs(61);
@@ -34,8 +32,6 @@ static HONGSHI_STATE: LazyLock<Mutex<HongshiState>> =
     LazyLock::new(|| Mutex::new(HongshiState::default()));
 static HONGSHI_RUNTIME: LazyLock<Mutex<HongshiRuntime>> =
     LazyLock::new(|| Mutex::new(HongshiRuntime::default()));
-static BINARY_CHECK: LazyLock<Mutex<Option<BinaryCheck>>> =
-    LazyLock::new(|| Mutex::new(None));
 static NODE_CACHE: LazyLock<Mutex<NodeCache>> =
     LazyLock::new(|| Mutex::new(NodeCache::default()));
 static DETECTED_PORTS: LazyLock<Mutex<HashMap<String, DetectedLanPort>>> =
@@ -63,7 +59,6 @@ pub enum HongshiStatus {
     Unsupported,
     #[default]
     Idle,
-    Downloading,
     SelectingNode,
     Starting,
     Open,
@@ -75,11 +70,9 @@ pub enum HongshiStatus {
 #[serde(rename_all = "snake_case")]
 pub enum HongshiErrorType {
     Unsupported,
-    BuildUnavailable,
     NodeList,
     NodeUnavailable,
     InvalidPort,
-    Install,
     KernelStart,
     KernelExit,
     KernelOutput,
@@ -139,7 +132,7 @@ impl Default for HongshiState {
             error_message: None,
             bound_instance_id: None,
             port_changed: false,
-            binary_installed: false,
+            binary_installed: is_supported(),
             download_progress: None,
         }
     }
@@ -296,170 +289,66 @@ fn hongshi_root() -> PathBuf {
 pub fn logs_dir() -> PathBuf {
     hongshi_root().join("logs")
 }
-fn binary_name() -> &'static str {
-    if cfg!(target_os = "windows") {
-        "hongshic.exe"
-    } else {
-        "hongshic"
-    }
-}
-fn binary_path() -> PathBuf {
-    hongshi_root().join("v2").join(binary_name())
-}
 fn node_cache_path() -> PathBuf {
-    hongshi_root().join("v2").join("nodes.json")
+    hongshi_root().join("v2.1").join("nodes.json")
 }
 
-fn valid_binary(bytes: &[u8]) -> bool {
-    if cfg!(target_os = "windows") {
-        if bytes.len() < 0x40 || !bytes.starts_with(b"MZ") {
-            return false;
-        }
-        let offset =
-            u32::from_le_bytes(bytes[0x3c..0x40].try_into().unwrap()) as usize;
-        offset.checked_add(4).is_some_and(|end| {
-            end <= bytes.len() && bytes[offset..end] == *b"PE\0\0"
-        })
-    } else if cfg!(target_os = "linux") {
-        bytes.starts_with(b"\x7fELF")
-    } else if cfg!(target_os = "macos") {
-        matches!(
-            bytes.get(..4),
-            Some(
-                [0xfe, 0xed, 0xfa, 0xce | 0xcf]
-                    | [0xce | 0xcf, 0xfa, 0xed, 0xfe]
-                    | [0xca, 0xfe, 0xba, 0xbe]
-                    | [0xbe, 0xba, 0xfe, 0xca]
-            )
-        )
-    } else {
-        false
-    }
-}
-
-struct BinaryCheck {
-    path: PathBuf,
-    modified: Option<SystemTime>,
-    length: u64,
-    permissions: std::fs::Permissions,
-    compatible: bool,
-}
-
-async fn compatible_help(
-    path: &Path,
-    cancellation: &CancellationToken,
-) -> eyre::Result<bool> {
-    if cancellation.is_cancelled() {
-        bail!("RedStone operation cancelled");
-    }
-    let mut child = hidden_command(path)
-        .arg("--print-help")
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()?;
-    let stdout = child
-        .stdout
-        .take()
-        .ok_or_else(|| eyre::eyre!("missing help output"))?;
-    let stderr = child
-        .stderr
-        .take()
-        .ok_or_else(|| eyre::eyre!("missing help errors"))?;
-    let read = async {
-        let mut output = Vec::new();
-        let mut errors = Vec::new();
-        let mut stdout = stdout.take((MAX_OUTPUT_LINE + 1) as u64);
-        let mut stderr = stderr.take((MAX_OUTPUT_LINE + 1) as u64);
-        let (status, _, _) = tokio::try_join!(
-            child.wait(),
-            stdout.read_to_end(&mut output),
-            stderr.read_to_end(&mut errors)
-        )?;
-        let help = String::from_utf8_lossy(&output);
-        Ok::<_, eyre::Report>(
-            status.success()
-                && output.len() <= MAX_OUTPUT_LINE
-                && errors.len() <= MAX_OUTPUT_LINE
-                && [
-                    "--to",
-                    "--game-port",
-                    "--game-host",
-                    "--control-port",
-                    "--data-port",
-                ]
-                .iter()
-                .all(|flag| help.contains(flag)),
-        )
+/// Entry point for the launcher child process. Running the official core in
+/// this child bounds the lifetime of all of its forwarding tasks to the room.
+pub fn run_embedded_kernel(arguments: &[std::ffi::OsString]) -> i32 {
+    let [host, control_port, game_port] = arguments else {
+        return 2;
     };
-    let result = tokio::select! {
-        biased;
-        _ = cancellation.cancelled() => Err(eyre::eyre!("RedStone operation cancelled")),
-        result = tokio::time::timeout(Duration::from_secs(5), read) => result.wrap_err("RedStone help check timed out").and_then(|result| result),
+    let (Some(host), Some(control_port), Some(game_port)) = (
+        host.to_str(),
+        control_port
+            .to_str()
+            .and_then(|port| port.parse::<u16>().ok()),
+        game_port.to_str().and_then(|port| port.parse::<u16>().ok()),
+    ) else {
+        return 2;
     };
-    if result.is_err() {
-        let _ = child.kill().await;
-    }
-    result
-}
-
-async fn compatible_binary(path: &Path) -> bool {
-    compatible_binary_cancellable(path, &CancellationToken::new()).await
-}
-
-async fn compatible_binary_cancellable(
-    path: &Path,
-    cancellation: &CancellationToken,
-) -> bool {
-    let mut cached = tokio::select! {
-        biased;
-        _ = cancellation.cancelled() => return false,
-        cached = BINARY_CHECK.lock() => cached,
-    };
-    let Ok(metadata) = tokio::fs::metadata(path).await else {
-        *cached = None;
-        return false;
-    };
-    if let Some(check) = cached.as_ref()
-        && check.path == path
-        && check.modified == metadata.modified().ok()
-        && check.length == metadata.len()
-        && check.permissions == metadata.permissions()
+    if control_port == 0
+        || game_port == 0
+        || (host != "127.0.0.1" && validate_host(host).is_err())
     {
-        return check.compatible;
+        return 2;
     }
-    let compatible = metadata.len() <= MAX_BINARY_SIZE
-        && tokio::fs::read(path)
-            .await
-            .is_ok_and(|data| valid_binary(&data))
-        && compatible_help(path, cancellation).await.unwrap_or(false);
-    if cancellation.is_cancelled() {
-        return false;
-    }
-    *cached = Some(BinaryCheck {
-        path: path.to_path_buf(),
-        modified: metadata.modified().ok(),
-        length: metadata.len(),
-        permissions: metadata.permissions(),
-        compatible,
+    let runtime = match tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            eprintln!("{error}");
+            return 2;
+        }
+    };
+    let code = runtime.block_on(async {
+        let input = async {
+            let mut lines = tokio::io::BufReader::new(tokio::io::stdin()).lines();
+            while let Ok(Some(line)) = lines.next_line().await {
+                if line.trim() == "close" { break; }
+            }
+        };
+        let tunnel = async {
+            let client = hongshi_core21::client::Client::new(
+                "127.0.0.1", game_port, host, control_port, 0, uuid::Uuid::new_v4(),
+            ).await?;
+            println!("{}", serde_json::json!({"endpoint": client.get_link_addr()}));
+            client.listen().await.map(|reason| match reason {
+                hongshi_core21::client::CloseReason::ServerClosed => 1,
+                hongshi_core21::client::CloseReason::ClientClosed => 0,
+            })
+        };
+        tokio::select! {
+            _ = input => 0,
+            result = tunnel => result.unwrap_or_else(|error| { eprintln!("{error:#}"); 2 }),
+        }
     });
-    compatible
-}
-
-fn download_endpoint_for(os: &str, architecture: &str) -> eyre::Result<String> {
-    let platform = match os {
-        "windows" => "windows",
-        "macos" => "macos",
-        "linux" => "linux",
-        other => bail!("RedStone is not available on {other}"),
-    };
-    let arch = match architecture {
-        "x86_64" => "amd64",
-        "aarch64" => "arm64",
-        other => bail!("RedStone is not available on {other} architecture"),
-    };
-    Ok(format!(
-        "{API_BASE}/api/download/client?platform={platform}&arch={arch}"
-    ))
+    println!("{}", serde_json::json!({"exit": code}));
+    runtime.shutdown_background();
+    code
 }
 
 fn retry_after_delay(response: &reqwest::Response) -> Duration {
@@ -470,25 +359,6 @@ fn retry_after_delay(response: &reqwest::Response) -> Duration {
         .and_then(|value| value.parse::<u64>().ok())
         .map(Duration::from_secs)
         .unwrap_or(RATE_LIMIT_RETRY_DELAY)
-}
-
-fn api_error_message(status: reqwest::StatusCode, body: &str) -> String {
-    let json = serde_json::from_str::<serde_json::Value>(body).ok();
-    let detail = json.as_ref().and_then(|json| json.get("detail"));
-    let message = detail
-        .and_then(|value| {
-            value.as_str().or_else(|| {
-                value.get("message").and_then(|value| value.as_str())
-            })
-        })
-        .unwrap_or(status.as_str());
-    let expected = detail
-        .and_then(|value| value.get("expected_file"))
-        .and_then(|value| value.as_str());
-    expected.map_or_else(
-        || message.to_string(),
-        |file| format!("{message} ({file})"),
-    )
 }
 
 async fn download_client() -> eyre::Result<reqwest::Client> {
@@ -517,171 +387,6 @@ async fn update_state(id: u64, update: impl FnOnce(&mut HongshiState)) {
     {
         update(&mut *HONGSHI_STATE.lock().await);
     }
-}
-
-async fn install_from(
-    client: &reqwest::Client,
-    endpoint: &str,
-    path: &Path,
-    id: u64,
-    cancellation: &CancellationToken,
-) -> eyre::Result<()> {
-    let temporary = path.with_file_name(if cfg!(target_os = "windows") {
-        "hongshic.download.exe"
-    } else {
-        "hongshic.download"
-    });
-    let download = async {
-        let mut response = client
-            .get(endpoint)
-            .header(reqwest::header::ACCEPT, "application/json")
-            .send()
-            .await?;
-        if response.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
-            let delay = retry_after_delay(&response);
-            warn!(
-                retry_after_seconds = delay.as_secs(),
-                "RedStone download was rate limited"
-            );
-            tokio::time::sleep(delay).await;
-            response = client
-                .get(endpoint)
-                .header(reqwest::header::ACCEPT, "application/json")
-                .send()
-                .await?;
-        }
-        let status = response.status();
-        if !status.is_success() {
-            let body = response.text().await.unwrap_or_default();
-            return Err(failure(
-                if status == reqwest::StatusCode::NOT_FOUND {
-                    HongshiErrorType::BuildUnavailable
-                } else {
-                    HongshiErrorType::Install
-                },
-                api_error_message(status, &body),
-            ));
-        }
-        let total = response.content_length().unwrap_or(0);
-        if total > MAX_BINARY_SIZE {
-            bail!("RedStone kernel download is too large");
-        }
-        let mut data = Vec::with_capacity(total.min(MAX_BINARY_SIZE) as usize);
-        let mut stream = response.bytes_stream();
-        while let Some(chunk) = stream.next().await {
-            let chunk = chunk?;
-            if data.len() as u64 + chunk.len() as u64 > MAX_BINARY_SIZE {
-                bail!("RedStone kernel download is too large");
-            }
-            data.extend_from_slice(&chunk);
-            if total > 0 {
-                update_state(id, |state| {
-                    state.download_progress =
-                        Some(((data.len() as u64 * 100 / total).min(100)) as u8)
-                })
-                .await;
-            }
-        }
-        if !valid_binary(&data) {
-            bail!("downloaded RedStone kernel failed executable validation");
-        }
-        tokio::fs::create_dir_all(
-            path.parent()
-                .ok_or_else(|| eyre::eyre!("invalid kernel path"))?,
-        )
-        .await?;
-        tokio::fs::write(&temporary, &data).await?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            tokio::fs::set_permissions(
-                &temporary,
-                std::fs::Permissions::from_mode(0o755),
-            )
-            .await?;
-        }
-        Ok::<_, eyre::Report>(())
-    };
-    let install = async {
-        cancellable(cancellation, download).await?;
-        if !compatible_help(&temporary, cancellation).await? {
-            bail!(
-                "downloaded RedStone kernel does not support the RedStone Online 2 arguments"
-            );
-        }
-        if cancellation.is_cancelled() {
-            bail!("RedStone operation cancelled");
-        }
-        atomic_replace(&temporary, path).await?;
-        *BINARY_CHECK.lock().await = None;
-        Ok(())
-    };
-    let result = install.await;
-    if result.is_err() {
-        let _ = tokio::fs::remove_file(&temporary).await;
-    }
-    result
-}
-
-async fn prepare_binary(
-    id: u64,
-    cancellation: &CancellationToken,
-    force: bool,
-) -> eyre::Result<PathBuf> {
-    prepare_binary_in(&hongshi_root(), id, cancellation, force).await
-}
-
-async fn prepare_binary_in(
-    root: &Path,
-    id: u64,
-    cancellation: &CancellationToken,
-    force: bool,
-) -> eyre::Result<PathBuf> {
-    let path = root.join("v2").join(binary_name());
-    let compatible = compatible_binary_cancellable(&path, cancellation).await;
-    if cancellation.is_cancelled() {
-        bail!("RedStone operation cancelled");
-    }
-    update_state(id, |state| state.binary_installed = compatible).await;
-    if compatible && !force {
-        return Ok(path);
-    }
-    update_state(id, |state| {
-        state.status = HongshiStatus::Downloading;
-        state.download_progress = Some(0);
-    })
-    .await;
-    let client = cancellable(cancellation, download_client()).await?;
-    let endpoint =
-        download_endpoint_for(std::env::consts::OS, std::env::consts::ARCH)?;
-    let result =
-        install_from(&client, &endpoint, &path, id, cancellation).await;
-    if let Err(error) = result {
-        return Err(failure(
-            classify(&error, HongshiErrorType::Install),
-            format!("{error:#}"),
-        ));
-    }
-    for legacy in [
-        root.join(if cfg!(target_os = "windows") {
-            "hongshi.exe"
-        } else {
-            "hongshi"
-        }),
-        root.join("nodes.json"),
-    ] {
-        if let Err(error) = tokio::fs::remove_file(&legacy).await
-            && error.kind() != std::io::ErrorKind::NotFound
-        {
-            warn!(%error, path = %legacy.display(), "failed to remove legacy RedStone file");
-        }
-    }
-    update_state(id, |state| {
-        state.binary_installed = true;
-        state.download_progress = None;
-    })
-    .await;
-    Ok(path)
 }
 
 #[cfg(target_os = "windows")]
@@ -765,6 +470,10 @@ fn parse_node_map(bytes: &[u8]) -> eyre::Result<BTreeMap<String, String>> {
     let raw: BTreeMap<String, String> = serde_json::from_slice(bytes)
         .wrap_err("failed to parse RedStone node list")?;
     raw.into_iter()
+        // The provider uses this hostname for the migration notice in the legacy list.
+        .filter(|(_, address)| {
+            !address.trim().eq_ignore_ascii_case("help.hongshi.site")
+        })
         .map(|(name, address)| {
             let name = name.trim();
             if name.is_empty() || name.len() > 64 {
@@ -925,24 +634,19 @@ pub async fn get_detected_ports() -> Vec<DetectedLanPort> {
 }
 
 pub async fn get_state() -> HongshiState {
-    if HONGSHI_RUNTIME.lock().await.session.is_none() {
-        let installed = compatible_binary(&binary_path()).await;
-        let runtime = HONGSHI_RUNTIME.lock().await;
-        if runtime.session.is_none() {
-            HONGSHI_STATE.lock().await.binary_installed = installed;
-        }
-    }
     HONGSHI_STATE.lock().await.clone()
 }
 
-fn parse_endpoint(line: &str) -> eyre::Result<Option<String>> {
-    let cleaned = ANSI_PATTERN.replace_all(line, "");
-    let Some(endpoint) = cleaned
-        .split_whitespace()
-        .find_map(|field| field.strip_prefix("endpoint="))
-    else {
+fn parse_endpoint(line: &str, loopback: bool) -> eyre::Result<Option<String>> {
+    let Ok(event) = serde_json::from_str::<serde_json::Value>(line) else {
         return Ok(None);
     };
+    let Some(endpoint) = event.get("endpoint") else {
+        return Ok(None);
+    };
+    let endpoint = endpoint
+        .as_str()
+        .ok_or_else(|| eyre::eyre!("invalid RedStone endpoint"))?;
     let parsed = reqwest::Url::parse(&format!("tcp://{endpoint}"))
         .wrap_err("invalid RedStone endpoint")?;
     if !parsed.username().is_empty()
@@ -957,7 +661,9 @@ fn parse_endpoint(line: &str) -> eyre::Result<Option<String>> {
     let host = parsed
         .host_str()
         .ok_or_else(|| eyre::eyre!("missing RedStone endpoint host"))?;
-    validate_host(host)?;
+    if !(loopback && host == "127.0.0.1") {
+        validate_host(host)?;
+    }
     Ok(Some(endpoint.to_string()))
 }
 
@@ -971,6 +677,7 @@ async fn read_output<R: AsyncRead + Unpin>(
     stdout: bool,
     log: Arc<Mutex<tokio::fs::File>>,
     sender: mpsc::Sender<OutputEvent>,
+    loopback: bool,
 ) {
     let mut lines = FramedRead::new(
         reader,
@@ -995,7 +702,7 @@ async fn read_output<R: AsyncRead + Unpin>(
                     warn!(%error, "failed to write RedStone log");
                 }
                 if stdout {
-                    match parse_endpoint(&line) {
+                    match parse_endpoint(&line, loopback) {
                         Ok(Some(endpoint)) => {
                             if sender
                                 .send(OutputEvent::Endpoint(endpoint))
@@ -1044,6 +751,7 @@ async fn spawn_kernel(
     node: &HongshiNode,
     port: u16,
     id: u64,
+    control_port: u16,
 ) -> eyre::Result<Kernel> {
     tokio::fs::create_dir_all(logs_dir()).await?;
     let filename = format!(
@@ -1054,19 +762,15 @@ async fn spawn_kernel(
     let log = Arc::new(Mutex::new(
         tokio::fs::File::create(logs_dir().join(filename)).await?,
     ));
+    let loopback = node.address == "127.0.0.1";
     let mut child = hidden_command(binary)
         .args([
-            "-t",
+            KERNEL_ARGUMENT,
             &node.address,
-            "-p",
+            &control_port.to_string(),
             &port.to_string(),
-            "--game-host",
-            "127.0.0.1",
-            "--control-port",
-            &CONTROL_PORT.to_string(),
-            "--data-port",
-            &DATA_PORT.to_string(),
         ])
+        .stdin(Stdio::piped())
         .env("RUST_LOG", "info")
         .env("NO_COLOR", "1")
         .current_dir(
@@ -1092,14 +796,16 @@ async fn spawn_kernel(
         .ok_or_else(|| eyre::eyre!("missing RedStone stderr"))?;
     let (sender, output) = mpsc::channel(16);
     let readers = vec![
-        tokio::spawn(read_output(stdout, true, log.clone(), sender.clone())),
-        tokio::spawn(read_output(stderr, false, log, sender)),
+        tokio::spawn(read_output(
+            stdout,
+            true,
+            log.clone(),
+            sender.clone(),
+            loopback,
+        )),
+        tokio::spawn(read_output(stderr, false, log, sender, loopback)),
     ];
-    info!(
-        process_id,
-        session_id = id,
-        "started RedStone Online 2 kernel"
-    );
+    info!(process_id, session_id = id, "started RedStone kernel");
     Ok(Kernel {
         child,
         _job: job,
@@ -1149,7 +855,20 @@ async fn supervise_kernel(
 
 async fn finish_kernel(kernel: &mut Kernel) {
     if kernel.child.try_wait().ok().flatten().is_none() {
-        let _ = kernel.child.start_kill();
+        if let Some(mut stdin) = kernel.child.stdin.take() {
+            let graceful = async {
+                stdin.write_all(b"close\n").await?;
+                kernel.child.wait().await
+            };
+            if !tokio::time::timeout(Duration::from_millis(750), graceful)
+                .await
+                .is_ok_and(|result| result.is_ok())
+            {
+                let _ = kernel.child.start_kill();
+            }
+        } else {
+            let _ = kernel.child.start_kill();
+        }
         let _ =
             tokio::time::timeout(Duration::from_secs(3), kernel.child.wait())
                 .await;
@@ -1172,7 +891,33 @@ async fn host_session(
     cancellation: &CancellationToken,
     ready: &mut Option<oneshot::Sender<eyre::Result<()>>>,
 ) -> eyre::Result<()> {
-    let binary = prepare_binary(id, cancellation, false).await?;
+    let binary = std::env::current_exe().map_err(|error| {
+        failure(HongshiErrorType::KernelStart, error.to_string())
+    })?;
+    if let Some(relay) = node_name
+        .as_deref()
+        .and_then(|name| name.strip_prefix("custom:"))
+    {
+        let (address, control_port) = parse_custom_relay(relay)?;
+        let node = HongshiNode {
+            name: address.clone(),
+            address,
+            latency_ms: None,
+            reachable: true,
+            cached: false,
+        };
+        return host_kernels(
+            id,
+            port,
+            Some(node.name.clone()),
+            &binary,
+            vec![node],
+            cancellation,
+            ready,
+            control_port,
+        )
+        .await;
+    }
     update_state(id, |state| state.status = HongshiStatus::SelectingNode).await;
     let nodes =
         cancellable(cancellation, get_nodes(true))
@@ -1180,7 +925,44 @@ async fn host_session(
             .map_err(|error| {
                 failure(HongshiErrorType::NodeList, format!("{error:#}"))
             })?;
-    host_kernels(id, port, node_name, &binary, nodes, cancellation, ready).await
+    host_kernels(
+        id,
+        port,
+        node_name,
+        &binary,
+        nodes,
+        cancellation,
+        ready,
+        CONTROL_PORT,
+    )
+    .await
+}
+
+fn parse_custom_relay(relay: &str) -> eyre::Result<(String, u16)> {
+    let relay = relay.trim();
+    let (host, port) = match relay.rsplit_once(':') {
+        Some((host, port)) => (
+            host,
+            port.parse::<u16>()
+                .ok()
+                .filter(|port| *port != 0)
+                .ok_or_else(|| {
+                    failure(
+                        HongshiErrorType::NodeUnavailable,
+                        "Invalid RedStone relay port",
+                    )
+                })?,
+        ),
+        None => (relay, CONTROL_PORT),
+    };
+    let address = if host == "127.0.0.1" {
+        host.to_owned()
+    } else {
+        validate_host(host).map_err(|error| {
+            failure(HongshiErrorType::NodeUnavailable, error.to_string())
+        })?
+    };
+    Ok((address, port))
 }
 
 async fn host_kernels(
@@ -1191,6 +973,7 @@ async fn host_kernels(
     mut nodes: Vec<HongshiNode>,
     cancellation: &CancellationToken,
     ready: &mut Option<oneshot::Sender<eyre::Result<()>>>,
+    control_port: u16,
 ) -> eyre::Result<()> {
     if let Some(name) = node_name.as_deref() {
         nodes.retain(|node| node.name == name);
@@ -1213,12 +996,14 @@ async fn host_kernels(
             state.last_exit_code = None;
         })
         .await;
-        let mut kernel =
-            cancellable(cancellation, spawn_kernel(binary, &node, port, id))
-                .await
-                .map_err(|error| {
-                    failure(HongshiErrorType::KernelStart, format!("{error:#}"))
-                })?;
+        let mut kernel = cancellable(
+            cancellation,
+            spawn_kernel(binary, &node, port, id, control_port),
+        )
+        .await
+        .map_err(|error| {
+            failure(HongshiErrorType::KernelStart, format!("{error:#}"))
+        })?;
         let attempt = supervise_kernel(
             &mut kernel,
             id,
@@ -1233,7 +1018,7 @@ async fn host_kernels(
             Attempt::Exited(code, opened) => {
                 update_state(id, |state| state.last_exit_code = Some(code))
                     .await;
-                if code == 0 {
+                if code == 0 || (opened && code == 1) {
                     update_state(id, |state| {
                         state.status = HongshiStatus::Closed;
                         state.public_address = None;
@@ -1247,11 +1032,11 @@ async fn host_kernels(
                     }
                     return Ok(());
                 }
-                if !opened && code == 1 && node_name.is_none() {
+                if !opened && code == 2 && node_name.is_none() {
                     continue;
                 }
                 return Err(failure(
-                    if !opened && code == 1 {
+                    if !opened && code == 2 {
                         HongshiErrorType::NodeUnavailable
                     } else {
                         HongshiErrorType::KernelExit
@@ -1278,7 +1063,7 @@ async fn host_kernels(
 }
 
 async fn reserve_session(
-    port: Option<u16>,
+    port: u16,
     instance_id: Option<String>,
 ) -> eyre::Result<(u64, CancellationToken, watch::Sender<bool>)> {
     let mut runtime = HONGSHI_RUNTIME.lock().await;
@@ -1301,16 +1086,10 @@ async fn reserve_session(
         cancellation: cancellation.clone(),
         done: receiver,
     });
-    let installed = HONGSHI_STATE.lock().await.binary_installed;
     *HONGSHI_STATE.lock().await = HongshiState {
-        local_port: port,
+        local_port: Some(port),
         bound_instance_id: instance_id,
-        binary_installed: installed,
-        status: if port.is_some() {
-            HongshiStatus::Starting
-        } else {
-            HongshiStatus::Downloading
-        },
+        status: HongshiStatus::Starting,
         ..HongshiState::default()
     };
     Ok((id, cancellation, done))
@@ -1324,19 +1103,11 @@ async fn finish_session(
     done: watch::Sender<bool>,
 ) {
     if cancellation.is_cancelled() {
-        update_state(id, |state| {
-            let installed = state.binary_installed;
-            *state = HongshiState {
-                binary_installed: installed,
-                ..HongshiState::default()
-            };
-        })
-        .await;
+        update_state(id, |state| *state = HongshiState::default()).await;
     } else if let Err(error) = &result {
         update_state(id, |state| {
             state.status = HongshiStatus::Error;
             state.public_address = None;
-            state.download_progress = None;
             state.error_type = Some(classify(error, HongshiErrorType::Unknown));
             state.error_message = Some(format!("{error:#}"));
         })
@@ -1378,7 +1149,7 @@ pub async fn begin_start(
         }
     }
     let (id, cancellation, done) =
-        reserve_session(Some(local_port), instance_id).await?;
+        reserve_session(local_port, instance_id).await?;
     drop(ports);
     let (sender, receiver) = oneshot::channel();
     tokio::spawn(async move {
@@ -1403,33 +1174,6 @@ pub async fn begin_start(
     Ok(PendingStart(receiver))
 }
 
-pub async fn download() -> eyre::Result<()> {
-    let (id, cancellation, done) = reserve_session(None, None).await?;
-    let (sender, receiver) = oneshot::channel();
-    tokio::spawn(async move {
-        let mut ready = Some(sender);
-        let result = std::panic::AssertUnwindSafe(prepare_binary(
-            id,
-            &cancellation,
-            true,
-        ))
-        .catch_unwind()
-        .await
-        .unwrap_or_else(|_| {
-            Err(failure(
-                HongshiErrorType::Install,
-                "RedStone installation task panicked",
-            ))
-        })
-        .map(|_| ());
-        if result.is_ok() {
-            update_state(id, |state| state.status = HongshiStatus::Idle).await;
-        }
-        finish_session(id, &cancellation, result, &mut ready, done).await;
-    });
-    PendingStart(receiver).wait().await
-}
-
 pub async fn stop() -> eyre::Result<()> {
     let session = {
         let runtime = HONGSHI_RUNTIME.lock().await;
@@ -1446,11 +1190,7 @@ pub async fn stop() -> eyre::Result<()> {
         }
         let runtime = HONGSHI_RUNTIME.lock().await;
         if runtime.generation == id && runtime.session.is_none() {
-            let installed = HONGSHI_STATE.lock().await.binary_installed;
-            *HONGSHI_STATE.lock().await = HongshiState {
-                binary_installed: installed,
-                ..HongshiState::default()
-            };
+            *HONGSHI_STATE.lock().await = HongshiState::default();
         }
     }
     Ok(())

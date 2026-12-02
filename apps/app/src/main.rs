@@ -860,6 +860,14 @@ fn raise_file_descriptor_limit() {
 // if Tauri app is called with arguments, then those arguments will be treated as commands
 // ie: deep links or filepaths for .mrpacks
 fn main() {
+    let mut arguments = std::env::args_os().skip(1);
+    if arguments.next().as_deref()
+        == Some(std::ffi::OsStr::new(theseus::hongshi::KERNEL_ARGUMENT))
+    {
+        std::process::exit(theseus::hongshi::run_embedded_kernel(
+            &arguments.collect::<Vec<_>>(),
+        ));
+    }
     let _ = PROCESS_STARTED.set(Instant::now());
     #[cfg(windows)]
     if let Err(error) = std::env::current_exe()

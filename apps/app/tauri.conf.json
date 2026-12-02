@@ -12,7 +12,10 @@
     "copyright": "",
     "targets": "all",
     "externalBin": [],
-    "resources": ["resources/blockbench-skin"],
+    "resources": {
+      "resources/blockbench-skin": "resources/blockbench-skin",
+      "../../third-party/licenses/Hongshi-2.1-MIT.txt": "licenses/Hongshi-2.1-MIT.txt"
+    },
     "icon": [
       "icons/128x128.png",
       "icons/128x128@2x.png",

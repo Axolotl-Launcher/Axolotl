@@ -51,7 +51,7 @@ pub(super) fn entries() -> Vec<Entry> {
         ),
         entry(
             "multiplayer_prepare_provider",
-            "Prepare Terracotta service or download verified Hongshi kernel using native platform rules. No caller executable/URL accepted. Returns operation_id. Deferred: poll operations_get. Admitted work continues after session end.",
+            "Prepare the Terracotta service or check platform support for the built-in Hongshi 2.1 kernel. Returns operation_id. Deferred: poll operations_get. Admitted work continues after session end.",
             Controlled,
             false,
             false,

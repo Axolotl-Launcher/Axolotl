@@ -1201,7 +1201,6 @@ fn main() {
                         "multiplayer_get_state",
                         "multiplayer_get_nodes",
                         "multiplayer_get_detected_ports",
-                        "multiplayer_download_hongshi",
                         "multiplayer_switch_provider",
                         "multiplayer_prepare_terracotta",
                         "multiplayer_host",

@@ -107,6 +107,11 @@ const portable = path.join(
 fs.mkdirSync(path.join(portable, '.Axolotl'), { recursive: true })
 fs.copyFileSync(binary, path.join(portable, 'Axolotl Launcher.exe'))
 fs.copyFileSync(process.env.AXOLOTL_INSTALLER_UI_PATH, path.join(portable, 'axolotl-updater.exe'))
+fs.mkdirSync(path.join(portable, 'licenses'))
+fs.copyFileSync(
+    path.join(root, 'third-party/licenses/Hongshi-2.1-MIT.txt'),
+    path.join(portable, 'licenses/Hongshi-2.1-MIT.txt'),
+)
 requireFile(path.join(app, 'resources/seed-map/axolotl-cubiomes.dll'))
 fs.cpSync(path.join(app, 'resources/seed-map'), path.join(portable, 'resources/seed-map'), {
     recursive: true,

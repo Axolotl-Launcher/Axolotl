@@ -74,6 +74,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
   cargoLock = {
     lockFile = ../Cargo.lock;
     outputHashes = {
+      "hongshi-0.6.0" = "sha256-jwgKJ6gTy7aj4eeJ+HNdkCeWoHIGZMp1O+r4RPvGSQw=";
       "tauri-plugin-updater-2.10.1" = "sha256-LcnavYjT6nK0fQ/Gtb5HnkVzUuFuIL/9ewUq3PaTJTo=";
       "tauri-plugin-window-state-2.4.1" = "sha256-WPZ5HvSY5NCwjHXVgovBK4Xvf8Zl4Z8vJinKZvRJPhQ=";
     };
@@ -133,6 +134,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     runHook preInstall
     mkdir -p "$out/bin"
     cp "target/${stdenv.hostPlatform.rust.rustcTarget}/release/Axolotl Launcher" "$out/bin"
+    install -Dm644 third-party/licenses/Hongshi-2.1-MIT.txt "$out/share/licenses/${pname}/Hongshi-2.1-MIT.txt"
     runHook postInstall
   '';
 })

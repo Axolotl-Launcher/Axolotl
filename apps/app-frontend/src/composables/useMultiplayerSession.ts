@@ -153,7 +153,6 @@ export function useMultiplayerSession() {
         runAction(async () => {
             terracottaUpdate.value = await terracotta.update()
         })
-    const downloadHongshi = () => runAction(multiplayer.downloadHongshi, true)
     async function exportTerracottaReport() {
         if (isExportingReport.value) return
         isExportingReport.value = true
@@ -200,7 +199,6 @@ export function useMultiplayerSession() {
         activeProvider,
         detectedPorts,
         downloadTerracotta,
-        downloadHongshi,
         exportTerracottaReport,
         hongshiState,
         hostHongshi,

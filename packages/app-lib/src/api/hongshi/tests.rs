@@ -1,112 +1,13 @@
 use super::multiplayer::SESSION_TEST;
 use super::*;
-use tokio::net::TcpListener;
+use tokio::{io::AsyncReadExt, net::TcpListener};
 
-#[tokio::test]
-#[ignore = "requires official relay access and a running local Minecraft server; set HONGSHI_MINECRAFT_PORT"]
-async fn official_kernel_forwards_a_real_minecraft_connection() {
-    let _serial = SESSION_TEST.lock().await;
-    let port: u16 = std::env::var("HONGSHI_MINECRAFT_PORT")
-        .expect("set the local Minecraft port")
-        .parse()
-        .unwrap();
-    let local = async_minecraft_ping::ConnectionConfig::build("127.0.0.1")
-        .with_port(port)
-        .with_timeout(Duration::from_secs(10))
-        .connect()
-        .await
-        .unwrap()
-        .status()
-        .await
-        .unwrap();
-    let version = local.status.version.name.clone();
-    local.ping(12345).await.unwrap();
-    let client = crate::util::http::client_builder().build().unwrap();
-    let directory = tempfile::tempdir().unwrap();
-    let binary = directory.path().join(binary_name());
-    install_from(
-        &client,
-        &download_endpoint_for(std::env::consts::OS, std::env::consts::ARCH)
-            .unwrap(),
-        &binary,
-        0,
-        &CancellationToken::new(),
-    )
-    .await
-    .unwrap();
-    assert!(compatible_binary(&binary).await);
-    let (map, cached) = load_node_map_from(
-        &client,
-        NODE_ENDPOINT,
-        &directory.path().join("nodes.json"),
-        &Mutex::new(NodeCache::default()),
-        true,
-    )
-    .await
-    .unwrap();
-    let nodes = join_all(
-        map.into_iter()
-            .map(|(name, address)| probe_node(name, address, cached)),
-    )
-    .await;
-    let node = nodes
-        .into_iter()
-        .filter(|node| node.reachable)
-        .min_by_key(|node| node.latency_ms)
-        .expect("a reachable official relay");
-    let (id, token, done) = reserve_session(Some(port), None).await.unwrap();
-    let cancellation = token.clone();
-    let (sender, receiver) = oneshot::channel();
-    let actor = tokio::spawn(async move {
-        let mut ready = Some(sender);
-        let result = host_kernels(
-            id,
-            port,
-            Some(node.name.clone()),
-            &binary,
-            vec![node],
-            &cancellation,
-            &mut ready,
-        )
-        .await;
-        finish_session(id, &cancellation, result, &mut ready, done).await;
-    });
-    let acceptance = async {
-        receiver.await??;
-        let address =
-            HONGSHI_STATE.lock().await.public_address.clone().unwrap();
-        println!(
-            "Official RedStone endpoint: {address}; local Minecraft: {version}"
-        );
-        if let Ok(path) = std::env::var("HONGSHI_ACCEPTANCE_ENDPOINT_FILE") {
-            tokio::fs::write(path, &address).await?;
-        }
-        let (host, port) = address.rsplit_once(':').unwrap();
-        let remote = async_minecraft_ping::ConnectionConfig::build(host)
-            .with_port(port.parse().unwrap())
-            .with_timeout(Duration::from_secs(15))
-            .connect()
-            .await?
-            .status()
-            .await?;
-        assert_eq!(remote.status.version.name, version);
-        remote.ping(54321).await?;
-        if let Ok(seconds) = std::env::var("HONGSHI_ACCEPTANCE_HOLD_SECONDS") {
-            tokio::time::sleep(Duration::from_secs(seconds.parse()?)).await;
-        }
-        Ok::<_, eyre::Report>(())
+fn binary_name() -> &'static str {
+    if cfg!(windows) {
+        "kernel-fixture.exe"
+    } else {
+        "kernel-fixture"
     }
-    .await;
-    multiplayer::shutdown().await.unwrap();
-    actor.await.unwrap();
-    assert!(HONGSHI_RUNTIME.lock().await.session.is_none());
-    assert!(HONGSHI_STATE.lock().await.public_address.is_none());
-    assert!(
-        multiplayer::claim_provider(MultiplayerProvider::Hongshi)
-            .await
-            .is_err()
-    );
-    acceptance.unwrap();
 }
 
 fn fixture() -> tempfile::TempDir {
@@ -137,67 +38,6 @@ fn test_node(address: &str) -> HongshiNode {
 }
 
 #[tokio::test]
-async fn direct_binary_install_succeeds_then_cached_help_is_reused() {
-    let _serial = SESSION_TEST.lock().await;
-    let fixture = fixture();
-    let directory = tempfile::tempdir().unwrap();
-    let path = directory.path().join(binary_name());
-    let binary = std::fs::read(fixture.path().join(binary_name())).unwrap();
-    let (url, server) = http_server(vec![(
-        200,
-        "Content-Type: application/octet-stream\r\n".into(),
-        binary.clone(),
-    )])
-    .await;
-    install_from(
-        &crate::util::http::client_builder().build().unwrap(),
-        &url,
-        &path,
-        0,
-        &CancellationToken::new(),
-    )
-    .await
-    .unwrap();
-    assert_eq!(std::fs::read(&path).unwrap(), binary);
-    assert!(compatible_binary(&path).await);
-    assert!(compatible_binary(&path).await);
-    assert_eq!(
-        std::fs::read_to_string(directory.path().join("help-count")).unwrap(),
-        "2"
-    );
-    std::io::Write::write_all(
-        &mut std::fs::OpenOptions::new()
-            .append(true)
-            .open(&path)
-            .unwrap(),
-        b"changed",
-    )
-    .unwrap();
-    assert!(compatible_binary(&path).await);
-    assert_eq!(
-        std::fs::read_to_string(directory.path().join("help-count")).unwrap(),
-        "3"
-    );
-    assert_eq!(server.await.unwrap().len(), 1);
-    let blocked = directory.path().join("blocked");
-    std::fs::create_dir_all(&blocked).unwrap();
-    let (url, server) = http_server(vec![(200, String::new(), binary)]).await;
-    assert!(
-        install_from(
-            &crate::util::http::client_builder().build().unwrap(),
-            &url,
-            &blocked,
-            0,
-            &CancellationToken::new()
-        )
-        .await
-        .is_err()
-    );
-    assert!(blocked.is_dir());
-    server.await.unwrap();
-}
-
-#[tokio::test]
 async fn node_attempts_fallback_only_in_automatic_mode_and_exit_zero_closes() {
     let _serial = SESSION_TEST.lock().await;
     let fixture = fixture();
@@ -210,8 +50,7 @@ async fn node_attempts_fallback_only_in_automatic_mode_and_exit_zero_closes() {
         ("empty-close.example.com", false, "early-close"),
         ("immediate.example.com", false, "immediate-close"),
     ] {
-        let (id, token, done) =
-            reserve_session(Some(25565), None).await.unwrap();
+        let (id, token, done) = reserve_session(25565, None).await.unwrap();
         let (sender, receiver) = oneshot::channel();
         let mut ready = Some(sender);
         let result = host_kernels(
@@ -222,6 +61,7 @@ async fn node_attempts_fallback_only_in_automatic_mode_and_exit_zero_closes() {
             vec![test_node(first), test_node("closed.example.com")],
             &token,
             &mut ready,
+            CONTROL_PORT,
         )
         .await;
         let snapshot = HONGSHI_STATE.lock().await.clone();
@@ -249,7 +89,7 @@ async fn node_attempts_fallback_only_in_automatic_mode_and_exit_zero_closes() {
                 assert_eq!(snapshot.node.unwrap().name, first);
                 assert_eq!(
                     snapshot.last_exit_code,
-                    Some(if manual { 1 } else { 2 })
+                    Some(if manual { 2 } else { 3 })
                 );
             }
             _ => unreachable!(),
@@ -264,12 +104,13 @@ async fn node_attempts_fallback_only_in_automatic_mode_and_exit_zero_closes() {
 async fn a_second_endpoint_cannot_replace_the_first_address() {
     let _serial = SESSION_TEST.lock().await;
     let fixture = fixture();
-    let (id, token, done) = reserve_session(Some(25565), None).await.unwrap();
+    let (id, token, done) = reserve_session(25565, None).await.unwrap();
     let mut kernel = spawn_kernel(
         &fixture.path().join(binary_name()),
         &test_node("double.example.com"),
         25565,
         id,
+        CONTROL_PORT,
     )
     .await
     .unwrap();
@@ -313,164 +154,6 @@ async fn a_second_endpoint_cannot_replace_the_first_address() {
 }
 
 #[tokio::test]
-async fn missing_build_can_later_install_a_valid_binary_without_resetting_availability()
- {
-    let _serial = SESSION_TEST.lock().await;
-    let fixture = fixture();
-    let directory = tempfile::tempdir().unwrap();
-    let path = directory.path().join(binary_name());
-    let (url, server) = http_server(vec![
-        (
-            404,
-            String::new(),
-            br#"{"detail":{"message":"not uploaded yet"}}"#.to_vec(),
-        ),
-        (
-            200,
-            String::new(),
-            std::fs::read(fixture.path().join(binary_name())).unwrap(),
-        ),
-    ])
-    .await;
-    let client = crate::util::http::client_builder().build().unwrap();
-    let token = CancellationToken::new();
-    let error = install_from(&client, &url, &path, 0, &token)
-        .await
-        .unwrap_err();
-    assert_eq!(
-        classify(&error, HongshiErrorType::Unknown),
-        HongshiErrorType::BuildUnavailable
-    );
-    assert!(!compatible_binary(&path).await);
-    install_from(&client, &url, &path, 0, &token).await.unwrap();
-    assert!(compatible_binary(&path).await);
-    assert_eq!(server.await.unwrap().len(), 2);
-}
-
-#[tokio::test]
-async fn room_preparation_reuses_a_compatible_v2_kernel_without_requesting_downloads()
- {
-    let _serial = SESSION_TEST.lock().await;
-    let fixture = fixture();
-    let directory = tempfile::tempdir().unwrap();
-    let path = directory.path().join("v2").join(binary_name());
-    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::copy(fixture.path().join(binary_name()), &path).unwrap();
-    for _ in 0..2 {
-        assert_eq!(
-            prepare_binary_in(
-                directory.path(),
-                0,
-                &CancellationToken::new(),
-                false
-            )
-            .await
-            .unwrap(),
-            path
-        );
-    }
-    assert_eq!(
-        std::fs::read_to_string(path.parent().unwrap().join("help-count"))
-            .unwrap(),
-        "1"
-    );
-    assert!(
-        !path
-            .with_file_name(if cfg!(target_os = "windows") {
-                "hongshic.download.exe"
-            } else {
-                "hongshic.download"
-            })
-            .exists()
-    );
-}
-
-#[tokio::test]
-async fn download_size_header_is_rejected_before_a_file_is_installed() {
-    let directory = tempfile::tempdir().unwrap();
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let url = format!("http://{}", listener.local_addr().unwrap());
-    let server = tokio::spawn(async move {
-        let (mut stream, _) = listener.accept().await.unwrap();
-        let mut request = [0; 2048];
-        let _bytes_read = stream.read(&mut request).await.unwrap();
-        stream
-            .write_all(
-                format!(
-                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                    MAX_BINARY_SIZE + 1
-                )
-                .as_bytes(),
-            )
-            .await
-            .unwrap();
-    });
-    let path = directory.path().join(binary_name());
-    std::fs::write(&path, b"existing file").unwrap();
-    let error = install_from(
-        &crate::util::http::client_builder().build().unwrap(),
-        &url,
-        &path,
-        0,
-        &CancellationToken::new(),
-    )
-    .await
-    .unwrap_err();
-    assert!(error.to_string().contains("too large"));
-    assert_eq!(std::fs::read(path).unwrap(), b"existing file");
-    server.await.unwrap();
-}
-
-#[tokio::test]
-async fn cancelling_staged_help_reaps_the_process_before_removing_download() {
-    let _serial = SESSION_TEST.lock().await;
-    let fixture = fixture();
-    let directory = tempfile::tempdir().unwrap();
-    std::fs::write(directory.path().join("slow-help"), b"").unwrap();
-    let (url, server) = http_server(vec![(
-        200,
-        String::new(),
-        std::fs::read(fixture.path().join(binary_name())).unwrap(),
-    )])
-    .await;
-    let token = CancellationToken::new();
-    let cancellation = token.clone();
-    let marker = directory.path().join("help-started");
-    let cancel = tokio::spawn(async move {
-        tokio::time::timeout(Duration::from_secs(5), async {
-            while !marker.exists() {
-                tokio::time::sleep(Duration::from_millis(10)).await;
-            }
-        })
-        .await
-        .unwrap();
-        cancellation.cancel();
-    });
-    let error = install_from(
-        &crate::util::http::client_builder().build().unwrap(),
-        &url,
-        &directory.path().join(binary_name()),
-        0,
-        &token,
-    )
-    .await
-    .unwrap_err();
-    assert!(error.to_string().contains("cancelled"));
-    assert!(
-        !directory
-            .path()
-            .join(if cfg!(target_os = "windows") {
-                "hongshic.download.exe"
-            } else {
-                "hongshic.download"
-            })
-            .exists()
-    );
-    cancel.await.unwrap();
-    server.await.unwrap();
-}
-
-#[tokio::test]
 async fn real_child_output_timeout_exit_and_cancellation_are_supervised() {
     let _serial = SESSION_TEST.lock().await;
     let fixture = fixture();
@@ -483,11 +166,11 @@ async fn real_child_output_timeout_exit_and_cancellation_are_supervised() {
         ("timeout.example.com", "timeout"),
         ("noisy.example.com", "cancel"),
     ] {
-        let (id, token, done) =
-            reserve_session(Some(25565), None).await.unwrap();
-        let mut kernel = spawn_kernel(&binary, &test_node(address), 25565, id)
-            .await
-            .unwrap();
+        let (id, token, done) = reserve_session(25565, None).await.unwrap();
+        let mut kernel =
+            spawn_kernel(&binary, &test_node(address), 25565, id, CONTROL_PORT)
+                .await
+                .unwrap();
         let (sender, receiver) = oneshot::channel::<eyre::Result<()>>();
         let mut ready = Some(sender);
         if expected == "cancel" {
@@ -513,7 +196,7 @@ async fn real_child_output_timeout_exit_and_cancellation_are_supervised() {
         match expected {
             "closed" => assert!(matches!(attempt, Attempt::Exited(0, true))),
             "immediate" => assert!(matches!(attempt, Attempt::Exited(0, _))),
-            "error" => assert!(matches!(attempt, Attempt::Exited(1, false))),
+            "error" => assert!(matches!(attempt, Attempt::Exited(2, false))),
             "output" => assert!(matches!(attempt, Attempt::OutputError(_))),
             "timeout" => assert!(matches!(attempt, Attempt::TimedOut)),
             "cancel" => assert!(matches!(attempt, Attempt::Cancelled)),
@@ -531,11 +214,16 @@ async fn switching_provider_cancels_and_reaps_pending_kernel_before_restart() {
     let _serial = SESSION_TEST.lock().await;
     let fixture = fixture();
     let binary = fixture.path().join(binary_name());
-    let (id, token, done) = reserve_session(Some(25565), None).await.unwrap();
-    let mut kernel =
-        spawn_kernel(&binary, &test_node("timeout.example.com"), 25565, id)
-            .await
-            .unwrap();
+    let (id, token, done) = reserve_session(25565, None).await.unwrap();
+    let mut kernel = spawn_kernel(
+        &binary,
+        &test_node("timeout.example.com"),
+        25565,
+        id,
+        CONTROL_PORT,
+    )
+    .await
+    .unwrap();
     let actor_token = token.clone();
     let actor = tokio::spawn(async move {
         let mut ready = None;
@@ -574,7 +262,7 @@ async fn switching_provider_cancels_and_reaps_pending_kernel_before_restart() {
     assert!(token.is_cancelled());
     assert!(HONGSHI_RUNTIME.lock().await.session.is_none());
     assert!(HONGSHI_STATE.lock().await.public_address.is_none());
-    let (next, token, done) = reserve_session(Some(25566), None).await.unwrap();
+    let (next, token, done) = reserve_session(25566, None).await.unwrap();
     assert!(next > id);
     update_state(id, |state| {
         state.public_address = Some("stale.example.com:12345".into())
@@ -593,7 +281,7 @@ async fn switching_provider_cancels_and_reaps_pending_kernel_before_restart() {
 }
 
 #[tokio::test]
-async fn truncated_node_response_falls_back_to_validated_v2_disk_cache() {
+async fn truncated_node_response_falls_back_to_validated_v21_disk_cache() {
     let directory = TestDirectory::new();
     let path = directory.0.join("nodes.json");
     std::fs::write(&path, br#"{"cached region":"relay.example.com"}"#).unwrap();
@@ -620,14 +308,14 @@ async fn truncated_node_response_falls_back_to_validated_v2_disk_cache() {
 }
 
 #[tokio::test]
-async fn node_fallback_ignores_legacy_and_invalid_v2_cache_files() {
+async fn node_fallback_ignores_legacy_and_invalid_v21_cache_files() {
     let directory = tempfile::tempdir().unwrap();
     std::fs::write(
         directory.path().join("nodes.json"),
         br#"{"legacy":"old.example.com"}"#,
     )
     .unwrap();
-    let path = directory.path().join("v2/nodes.json");
+    let path = directory.path().join("v2.1/nodes.json");
     let (url, server) = http_server(vec![
         (503, String::new(), Vec::new()),
         (503, String::new(), Vec::new()),
@@ -648,13 +336,13 @@ async fn node_fallback_ignores_legacy_and_invalid_v2_cache_files() {
             .await
             .is_err()
     );
-    std::fs::write(&path, br#"{"v2":"new.example.com"}"#).unwrap();
+    std::fs::write(&path, br#"{"v21":"new.example.com"}"#).unwrap();
     let (map, cached) = load_node_map_from(&client, &url, &path, &cache, true)
         .await
         .unwrap();
     assert!(cached);
     assert_eq!(map.len(), 1);
-    assert_eq!(map["v2"], "new.example.com");
+    assert_eq!(map["v21"], "new.example.com");
     assert_eq!(server.await.unwrap().len(), 3);
 }
 
@@ -670,15 +358,15 @@ async fn bound_game_port_changes_require_restart_and_game_exit_reaps_the_kernel(
         "Local game hosted on port 25565",
     )
     .await;
-    let (id, token, done) =
-        reserve_session(Some(25565), Some("bound-game".into()))
-            .await
-            .unwrap();
+    let (id, token, done) = reserve_session(25565, Some("bound-game".into()))
+        .await
+        .unwrap();
     let mut kernel = spawn_kernel(
         &fixture.path().join(binary_name()),
         &test_node("double.example.com"),
         25565,
         id,
+        CONTROL_PORT,
     )
     .await
     .unwrap();
@@ -780,61 +468,6 @@ async fn http_server(
 }
 
 #[test]
-fn all_platforms_use_direct_client_downloads() {
-    for (os, arch, platform, remote_arch) in [
-        ("windows", "x86_64", "windows", "amd64"),
-        ("linux", "x86_64", "linux", "amd64"),
-        ("linux", "aarch64", "linux", "arm64"),
-        ("macos", "x86_64", "macos", "amd64"),
-        ("macos", "aarch64", "macos", "arm64"),
-    ] {
-        assert_eq!(
-            download_endpoint_for(os, arch).unwrap(),
-            format!(
-                "https://hongshi.site/api/download/client?platform={platform}&arch={remote_arch}"
-            )
-        );
-    }
-    assert!(download_endpoint_for("linux", "riscv64").is_err());
-    assert!(binary_path().ends_with(Path::new("v2").join(binary_name())));
-    assert!(node_cache_path().ends_with("v2/nodes.json"));
-    assert_eq!(CONTROL_PORT, 8080);
-}
-
-#[test]
-fn endpoint_is_independent_of_log_decoration() {
-    for line in [
-        "endpoint=nj.hongshi.site:34575",
-        "INFO uuid=abc port=34575 endpoint=nj.hongshi.site:34575 extra=value",
-        "\x1b[32mINFO\x1b[0m endpoint=nj.hongshi.site:34575\x1b[0m",
-        "arbitrary prefix\n endpoint=nj.hongshi.site:34575",
-    ] {
-        assert_eq!(
-            parse_endpoint(line).unwrap().as_deref(),
-            Some("nj.hongshi.site:34575")
-        );
-    }
-    assert_eq!(parse_endpoint("no endpoint here").unwrap(), None);
-    assert_eq!(
-        parse_endpoint("other_endpoint=nj.hongshi.site:34575").unwrap(),
-        None
-    );
-    for bad in [
-        "",
-        "host:0",
-        "host:65536",
-        "host",
-        "host:abc",
-        "user@host:123",
-        "host:123/path",
-        "host:123?query",
-        "127.0.0.1:123",
-    ] {
-        assert!(parse_endpoint(&format!("endpoint={bad}")).is_err(), "{bad}");
-    }
-}
-
-#[test]
 fn node_names_are_dynamic_and_empty_maps_are_valid() {
     let map =
         parse_node_map(br#"{"region renamed":"relay.example.com"}"#).unwrap();
@@ -848,109 +481,6 @@ fn node_names_are_dynamic_and_empty_maps_are_valid() {
     ] {
         assert!(parse_node_map(bad).is_err());
     }
-}
-
-#[test]
-fn nested_api_errors_include_expected_build() {
-    assert_eq!(
-        api_error_message(
-            reqwest::StatusCode::NOT_FOUND,
-            r#"{"detail":{"error":"build not published","message":"not uploaded yet","expected_file":"hongshic-macos-arm64"}}"#
-        ),
-        "not uploaded yet (hongshic-macos-arm64)"
-    );
-    assert_eq!(
-        api_error_message(
-            reqwest::StatusCode::BAD_REQUEST,
-            r#"{"detail":"bad platform"}"#
-        ),
-        "bad platform"
-    );
-}
-
-#[tokio::test]
-async fn missing_build_can_be_retried_and_does_not_replace_existing_file() {
-    let directory = TestDirectory::new();
-    let path = directory.0.join(binary_name());
-    std::fs::write(&path, b"existing file").unwrap();
-    let (url, server) = http_server(vec![(404, String::new(), br#"{"detail":{"message":"not uploaded","expected_file":"hongshic-macos-arm64"}}"#.to_vec()), (200, String::new(), b"invalid binary".to_vec())]).await;
-    let client = crate::util::http::client_builder().build().unwrap();
-    let token = CancellationToken::new();
-    let error = install_from(&client, &url, &path, 0, &token)
-        .await
-        .unwrap_err();
-    assert_eq!(
-        classify(&error, HongshiErrorType::Unknown),
-        HongshiErrorType::BuildUnavailable
-    );
-    assert!(
-        install_from(&client, &url, &path, 0, &token)
-            .await
-            .unwrap_err()
-            .to_string()
-            .contains("executable validation")
-    );
-    assert_eq!(std::fs::read(&path).unwrap(), b"existing file");
-    let requests = server.await.unwrap();
-    assert_eq!(requests.len(), 2);
-    assert!(requests.iter().all(|request| {
-        request
-            .to_ascii_lowercase()
-            .contains("accept: application/json")
-    }));
-}
-
-#[tokio::test]
-async fn rate_limited_download_retries_once() {
-    let directory = TestDirectory::new();
-    let (url, server) = http_server(vec![
-        (429, "Retry-After: 0\r\n".into(), b"{}".to_vec()),
-        (
-            429,
-            "Retry-After: 0\r\n".into(),
-            br#"{"detail":{"message":"rate limited"}}"#.to_vec(),
-        ),
-    ])
-    .await;
-    let error = install_from(
-        &crate::util::http::client_builder().build().unwrap(),
-        &url,
-        &directory.0.join(binary_name()),
-        0,
-        &CancellationToken::new(),
-    )
-    .await
-    .unwrap_err();
-    assert!(error.to_string().contains("rate limited"));
-    assert_eq!(server.await.unwrap().len(), 2);
-}
-
-#[tokio::test]
-async fn rate_limit_wait_is_cancellable() {
-    let directory = TestDirectory::new();
-    let (url, server) =
-        http_server(vec![(429, "Retry-After: 61\r\n".into(), b"{}".to_vec())])
-            .await;
-    let token = CancellationToken::new();
-    let cancel = token.clone();
-    tokio::spawn(async move {
-        server.await.unwrap();
-        cancel.cancel();
-    });
-    let result = tokio::time::timeout(
-        Duration::from_secs(2),
-        install_from(
-            &crate::util::http::client_builder().build().unwrap(),
-            &url,
-            &directory.0.join(binary_name()),
-            0,
-            &token,
-        ),
-    )
-    .await
-    .unwrap();
-    assert!(result.is_err());
-    assert!(!directory.0.join(binary_name()).exists());
 }
 
 #[tokio::test]
@@ -1023,10 +553,10 @@ async fn output_reader_handles_chunks_and_rejects_oversized_lines() {
     ));
     let (mut writer, reader) = tokio::io::duplex(128);
     let (sender, mut receiver) = mpsc::channel(16);
-    let task = tokio::spawn(read_output(reader, true, log, sender));
-    writer.write_all(b"unrelated\nend").await.unwrap();
+    let task = tokio::spawn(read_output(reader, true, log, sender, false));
+    writer.write_all(b"unrelated\n{\"end").await.unwrap();
     writer
-        .write_all(b"point=relay.example.com:34575\n")
+        .write_all(b"point\":\"relay.example.com:34575\"}\n")
         .await
         .unwrap();
     assert!(
@@ -1043,8 +573,8 @@ async fn output_reader_handles_chunks_and_rejects_oversized_lines() {
 #[tokio::test]
 async fn stale_sessions_cannot_update_or_release_current_provider() {
     let _serial = SESSION_TEST.lock().await;
-    let (id, token, done) = reserve_session(Some(25565), None).await.unwrap();
-    assert!(reserve_session(Some(25565), None).await.is_err());
+    let (id, token, done) = reserve_session(25565, None).await.unwrap();
+    assert!(reserve_session(25565, None).await.is_err());
     update_state(id - 1, |state| state.public_address = Some("stale".into()))
         .await;
     assert!(HONGSHI_STATE.lock().await.public_address.is_none());
@@ -1075,7 +605,7 @@ async fn stale_sessions_cannot_update_or_release_current_provider() {
 }
 
 #[tokio::test]
-async fn game_exit_cancels_bound_session_during_download() {
+async fn game_exit_cancels_bound_session_during_startup() {
     let _serial = SESSION_TEST.lock().await;
     observe_minecraft_log(
         "redstone-test",
@@ -1092,10 +622,10 @@ async fn game_exit_cancels_bound_session_during_download() {
                 && port.port == 54321)
     );
     let (id, token, done) =
-        reserve_session(Some(54321), Some("redstone-test".into()))
+        reserve_session(54321, Some("redstone-test".into()))
             .await
             .unwrap();
-    update_state(id, |state| state.status = HongshiStatus::Downloading).await;
+    update_state(id, |state| state.status = HongshiStatus::Starting).await;
     let exit = tokio::spawn(minecraft_process_finished("redstone-test"));
     token.cancelled().await;
     finish_session(id, &token, Err(eyre::eyre!("cancelled")), &mut None, done)
@@ -1107,4 +637,146 @@ async fn game_exit_cancels_bound_session_during_download() {
             .iter()
             .all(|port| port.instance_id != "redstone-test")
     );
+}
+
+#[test]
+fn parses_hongshi21_json_and_custom_relay_addresses() {
+    assert_eq!(
+        parse_endpoint(r#"{"endpoint":"relay.example.com:34575"}"#, false)
+            .unwrap()
+            .as_deref(),
+        Some("relay.example.com:34575")
+    );
+    assert!(parse_endpoint(r#"{"endpoint":0}"#, false).is_err());
+    assert!(
+        parse_endpoint(r#"{"endpoint":"127.0.0.1:34575"}"#, false).is_err()
+    );
+    assert_eq!(
+        parse_endpoint("endpoint=relay.example.com:34575", false).unwrap(),
+        None
+    );
+    assert_eq!(
+        parse_custom_relay("relay.example.com").unwrap(),
+        ("relay.example.com".into(), 9768)
+    );
+    assert_eq!(
+        parse_custom_relay("127.0.0.1:7835").unwrap(),
+        ("127.0.0.1".into(), 7835)
+    );
+    assert!(parse_custom_relay("relay.example.com:0").is_err());
+    assert!(
+        parse_node_map(br#"{"migration":"help.hongshi.site"}"#)
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
+#[ignore = "subprocess worker for the embedded kernel integration test"]
+fn embedded_kernel_child() {
+    let Some(control) = std::env::var_os("AXOLOTL_HONGSHI_TEST_CONTROL_PORT")
+    else {
+        return;
+    };
+    let game = std::env::var_os("AXOLOTL_HONGSHI_TEST_GAME_PORT").unwrap();
+    println!();
+    std::process::exit(run_embedded_kernel(&[
+        "127.0.0.1".into(),
+        control,
+        game,
+    ]));
+}
+
+#[tokio::test]
+async fn embedded_kernel_forwards_to_minecraft_and_releases_the_room() {
+    use tokio::io::AsyncBufReadExt;
+    let relay_host = std::net::Ipv4Addr::LOCALHOST;
+    let available_port = || {
+        std::net::TcpListener::bind((relay_host, 0))
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port()
+    };
+    let control_port = available_port();
+    let tunnel_port = loop {
+        let port = available_port();
+        if port != control_port {
+            break port;
+        }
+    };
+    let mut relay = hongshi_core21::server::Server::new(
+        tunnel_port..=tunnel_port,
+        control_port,
+    );
+    relay.set_bind_addr(relay_host.into());
+    relay.set_bind_tunnels(relay_host.into());
+    let worker =
+        tokio_util::task::AbortOnDropHandle::new(tokio::spawn(relay.listen()));
+    let game = TcpListener::bind((relay_host, 0)).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while TcpStream::connect((relay_host, control_port))
+            .await
+            .is_err()
+        {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .unwrap();
+    let mut child = hidden_command(&std::env::current_exe().unwrap())
+        .args([
+            "--ignored",
+            "--exact",
+            "api::hongshi::tests::embedded_kernel_child",
+            "--nocapture",
+        ])
+        .env(
+            "AXOLOTL_HONGSHI_TEST_CONTROL_PORT",
+            control_port.to_string(),
+        )
+        .env(
+            "AXOLOTL_HONGSHI_TEST_GAME_PORT",
+            game.local_addr().unwrap().port().to_string(),
+        )
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(12), async {
+        let mut lines =
+            tokio::io::BufReader::new(child.stdout.take().unwrap()).lines();
+        loop {
+            let line = lines
+                .next_line()
+                .await
+                .unwrap()
+                .expect("embedded client exited early");
+            if parse_endpoint(&line, true).unwrap().is_some() {
+                break;
+            }
+        }
+        let mut player =
+            TcpStream::connect((relay_host, tunnel_port)).await.unwrap();
+        player.write_all(b"hello").await.unwrap();
+        let (mut game, _) = game.accept().await.unwrap();
+        let mut bytes = [0; 5];
+        game.read_exact(&mut bytes).await.unwrap();
+        assert_eq!(&bytes, b"hello");
+        game.write_all(b"world").await.unwrap();
+        player.read_exact(&mut bytes).await.unwrap();
+        assert_eq!(&bytes, b"world");
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(b"close\n")
+            .await
+            .unwrap();
+        assert!(child.wait().await.unwrap().success());
+        assert_eq!(player.read(&mut bytes).await.unwrap(), 0);
+    })
+    .await
+    .unwrap();
+    drop(worker);
 }

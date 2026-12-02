@@ -101,7 +101,12 @@ pub(super) async fn execute(
                     m::prepare_terracotta().await.map_err(error)?
                 }
                 m::MultiplayerProvider::Hongshi => {
-                    h::download().await.map_err(error)?
+                    if !h::is_supported() {
+                        return Err(ToolError::new(
+                            "unsupported_platform",
+                            "RedStone Online 2.1 is not available on this platform",
+                        ));
+                    }
                 }
             }
         }

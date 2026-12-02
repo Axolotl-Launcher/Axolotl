@@ -5612,9 +5612,6 @@
   "app.multiplayer.guest-label": {
     "message": "訪客"
   },
-  "app.multiplayer.hongshi.binary-missing": {
-    "message": "首次建立房間時將自動安裝紅石聯機 2 核心。"
-  },
   "app.multiplayer.hongshi.cached": {
     "message": "（快取）"
   },
@@ -5622,7 +5619,7 @@
     "message": "取消"
   },
   "app.multiplayer.hongshi.closed": {
-    "message": "紅石聯機 2 房間已關閉。重新建立後會獲得新的聯機地址。"
+    "message": "紅石聯機 2.1 房間已關閉。重新建立後會獲得新的聯機地址。"
   },
   "app.multiplayer.hongshi.create": {
     "message": "建立公網房間"
@@ -5633,23 +5630,17 @@
   "app.multiplayer.hongshi.detected-port": {
     "message": "{instance} — 埠 {port}"
   },
-  "app.multiplayer.hongshi.error.build-unavailable": {
-    "message": "適用於當前裝置的紅石聯機 2 核心暫未發布，請稍後重試。"
-  },
-  "app.multiplayer.hongshi.error.install": {
-    "message": "無法安裝紅石聯機 2 核心，請檢查網路後重試。"
-  },
   "app.multiplayer.hongshi.error.invalid-port": {
     "message": "請輸入 1 到 65535 之間的本地埠。"
   },
   "app.multiplayer.hongshi.error.kernel-exit": {
-    "message": "紅石聯機 2 核心意外退出，請重新建立房間或開啟日誌。"
+    "message": "紅石聯機 2.1 核心意外退出，請重新建立房間或開啟日誌。"
   },
   "app.multiplayer.hongshi.error.kernel-output": {
-    "message": "紅石聯機 2 核心回傳了無效地址或輸出，請開啟日誌查看詳情。"
+    "message": "紅石聯機 2.1 核心回傳了無效地址或輸出，請開啟日誌查看詳情。"
   },
   "app.multiplayer.hongshi.error.kernel-start": {
-    "message": "紅石聯機 2 核心未能建立房間，請重試或開啟日誌。"
+    "message": "紅石聯機 2.1 核心未能建立房間，請重試或開啟日誌。"
   },
   "app.multiplayer.hongshi.error.node-list": {
     "message": "無法取得中轉節點，請檢查網路並重新整理列表。"
@@ -5658,7 +5649,7 @@
     "message": "中轉節點未能建立房間，請重新整理節點列表或選擇其他節點。"
   },
   "app.multiplayer.hongshi.error.unknown": {
-    "message": "無法建立紅石聯機 2 房間，請重試或開啟日誌。"
+    "message": "無法建立紅石聯機 2.1 房間，請重試或開啟日誌。"
   },
   "app.multiplayer.hongshi.local-port": {
     "message": "本地 Minecraft 埠"
@@ -5667,7 +5658,7 @@
     "message": "手動輸入埠"
   },
   "app.multiplayer.hongshi.no-nodes": {
-    "message": "目前沒有已發布的中轉節點，請重新整理列表後重試。"
+    "message": "目前沒有已發布的中轉節點。請重新整理清單或輸入自訂中繼位址。"
   },
   "app.multiplayer.hongshi.node": {
     "message": "中轉節點"
@@ -5675,11 +5666,14 @@
   "app.multiplayer.hongshi.node-auto": {
     "message": "自動優選 — 最低延遲"
   },
+  "app.multiplayer.hongshi.node-custom": {
+    "message": "自訂中繼"
+  },
   "app.multiplayer.hongshi.node-label": {
     "message": "{name} — {latency} 毫秒{cached}"
   },
   "app.multiplayer.hongshi.open-logs": {
-    "message": "開啟紅石聯機 2 日誌"
+    "message": "開啟紅石聯機 2.1 日誌"
   },
   "app.multiplayer.hongshi.port-changed": {
     "message": "Minecraft 已開放新的區域網埠，請重啟隧道後再分享地址。"
@@ -5691,10 +5685,13 @@
     "message": "公網地址"
   },
   "app.multiplayer.hongshi.public-address-hint": {
-    "message": "好友可直接在 Minecraft 中輸入此地址，無需執行紅石聯機 2 核心。"
+    "message": "好友可直接在 Minecraft 中輸入此位址，無需紅石聯機 2.1。"
   },
   "app.multiplayer.hongshi.refresh-nodes": {
     "message": "重新整理節點"
+  },
+  "app.multiplayer.hongshi.relay-address": {
+    "message": "中繼位址"
   },
   "app.multiplayer.hongshi.restart": {
     "message": "重啟隧道"
@@ -5706,7 +5703,7 @@
     "message": "不可用"
   },
   "app.multiplayer.hongshi.unsupported": {
-    "message": "紅石聯機 2 暫不支援當前作業系統或處理器架構。"
+    "message": "紅石聯機 2.1 暫不支援目前的作業系統或處理器架構。"
   },
   "app.multiplayer.host": {
     "message": "創建房間"
@@ -5760,7 +5757,7 @@
     "message": "由 Terracotta | 陶瓦聯機 強力驅動"
   },
   "app.multiplayer.provider.hongshi": {
-    "message": "紅石聯機 2"
+    "message": "紅石聯機 2.1"
   },
   "app.multiplayer.provider.terracotta": {
     "message": "陶瓦聯機"

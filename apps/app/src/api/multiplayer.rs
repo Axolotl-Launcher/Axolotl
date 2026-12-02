@@ -6,7 +6,6 @@ pub fn init<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
             multiplayer_get_state,
             multiplayer_get_nodes,
             multiplayer_get_detected_ports,
-            multiplayer_download_hongshi,
             multiplayer_switch_provider,
             multiplayer_prepare_terracotta,
             multiplayer_host,
@@ -17,14 +16,6 @@ pub fn init<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
             multiplayer_open_hongshi_logs,
         ])
         .build()
-}
-
-#[tracing::instrument(skip_all, level = "info")]
-#[tauri::command]
-pub async fn multiplayer_download_hongshi() -> Result<()> {
-    Ok(theseus::hongshi::download()
-        .await
-        .map_err(theseus::Error::from)?)
 }
 
 #[tracing::instrument(skip_all, level = "info")]

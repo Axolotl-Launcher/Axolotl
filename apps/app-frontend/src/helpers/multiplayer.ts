@@ -5,22 +5,13 @@ import { errorText } from './error-text.ts'
 
 export type MultiplayerProvider = 'terracotta' | 'hongshi'
 export type HongshiStatus =
-    | 'unsupported'
-    | 'idle'
-    | 'downloading'
-    | 'selecting_node'
-    | 'starting'
-    | 'open'
-    | 'closed'
-    | 'error'
+    'unsupported' | 'idle' | 'selecting_node' | 'starting' | 'open' | 'closed' | 'error'
 
 export type HongshiErrorType =
     | 'unsupported'
-    | 'build_unavailable'
     | 'node_list'
     | 'node_unavailable'
     | 'invalid_port'
-    | 'install'
     | 'kernel_start'
     | 'kernel_exit'
     | 'kernel_output'
@@ -105,7 +96,6 @@ export const multiplayer = {
     getNodes: (forceRefresh = false) =>
         invoke<HongshiNode[]>(command('multiplayer_get_nodes'), { forceRefresh }),
     getDetectedPorts: () => invoke<DetectedLanPort[]>(command('multiplayer_get_detected_ports')),
-    downloadHongshi: () => invoke<void>(command('multiplayer_download_hongshi')),
     switchProvider: (provider: MultiplayerProvider) =>
         invoke<void>(command('multiplayer_switch_provider'), { provider }),
     prepareTerracotta: () => invoke<void>(command('multiplayer_prepare_terracotta')),

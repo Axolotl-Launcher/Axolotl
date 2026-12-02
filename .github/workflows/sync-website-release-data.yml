@@ -145,14 +145,17 @@ jobs:
                   if (previous && JSON.stringify({ ...previous, updated_at: null }) === JSON.stringify({ ...catalog, updated_at: null })) {
                     execFileSync('git', ['checkout', '--', 'releases/catalog.json'])
                   }
-                  // A release tag only carries the announcements published up to that
-                  // version, so re-synchronizing an older tag must not drop the versions
-                  // the site already published.
+                  // Stable releases can replace beta announcements for the same version.
+                  // Re-synchronizing a release tag must preserve other published versions.
                   if (previous) {
                     const nextVersions = new Set(catalog.announcements.map((entry) => entry.version))
                     const missing = previous.announcements
                       .map((entry) => entry.version)
-                      .filter((version) => !nextVersions.has(version))
+                      .filter((publishedVersion) => !nextVersions.has(publishedVersion))
+                      .filter((publishedVersion) => {
+                        const betaBase = /^(\d+\.\d+\.\d+)-beta(?:\.|$)/i.exec(publishedVersion)?.[1]
+                        return betaBase !== version
+                      })
                     assert(missing.length === 0, `Catalog would drop published versions: ${missing.join(', ')}`)
                   }
                   NODE

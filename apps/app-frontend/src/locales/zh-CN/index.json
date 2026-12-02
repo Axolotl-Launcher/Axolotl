@@ -3608,6 +3608,9 @@
   "app.instance.content.versions-failed": {
     "message": "无法加载发布版本列表，请重新打开版本选择器后重试。"
   },
+  "app.instance.content.delete-unavailable": {
+    "message": "暂时无法删除此文件。请刷新内容列表后重试。"
+  },
   "app.instance.content.world-datapacks-failed": {
     "message": "部分世界的数据包读取失败"
   },

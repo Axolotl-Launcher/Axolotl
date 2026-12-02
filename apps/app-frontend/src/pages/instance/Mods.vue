@@ -393,7 +393,7 @@ import ResourceReleaseChangelog from '@/components/ui/ResourceReleaseChangelog.v
 import { useContentFavorites } from '@/composables/useContentFavorites'
 import { contentVersionContext, useContentVersions } from '@/composables/useContentVersions'
 import { postUpgradeNoticeQueryKey, usePostUpgradeNotice } from '@/composables/usePostUpgradeNotice'
-import { useWorldDatapacks } from '@/composables/useWorldDatapacks'
+import { mergeWorldDatapack, useWorldDatapacks } from '@/composables/useWorldDatapacks'
 import { trackEvent } from '@/helpers/analytics'
 import { get_version_many } from '@/helpers/cache.js'
 import {
@@ -482,6 +482,10 @@ const messages = defineMessages({
     contentCheckFailures: {
         id: 'app.instance.content.check-failures',
         defaultMessage: '{count, plural, one {# check failed} other {# checks failed}}',
+    },
+    contentDeleteUnavailable: {
+        id: 'app.instance.content.delete-unavailable',
+        defaultMessage: 'This file cannot be deleted yet. Refresh the content list and try again.',
     },
     worldDatapacksFailed: {
         id: 'app.instance.content.world-datapacks-failed',
@@ -1079,24 +1083,9 @@ const worldDatapackItems = computed(() => {
             )
             .map((item) => [item.file_path, item]),
     )
-    return localWorldDatapackItems.value.map((local) => {
-        const remote = saved.get(local.file_path)
-        if (!remote) return local
-        return {
-            ...remote,
-            enabled: local.enabled,
-            groupMeta: local.groupMeta,
-            source_kind: local.source_kind,
-            instanceCapabilities: {
-                ...remote.instanceCapabilities!,
-                canToggle: local.instanceCapabilities?.canToggle ?? false,
-            },
-            project:
-                remote.project && !remote.project.id.startsWith('local:')
-                    ? remote.project
-                    : local.project,
-        }
-    })
+    return localWorldDatapackItems.value.map((local) =>
+        mergeWorldDatapack(local, saved.get(local.file_path)),
+    )
 })
 
 function isSnapshotWorldDatapack(item: ContentItem) {
@@ -2098,10 +2087,10 @@ async function removeMod(mod: ContentItem) {
         mod.instanceCapabilities?.canDelete === false ||
         (!isWorldDatapackItem(mod) && !contentId)
     ) {
-        return
+        throw new Error(formatMessage(messages.contentDeleteUnavailable))
     }
     const operation = beginContentOperation(mod)
-    if (!operation) return
+    if (!operation) throw new Error(formatMessage(messages.contentDeleteUnavailable))
 
     try {
         if (isWorldDatapackItem(mod)) {

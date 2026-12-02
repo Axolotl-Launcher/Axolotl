@@ -36,6 +36,26 @@ function datapackDescription(description: unknown): string | undefined {
     return undefined
 }
 
+export function mergeWorldDatapack(local: ContentItem, remote?: ContentItem): ContentItem {
+    if (!remote) return local
+    return {
+        ...remote,
+        enabled: local.enabled,
+        groupMeta: local.groupMeta,
+        source_kind: local.source_kind,
+        instanceCapabilities: {
+            ...local.instanceCapabilities!,
+            ...remote.instanceCapabilities,
+            canToggle: local.instanceCapabilities?.canToggle ?? false,
+            canDelete: local.instanceCapabilities?.canDelete ?? false,
+        },
+        project:
+            remote.project && !remote.project.id.startsWith('local:')
+                ? remote.project
+                : local.project,
+    }
+}
+
 export function useWorldDatapacks(
     getInstanceId: () => string,
     getKey: () => QueryKey = () => ['world-datapacks', getInstanceId()],

@@ -250,8 +250,14 @@ async fn delete_world_datapack_at(
             .as_error());
     }
 
-    let meta = io::metadata(&target).await?;
-    if meta.is_dir() {
+    let meta = match tokio::fs::symlink_metadata(&target).await {
+        Ok(meta) => meta,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(());
+        }
+        Err(error) => return Err(io::IOError::with_path(error, &target).into()),
+    };
+    if meta.is_dir() || io::is_symlink_or_reparse(&meta) {
         io::remove_dir_all(&target).await?;
     } else {
         io::remove_file(&target).await?;

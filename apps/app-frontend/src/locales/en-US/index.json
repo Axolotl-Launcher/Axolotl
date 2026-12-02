@@ -3608,6 +3608,9 @@
   "app.instance.content.versions-failed": {
     "message": "The release list could not be loaded. Reopen the version selector and try again."
   },
+  "app.instance.content.delete-unavailable": {
+    "message": "This file cannot be deleted yet. Refresh the content list and try again."
+  },
   "app.instance.content.world-datapacks-failed": {
     "message": "Could not read some world datapacks"
   },

@@ -4,7 +4,7 @@ import { createApp, effectScope, ref } from 'vue'
 
 import type { WorldWithDatapacks } from '@/helpers/datapacks'
 
-import { useWorldDatapacks } from './useWorldDatapacks'
+import { mergeWorldDatapack, useWorldDatapacks } from './useWorldDatapacks'
 
 // The spies come from `vi.hoisted` and are referenced directly: another spec
 // in the same browser worker can replace the module export, and a
@@ -53,6 +53,22 @@ function world(path = 'world', enabled: boolean | undefined = true): WorldWithDa
         ],
     }
 }
+
+it('deletes a world datapack while its content snapshot is waiting for a hash', async () => {
+    const state = createState(() => 'instance')
+    listDatapacks.mockResolvedValueOnce([world()]).mockResolvedValueOnce([])
+    await state.loadWorldDatapacks()
+    const local = state.worldDatapackItems.value[0]!
+    const item = mergeWorldDatapack(local, {
+        ...local,
+        instanceCapabilities: { ...local.instanceCapabilities!, canDelete: false },
+    })
+
+    expect(item.instanceCapabilities?.canDelete).toBe(true)
+    await state.deleteWorldDatapackItem(item)
+    expect(backend.deleteDatapack).toHaveBeenCalledExactlyOnceWith('instance', 'world', 'pack.zip')
+    expect(state.worldDatapackItems.value).toEqual([])
+})
 
 it('keeps previous rows and reports failure, including on first load', async () => {
     const state = createState(() => 'instance')

@@ -85,22 +85,11 @@ async fn remove_instance_files_and_state(
             &state.directories.instances_dir(),
         )
         .await?;
-    // Fence both recovery copies before the first destructive file operation.
-    // A failed deletion retains its intent and the previous shards for inspection.
-    let revision =
-        crate::state::instances::adapters::sqlite::manifest_rows::revision(
-            &state.pool,
-            instance_id,
-        )
-        .await?;
-    crate::state::instances::manifest::tombstone(
-        &state.directories,
+    crate::state::store::compatibility::ensure_instance_supported(
         &state.pool,
         instance_id,
-        revision,
     )
     .await?;
-
     super::content_file_operations::recover_before_instance_removal(
         state,
         instance_id,
@@ -137,6 +126,34 @@ async fn remove_instance_files_and_state(
     } else {
         managed_path
     };
+    crate::state::store::recovery_documents::ensure_removal_supported(
+        &state.pool,
+        instance_id,
+        missing_managed_profile,
+    )
+    .await?;
+    crate::state::store::recovery_documents::preserve_instance_before_removal(
+        &state.pool,
+        instance_id,
+        &path,
+    )
+    .await?;
+    // Fence both recovery copies before the first destructive file operation.
+    // A failed deletion retains its intent and the previous shards for inspection.
+    let revision =
+        crate::state::instances::adapters::sqlite::manifest_rows::revision(
+            &state.pool,
+            instance_id,
+        )
+        .await?;
+    crate::state::instances::manifest::tombstone(
+        &state.directories,
+        &state.pool,
+        instance_id,
+        revision,
+    )
+    .await?;
+
     let watched_path = crate::launcher::linked_game_dir(&instance)
         .or_else(|| instance.linked_dot_minecraft.as_deref().map(PathBuf::from))
         .unwrap_or_else(|| state.directories.instance_game_dir(&instance));
@@ -148,17 +165,25 @@ async fn remove_instance_files_and_state(
     .await;
     crate::api::instance::remove_generated_instance_files(instance_id, state)
         .await?;
-    crate::state::store::recovery_documents::preserve_instance_before_removal(
+    io::remove_dir_all(&path).await?;
+    instance_rows::delete_instance_by_id(
+        &instance.id,
         &state.pool,
-        instance_id,
-        &path,
+        missing_managed_profile,
     )
     .await?;
-    io::remove_dir_all(&path).await?;
-
-    let jobs = crate::install::store::mark_instance_deleted(instance_id, state)
-        .await?;
-    instance_rows::delete_instance_by_id(&instance.id, &state.pool).await?;
+    let jobs = match crate::install::store::mark_instance_deleted(
+        instance_id,
+        state,
+    )
+    .await
+    {
+        Ok(jobs) => jobs,
+        Err(error) => {
+            tracing::warn!(instance_id, %error, "Could not annotate task history for removed instance");
+            Vec::new()
+        }
+    };
     forget_sync_rows(&instance.id, state).await;
     forget_derived_rows(&instance.id, state.resource_cache()).await;
     config_sync::remove_config_file(&state.directories, &instance.path).await?;
@@ -191,9 +216,23 @@ async fn managed_profile_is_missing(
     match tokio::fs::symlink_metadata(profile).await {
         Ok(_) => Ok(false),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            let _entries = tokio::fs::read_dir(instances)
-                .await
-                .map_err(|error| {
+            let availability = match tokio::fs::read_dir(instances).await {
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    match tokio::fs::symlink_metadata(instances).await {
+                        Err(missing)
+                            if missing.kind()
+                                == std::io::ErrorKind::NotFound =>
+                        {
+                            let content_root =
+                                instances.parent().unwrap_or(instances);
+                            tokio::fs::read_dir(content_root).await
+                        }
+                        _ => Err(error),
+                    }
+                }
+                result => result,
+            };
+            let _entries = availability.map_err(|error| {
                     crate::ErrorKind::InputError(format!(
                         "Cannot check the instance storage at {}: {error}. Reconnect the drive or check the launcher data directory in Settings, then try again.",
                         instances.display()
@@ -440,19 +479,36 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn unavailable_managed_storage_keeps_the_instance_record() {
+    async fn missing_profiles_directory_and_missing_task_history_allow_instance_removal()
+     {
         let (_temp, state) = state_with_one_instance().await;
+        let profile = state.directories.instances_dir().join("example");
+        let history = profile.join(".axolotl/operations/test.json");
+        sqlx::query("INSERT INTO operation_publications(kind,id,instance_id,revision,object_path,sha256) VALUES('install_jobs','missing','instance',1,?,'unavailable')")
+            .bind(history.to_string_lossy().as_ref()).execute(&state.pool).await.unwrap();
+        assert!(
+            remove_instance_files_and_state("instance", &state, false)
+                .await
+                .is_err()
+        );
+        assert!(profile.is_dir());
         std::fs::remove_dir_all(state.directories.instances_dir()).unwrap();
-        let error = remove_instance_files_and_state("instance", &state, false)
+        remove_instance_files_and_state("instance", &state, false)
             .await
-            .unwrap_err()
-            .to_string();
-        assert!(error.contains("Reconnect the drive"), "{error}");
+            .unwrap();
         assert!(
             instance_rows::get_instance_by_id("instance", &state.pool)
                 .await
                 .unwrap()
-                .is_some()
+                .is_none()
+        );
+        assert!(
+            !crate::state::store::recovery_documents::can_replay_owner(
+                &state.pool,
+                "instance"
+            )
+            .await
+            .unwrap()
         );
         state.pool.close().await;
     }
@@ -630,7 +686,7 @@ mod tests {
         )
         .await
         .unwrap();
-        instance_rows::delete_instance_by_id("instance", &state.pool)
+        instance_rows::delete_instance_by_id("instance", &state.pool, false)
             .await
             .unwrap();
 

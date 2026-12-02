@@ -92,6 +92,18 @@ async fn recover_jobs<'a>(
                 crate::api::instance::lock_instance_maintenance(owner).await,
             );
         }
+        let mut removed = false;
+        for owner in &owners {
+            removed |=
+                !crate::state::store::recovery_documents::can_replay_owner(
+                    &state.pool,
+                    owner,
+                )
+                .await?;
+        }
+        if removed {
+            continue;
+        }
         let mut running = false;
         for owner in &owners {
             running |= crate::state::instance_has_running_process(owner, state)

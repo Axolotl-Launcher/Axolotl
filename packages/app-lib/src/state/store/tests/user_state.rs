@@ -216,7 +216,7 @@ async fn migrated_daily_totals_are_imported_once_and_survive_core_deletion() {
     store::records_db::initialize(temp.path(), Some(path), Some(&core))
         .await
         .unwrap();
-    crate::state::instances::adapters::sqlite::instance_rows::delete_instance_by_id("instance",&core).await.unwrap();
+    crate::state::instances::adapters::sqlite::instance_rows::delete_instance_by_id("instance",&core,false).await.unwrap();
     let totals=crate::state::instances::adapters::sqlite::playtime::get_daily_playtime(day,day,&core).await.unwrap();
     assert_eq!(totals[0].played_seconds, 35);
     let names: Vec<String> =

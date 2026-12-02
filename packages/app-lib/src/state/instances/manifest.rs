@@ -381,9 +381,16 @@ pub(crate) async fn tombstone(
         let profile = dirs.instances_dir().join(&metadata.instance.path);
         if let Ok(canonical) = tokio::fs::canonicalize(&profile).await {
             let mirror = profile.join(".axolotl/recovery");
-            if canonical.starts_with(
-                tokio::fs::canonicalize(dirs.instances_dir()).await?,
-            ) && managed_destination(&canonical, &mirror).await?
+            let root = match tokio::fs::canonicalize(dirs.instances_dir()).await
+            {
+                Ok(root) => Some(root),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    None
+                }
+                Err(error) => return Err(error.into()),
+            };
+            if root.is_some_and(|root| canonical.starts_with(root))
+                && managed_destination(&canonical, &mirror).await?
             {
                 targets.push(Persistence::new(mirror).document(
                     "recovery.json",

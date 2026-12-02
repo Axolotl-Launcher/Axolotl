@@ -1505,10 +1505,12 @@ pub(crate) async fn upsert_instance_launch_overrides(
 pub(crate) async fn delete_instance_by_id(
     instance_id: &str,
     pool: &SqlitePool,
+    missing_managed_profile: bool,
 ) -> crate::Result<()> {
-    crate::state::store::recovery_documents::ensure_instance_supported(
+    crate::state::store::recovery_documents::ensure_removal_supported(
         pool,
         instance_id,
+        missing_managed_profile,
     )
     .await?;
     let handle = crate::state::store::Handle::new(pool.clone());

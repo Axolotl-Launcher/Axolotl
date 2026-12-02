@@ -723,6 +723,14 @@ pub(crate) async fn ensure_instance_supported(
     pool: &sqlx::SqlitePool,
     instance_id: &str,
 ) -> crate::Result<()> {
+    ensure_removal_supported(pool, instance_id, false).await
+}
+
+pub(crate) async fn ensure_removal_supported(
+    pool: &sqlx::SqlitePool,
+    instance_id: &str,
+    missing_managed_profile: bool,
+) -> crate::Result<()> {
     let mut connection = pool.acquire().await?;
     if !active(&mut connection).await? {
         return Ok(());
@@ -730,9 +738,24 @@ pub(crate) async fn ensure_instance_supported(
     let keys:Vec<(String,String)>=sqlx::query_as("SELECT kind,id FROM main.operation_publications WHERE instance_id=? AND deleted=0").bind(instance_id).fetch_all(&mut *connection).await?;
     for (kind, key) in keys {
         ensure_known_kind(&kind)?;
-        let value: Value = read(&mut connection, &kind, &key)
-            .await?
-            .ok_or_else(|| invalid("Missing selected operation"))?;
+        let value = match read::<Value>(&mut connection, &kind, &key).await {
+            Ok(Some(value)) => value,
+            Ok(None) => return Err(invalid("Missing selected operation")),
+            Err(error)
+                if missing_managed_profile
+                    && matches!(
+                        kind.as_str(),
+                        "$legacy"
+                            | "install_jobs"
+                            | "resource_entry_graphs"
+                            | "resource_operation_plans"
+                    )
+                    && matches!(error.raw.as_ref(), crate::ErrorKind::StdIOError(error) if error.kind() == std::io::ErrorKind::NotFound) =>
+            {
+                continue;
+            }
+            Err(error) => return Err(error),
+        };
         for field in ["payload", "state"] {
             if let Some(text) = value.get(field).and_then(Value::as_str) {
                 let _: Value = super::compatibility::decode_payload(text)?;
@@ -741,6 +764,18 @@ pub(crate) async fn ensure_instance_supported(
     }
     Ok(())
 }
+pub(crate) async fn can_replay_owner(
+    pool: &sqlx::SqlitePool,
+    owner: &str,
+) -> crate::Result<bool> {
+    let mut connection = pool.acquire().await?;
+    if !active(&mut connection).await? {
+        return Ok(true);
+    }
+    Ok(sqlx::query_scalar::<_, bool>("SELECT NOT EXISTS(SELECT 1 FROM main.operation_detached_owners WHERE instance_id=?) OR EXISTS(SELECT 1 FROM instances.instances WHERE id=?)")
+        .bind(owner).bind(owner).fetch_one(&mut *connection).await?)
+}
+
 pub(crate) async fn ensure_cleanup_supported(
     pool: &sqlx::SqlitePool,
 ) -> crate::Result<()> {

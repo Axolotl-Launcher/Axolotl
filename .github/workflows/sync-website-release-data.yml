@@ -133,6 +133,7 @@ jobs:
                   import assert from 'node:assert/strict'
                   import { execFileSync } from 'node:child_process'
                   import fs from 'node:fs'
+                  import { missingWebsiteAnnouncementVersions } from '../scripts/axolotl/release-policy.mjs'
                   const version = process.env.RELEASE_TAG.replace(/^v/, '')
                   const catalog = JSON.parse(fs.readFileSync('releases/catalog.json', 'utf8'))
                   assert(catalog.announcements.some((entry) => entry.version === version), `Missing catalog entry: ${version}`)
@@ -145,17 +146,8 @@ jobs:
                   if (previous && JSON.stringify({ ...previous, updated_at: null }) === JSON.stringify({ ...catalog, updated_at: null })) {
                     execFileSync('git', ['checkout', '--', 'releases/catalog.json'])
                   }
-                  // Stable releases can replace beta announcements for the same version.
-                  // Re-synchronizing a release tag must preserve other published versions.
                   if (previous) {
-                    const nextVersions = new Set(catalog.announcements.map((entry) => entry.version))
-                    const missing = previous.announcements
-                      .map((entry) => entry.version)
-                      .filter((publishedVersion) => !nextVersions.has(publishedVersion))
-                      .filter((publishedVersion) => {
-                        const betaBase = /^(\d+\.\d+\.\d+)-beta(?:\.|$)/i.exec(publishedVersion)?.[1]
-                        return betaBase !== version
-                      })
+                    const missing = missingWebsiteAnnouncementVersions(previous.announcements, catalog.announcements)
                     assert(missing.length === 0, `Catalog would drop published versions: ${missing.join(', ')}`)
                   }
                   NODE

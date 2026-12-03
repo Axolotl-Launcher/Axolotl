@@ -8,3 +8,16 @@ export function selectLatestStableRelease(releases) {
         (release) => !release.draft && !release.prerelease && !isExcludedRelease(release.tag_name),
     )
 }
+
+export function missingWebsiteAnnouncementVersions(previous, next) {
+    const nextVersions = new Set(next.map((entry) => entry.version))
+    return previous
+        .map((entry) => entry.version)
+        .filter((version) => {
+            if (nextVersions.has(version)) return false
+
+            // A later sync can also include the stable release that superseded a beta.
+            const stableVersion = /^(\d+\.\d+\.\d+)-beta(?:\.|$)/i.exec(version)?.[1]
+            return !stableVersion || !nextVersions.has(stableVersion)
+        })
+}

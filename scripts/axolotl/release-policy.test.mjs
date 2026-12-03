@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { isExcludedRelease, selectLatestStableRelease } from './release-policy.mjs'
+import {
+    isExcludedRelease,
+    missingWebsiteAnnouncementVersions,
+    selectLatestStableRelease,
+} from './release-policy.mjs'
 
 test('only the temporary test tag is excluded', () => {
     assert.equal(isExcludedRelease('v1.9.9'), true)
@@ -24,4 +28,22 @@ test('latest stable selection skips the test release, drafts and prereleases', (
 test('a subsequent official stable release remains eligible', () => {
     const release = { tag_name: 'v1.9.10', draft: false, prerelease: false }
     assert.equal(selectLatestStableRelease([release]), release)
+})
+
+const announcements = (...versions) => versions.map((version) => ({ version }))
+
+test('a later website sync can remove betas whose stable release is in the catalog', () => {
+    const previous = announcements('1.11.2-beta.4', '1.11.2-beta.3', '1.11.1')
+    const next = announcements('1.11.3', '1.11.2', '1.11.1')
+    assert.deepEqual(missingWebsiteAnnouncementVersions(previous, next), [])
+})
+
+test('website sync rejects removing other published versions', () => {
+    const previous = announcements('1.11.4', '1.11.3-beta.1', '1.11.2-rc.1', '1.11.2-beta.2')
+    const next = announcements('1.11.3-beta.2', '1.11.2')
+    assert.deepEqual(missingWebsiteAnnouncementVersions(previous, next), [
+        '1.11.4',
+        '1.11.3-beta.1',
+        '1.11.2-rc.1',
+    ])
 })

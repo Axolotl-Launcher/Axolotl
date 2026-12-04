@@ -5,6 +5,7 @@ import { computed, ref } from 'vue'
 import { syncConfiguredDirectLinks } from '@/helpers/direct-link-sync'
 import {
     classifyDroppedItem,
+    detectFileLock,
     extractModMetadata,
     resolveGamedirs,
     scanLauncherInstances,
@@ -25,6 +26,7 @@ const dropCallbacks = vi.hoisted(() => ({
         ((type: string, classification: ClassificationResult) => void) | undefined,
 }))
 
+vi.mock('@tauri-apps/plugin-os', () => ({ type: () => 'windows' }))
 vi.mock('@modrinth/ui', () => ({
     useDebugLogger: () => vi.fn(),
     useGlobalDrop: (options: {
@@ -204,33 +206,93 @@ it('gives the same folder guidance for unrecognized and empty launcher folders i
     expect(import_instance).not.toHaveBeenCalled()
 })
 
-it.each([null, { minecraft_version: 'unrecognized declaration', loader: 'fabric' }])(
-    'imports a mod with unknown compatibility without a conflict prompt: %j',
-    async (metadata) => {
+it.each(['native', 'null'])(
+    'waits for consent before installing a mod without metadata (%s)',
+    async (source) => {
         const { flow, addNotification } = setup()
         const show = vi.fn()
-        flow.incompatibilityWarningModal.value = { show }
-        flow.pendingInstall.value = { type: 'mod', filePath: 'C:/Downloads/mod.jar' }
-        vi.mocked(extractModMetadata).mockResolvedValue(metadata ? JSON.stringify(metadata) : null)
-        vi.mocked(getInstance).mockResolvedValue({
-            id: 'instance',
-            game_version: '1.21.1',
-            loader: 'fabric',
-        } as Awaited<ReturnType<typeof getInstance>>)
+        flow.unknownModModal.value = { show, hide: flow.cancelUnknownMod }
+        flow.pendingInstall.value = { type: 'mod', filePath: 'C:/Downloads/Arcana.jar' }
+        if (source === 'native')
+            vi.mocked(extractModMetadata).mockRejectedValueOnce('No mod metadata found in file')
+        else vi.mocked(extractModMetadata).mockResolvedValueOnce(null)
+        vi.mocked(detectFileLock).mockResolvedValueOnce([])
 
-        await flow.handleGenericInstall('instance')
-
-        expect(show).not.toHaveBeenCalled()
-        expect(flow.pendingDropIncompatibility.value).toBeNull()
+        const installation = flow.handleGenericInstall('instance')
+        await vi.waitFor(() => expect(show).toHaveBeenCalledOnce())
+        expect(flow.unknownModFileName.value).toBe('Arcana.jar')
+        expect(detectFileLock).toHaveBeenCalledExactlyOnceWith('C:/Downloads/Arcana.jar')
+        expect(add_project_from_path).not.toHaveBeenCalled()
+        flow.confirmUnknownMod()
+        await installation
         expect(add_project_from_path).toHaveBeenCalledExactlyOnceWith(
             'instance',
-            'C:/Downloads/mod.jar',
+            'C:/Downloads/Arcana.jar',
             'mod',
             undefined,
         )
         expect(addNotification).toHaveBeenCalledWith(expect.objectContaining({ type: 'success' }))
     },
 )
+
+it('skips a mod when the warning is dismissed', async () => {
+    const { flow, addNotification } = setup()
+    flow.unknownModModal.value = { show: flow.cancelUnknownMod, hide: vi.fn() }
+    flow.pendingInstall.value = { type: 'mod', filePath: 'C:/Downloads/mod.jar' }
+    vi.mocked(extractModMetadata).mockResolvedValueOnce(null)
+    vi.mocked(detectFileLock).mockResolvedValueOnce([])
+    await flow.handleGenericInstall('instance')
+    expect(add_project_from_path).not.toHaveBeenCalled()
+    expect(addNotification).not.toHaveBeenCalled()
+})
+
+it.each(['locked', 'failed'])(
+    'blocks an unverified mod when lock detection is %s',
+    async (result) => {
+        const { flow, addNotification } = setup()
+        const show = vi.fn()
+        flow.unknownModModal.value = { show, hide: vi.fn() }
+        flow.pendingInstall.value = { type: 'mod', filePath: 'C:/Downloads/mod.jar' }
+        vi.mocked(extractModMetadata).mockResolvedValueOnce(null)
+        if (result === 'locked')
+            vi.mocked(detectFileLock).mockResolvedValueOnce([
+                { pid: 1, name: 'java', path: 'java.exe', start_time: null },
+            ])
+        else vi.mocked(detectFileLock).mockRejectedValueOnce(new Error('Lock check failed'))
+        await flow.handleGenericInstall('instance')
+        expect(show).not.toHaveBeenCalled()
+        expect(add_project_from_path).not.toHaveBeenCalled()
+        expect(addNotification).toHaveBeenCalledWith(expect.objectContaining({ type: 'error' }))
+    },
+)
+
+it.each([
+    { loader: 'fabric' },
+    { minecraft_version: 'unrecognized declaration', loader: 'fabric' },
+])('imports a mod with unknown compatibility without a conflict prompt: %j', async (metadata) => {
+    const { flow, addNotification } = setup()
+    const show = vi.fn()
+    flow.incompatibilityWarningModal.value = { show }
+    flow.pendingInstall.value = { type: 'mod', filePath: 'C:/Downloads/mod.jar' }
+    vi.mocked(extractModMetadata).mockResolvedValue(metadata ? JSON.stringify(metadata) : null)
+    vi.mocked(getInstance).mockResolvedValue({
+        id: 'instance',
+        game_version: '1.21.1',
+        loader: 'fabric',
+    } as Awaited<ReturnType<typeof getInstance>>)
+
+    await flow.handleGenericInstall('instance')
+
+    expect(show).not.toHaveBeenCalled()
+    expect(flow.pendingDropIncompatibility.value).toBeNull()
+    expect(add_project_from_path).toHaveBeenCalledExactlyOnceWith(
+        'instance',
+        'C:/Downloads/mod.jar',
+        'mod',
+        undefined,
+    )
+    expect(addNotification).toHaveBeenCalledWith(expect.objectContaining({ type: 'success' }))
+})
 
 it.each([{ minecraft_version: '1.20.1' }, { loader: 'forge' }])(
     'still prompts for an explicitly incompatible mod while the other dimension is unknown: %j',
@@ -598,4 +660,54 @@ it('expands batch Minecraft roots and version directories into native import can
     expect(flow.batchItems.value.filter((item) => item.itemType === 'instance')).toHaveLength(2)
     expect(showImportMethods).toHaveBeenCalledOnce()
     flow.cancelBatchScan()
+})
+
+it.each([
+    ['Metadata unavailable', 0],
+    ['Network error (os error 32)', 0],
+    ['I/O error: Not found (os error 2)', 0],
+    ['I/O error: Sharing violation (os error 32)', 1],
+    ['I/O error: Access denied (os error 5)\n\nFile locked by:\n  PID 123 - java.exe', 0],
+] as const)('preserves the import error and limits lock checks: %s', async (message, calls) => {
+    const { flow, addNotification } = setup()
+    flow.pendingInstall.value = { type: 'mod', filePath: 'C:/Downloads/mod.jar' }
+    vi.mocked(extractModMetadata).mockRejectedValueOnce({ field_name: 'Theseus', message })
+    vi.mocked(detectFileLock).mockRejectedValueOnce(new Error('Lock check failed'))
+
+    await flow.handleGenericInstall('instance')
+
+    expect(detectFileLock).toHaveBeenCalledTimes(calls)
+    expect(addNotification).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'error', text: message }),
+    )
+})
+
+it('counts a dismissed mod as skipped and requests separate consent for the next file', async () => {
+    const { flow } = setup()
+    const paths = ['C:/Downloads/first.jar', 'C:/Downloads/second.jar']
+    vi.mocked(classifyDroppedItem).mockImplementation(async (path) => ({
+        item_type: 'mod' as const,
+        file_path: path,
+    }))
+    vi.mocked(extractModMetadata).mockResolvedValue(null)
+    vi.mocked(detectFileLock).mockResolvedValue([])
+    const show = vi
+        .fn()
+        .mockImplementationOnce(flow.cancelUnknownMod)
+        .mockImplementationOnce(flow.confirmUnknownMod)
+    flow.unknownModModal.value = { show, hide: flow.cancelUnknownMod }
+    dropCallbacks.onBatchStart!(paths)
+    const items = flow.batchItems.value
+    await vi.waitFor(() => expect(flow.batchPhase.value).toBe('picking-instance'))
+    await flow.handleGenericInstall('instance')
+    await flow.handleConfirmDropConfirm('mod')
+    await vi.waitFor(() => expect(flow.batchPhase.value).toBe('idle'))
+    expect(show).toHaveBeenCalledTimes(2)
+    expect(items.map((item) => item.installState)).toEqual(['skipped', 'success'])
+    expect(add_project_from_path).toHaveBeenCalledExactlyOnceWith(
+        'instance',
+        paths[1],
+        'mod',
+        undefined,
+    )
 })

@@ -3,6 +3,7 @@ import '@/assets/stylesheets/window-frame.css'
 
 import { ModrinthApiError, TauriModrinthClient, VerboseLoggingFeature } from '@modrinth/api-client'
 import {
+    CircleArrowRightIcon,
     FolderOpenIcon,
     RefreshCwIcon,
     RightArrowIcon,
@@ -1477,6 +1478,25 @@ const messages = defineMessages({
             '{file} targets {modVersion} ({modLoader}), but the instance is {instVersion} ({instLoader}).',
     },
 
+    unknownModTitle: {
+        id: 'app.drop.unknown-mod.title',
+        defaultMessage: 'Install this mod anyway?',
+    },
+    unknownModBody: {
+        id: 'app.drop.unknown-mod.body',
+        defaultMessage:
+            'No recognizable mod metadata was found. The launcher cannot verify which Minecraft versions or mod loaders this file supports.',
+    },
+    unknownModWarning: {
+        id: 'app.drop.unknown-mod.warning',
+        defaultMessage:
+            'Mods can run code on your computer. Only continue if you downloaded this file from the author or another source you trust. If you’re unsure, cancel the installation.',
+    },
+    unknownModContinue: {
+        id: 'app.drop.unknown-mod.continue',
+        defaultMessage: 'Continue installation',
+    },
+
     // Compatible mode (pre-version-isolation) import
     dropCompatibleModeTitle: {
         id: 'app.drop.compatible-mode-title',
@@ -2408,6 +2428,10 @@ const {
     launcherImportModal,
     symlinkCardsModal,
     dataPackWorldModal,
+    unknownModModal,
+    unknownModFileName,
+    cancelUnknownMod,
+    confirmUnknownMod,
     compatibleModeConfirmModal,
     incompatibilityWarningModal: dropIncompatibilityWarningModal,
 
@@ -3685,6 +3709,33 @@ provideAppUpdateDownloadProgress(appUpdateDownload)
         @cancel="onSymlinkMethodCancelled"
     />
 
+    <NewModal
+        ref="unknownModModal"
+        :header="formatMessage(messages.unknownModTitle)"
+        :on-hide="cancelUnknownMod"
+        fade="warning"
+        max-width="32rem"
+    >
+        <div class="flex flex-col gap-4">
+            <p class="m-0 break-all font-semibold">{{ unknownModFileName }}</p>
+            <p class="m-0">{{ formatMessage(messages.unknownModBody) }}</p>
+            <Admonition type="warning">
+                {{ formatMessage(messages.unknownModWarning) }}
+            </Admonition>
+        </div>
+        <template #actions>
+            <div class="flex flex-wrap items-center justify-end gap-2">
+                <Button type="outlined" @click="unknownModModal?.hide()">
+                    <XIcon />
+                    {{ formatMessage(commonMessages.cancelButton) }}
+                </Button>
+                <Button type="colored" color="orange" @click="confirmUnknownMod">
+                    <CircleArrowRightIcon />
+                    {{ formatMessage(messages.unknownModContinue) }}
+                </Button>
+            </div>
+        </template>
+    </NewModal>
     <NewModal ref="compatibleModeConfirmModal" max-width="560px" :closable="true">
         <template #title>
             <span class="text-[var(--color-text-primary)]">{{

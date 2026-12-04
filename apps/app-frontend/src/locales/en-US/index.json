@@ -2333,6 +2333,18 @@
   "app.drop.unknown-force-analyzing": {
     "message": "Force analyzing archive..."
   },
+  "app.drop.unknown-mod.body": {
+    "message": "No recognizable mod metadata was found. The launcher cannot verify which Minecraft versions or mod loaders this file supports."
+  },
+  "app.drop.unknown-mod.continue": {
+    "message": "Continue installation"
+  },
+  "app.drop.unknown-mod.title": {
+    "message": "Install this mod anyway?"
+  },
+  "app.drop.unknown-mod.warning": {
+    "message": "Mods can run code on your computer. Only continue if you downloaded this file from the author or another source you trust. If you’re unsure, cancel the installation."
+  },
   "app.drop.world-imported-text": {
     "message": "World save has been imported successfully."
   },

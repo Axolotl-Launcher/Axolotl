@@ -1622,6 +1622,18 @@
   "app.drop.import-progress-title": {
     "message": "正在導入實例…"
   },
+  "app.drop.unknown-mod.title": {
+    "message": "仍要安裝這個模組嗎？"
+  },
+  "app.drop.unknown-mod.body": {
+    "message": "找不到可辨識的模組中繼資料，啟動器無法確認此檔案支援的 Minecraft 版本和模組載入器。"
+  },
+  "app.drop.unknown-mod.warning": {
+    "message": "模組可以在你的電腦上執行程式碼。請務必確認檔案來自作者的官方發布管道或其他可信來源。若無法確認，請取消安裝。"
+  },
+  "app.drop.unknown-mod.continue": {
+    "message": "繼續安裝"
+  },
   "app.drop.install-failed-title": {
     "message": "安裝失敗"
   },

@@ -3,6 +3,7 @@ import '@/assets/stylesheets/window-frame.css'
 
 import { ModrinthApiError, TauriModrinthClient, VerboseLoggingFeature } from '@modrinth/api-client'
 import {
+    CircleArrowRightIcon,
     FolderOpenIcon,
     RefreshCwIcon,
     RightArrowIcon,
@@ -71,6 +72,7 @@ import UpdateAnnouncementModal from '@/components/ui/announcement/UpdateAnnounce
 import AppActionBar from '@/components/ui/AppActionBar.vue'
 import AppTitlebar from '@/components/ui/AppTitlebar.vue'
 import ContentInstallPreviewModal from '@/components/ui/ContentInstallPreviewModal.vue'
+import ContentInstallReviewRow from '@/components/ui/ContentInstallReviewRow.vue'
 import ErrorModal from '@/components/ui/ErrorModal.vue'
 import AddServerToInstanceModal from '@/components/ui/install_flow/AddServerToInstanceModal.vue'
 import UnknownPackWarningModal from '@/components/ui/install_flow/UnknownPackWarningModal.vue'
@@ -1477,6 +1479,29 @@ const messages = defineMessages({
             '{file} targets {modVersion} ({modLoader}), but the instance is {instVersion} ({instLoader}).',
     },
 
+    unknownModTitle: {
+        id: 'app.drop.unknown-mod.title',
+        defaultMessage: 'Review mods without recognizable metadata',
+    },
+    unknownModBody: {
+        id: 'app.drop.unknown-mod.body',
+        defaultMessage:
+            'The launcher cannot verify which Minecraft versions or mod loaders these files support.',
+    },
+    unknownModWarning: {
+        id: 'app.drop.unknown-mod.warning',
+        defaultMessage:
+            'Mods can run code on your computer. Keep only files you downloaded from the author or another source you trust.',
+    },
+    unknownModRemove: {
+        id: 'app.content-install.preview.remove-project',
+        defaultMessage: 'Remove {project} from this installation',
+    },
+    unknownModContinue: {
+        id: 'app.drop.unknown-mod.continue',
+        defaultMessage: 'Continue installation',
+    },
+
     // Compatible mode (pre-version-isolation) import
     dropCompatibleModeTitle: {
         id: 'app.drop.compatible-mode-title',
@@ -2408,6 +2433,12 @@ const {
     launcherImportModal,
     symlinkCardsModal,
     dataPackWorldModal,
+    unknownModModal,
+    unknownModFiles,
+    removeUnknownMod,
+    cancelUnknownMod,
+    confirmUnknownMod,
+    finishUnknownModClose,
     compatibleModeConfirmModal,
     incompatibilityWarningModal: dropIncompatibilityWarningModal,
 
@@ -3685,6 +3716,51 @@ provideAppUpdateDownloadProgress(appUpdateDownload)
         @cancel="onSymlinkMethodCancelled"
     />
 
+    <NewModal
+        ref="unknownModModal"
+        :header="formatMessage(messages.unknownModTitle)"
+        :on-hide="cancelUnknownMod"
+        :on-after-hide="finishUnknownModClose"
+        fade="warning"
+        scrollable
+        max-content-height="60vh"
+        width="36rem"
+        max-width="36rem"
+    >
+        <div class="flex flex-col gap-4">
+            <p class="m-0">{{ formatMessage(messages.unknownModBody) }}</p>
+            <Admonition type="warning">
+                {{ formatMessage(messages.unknownModWarning) }}
+            </Admonition>
+            <div class="flex flex-col gap-2">
+                <ContentInstallReviewRow
+                    v-for="file in unknownModFiles"
+                    :key="file.id"
+                    :title="file.name"
+                    wrap-title
+                    :remove-label="formatMessage(messages.unknownModRemove, { project: file.name })"
+                    @remove="removeUnknownMod(file.id)"
+                />
+            </div>
+        </div>
+        <template #actions>
+            <div class="flex flex-wrap items-center justify-end gap-2">
+                <Button type="outlined" @click="unknownModModal?.hide()">
+                    <XIcon />
+                    {{ formatMessage(commonMessages.cancelButton) }}
+                </Button>
+                <Button
+                    type="colored"
+                    color="orange"
+                    :disabled="unknownModFiles.length === 0"
+                    @click="confirmUnknownMod"
+                >
+                    <CircleArrowRightIcon />
+                    {{ formatMessage(messages.unknownModContinue) }}
+                </Button>
+            </div>
+        </template>
+    </NewModal>
     <NewModal ref="compatibleModeConfirmModal" max-width="560px" :closable="true">
         <template #title>
             <span class="text-[var(--color-text-primary)]">{{

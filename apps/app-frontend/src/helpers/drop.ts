@@ -208,13 +208,13 @@ export function detectFileLock(path: string): Promise<LockingProcess[]> {
     return invoke('plugin:drop|drop_detect_file_lock', { path })
 }
 
-/**
- * Extract mod metadata from a JAR file without installing it.
- *
- * @param path Absolute path to the JAR file
- * @returns JSON string of LocalModMetadata, or null if no metadata found
- */
-export function extractModMetadata(path: string): Promise<string | null> {
+export interface DroppedModInspection {
+    metadata: string | null
+    sha256: string
+}
+
+/** Extract metadata and hash the same bytes before asking the user to install a mod. */
+export function extractModMetadata(path: string): Promise<DroppedModInspection> {
     return invoke('plugin:drop|drop_extract_mod_metadata', { path })
 }
 

@@ -24,6 +24,7 @@ import {
     classifyDroppedItem,
     classifyDroppedItemWithExtraction,
     detectFileLock,
+    type DroppedModInspection,
     extractModMetadata,
     extractZipToTemp,
     lookupModHash,
@@ -73,6 +74,7 @@ export interface PendingDropIncompatibility {
     instLoader: string | undefined
     meta: { name?: string; mod_id?: string } | null
     modrinthLookup: ModrinthLookupResult | null
+    expectedSha256: string
     innerBase?: string
 }
 
@@ -98,14 +100,14 @@ export interface BatchTargetInstanceInfo {
     loader?: string | null
 }
 
-function shouldCheckFileLock(message: string): boolean {
+async function shouldCheckFileLock(message: string): Promise<boolean> {
     if (
         message.includes('File locked by:') ||
         !/\bI\/O(?: \(std\))? error:|, path:|^Failed to (?:read|inspect) '.+':/i.test(message)
     ) {
         return false
     }
-    const os = getOsType()
+    const os = await getOsType()
     if (os === 'windows') return /\(os error (5|32|33)\)/.test(message)
     if (os === 'linux') return /\(os error (13|26)\)/.test(message)
     return os === 'macos' && message.includes('(os error 13)')
@@ -325,6 +327,7 @@ export function useDropImport(options: DropImportOptions) {
 
     let batchScanCancelled = false
     let batchInstallCancelled = false
+    let stopBatchInspection: (() => void) | undefined
     let batchScanPromise: Promise<void> | null = null
     let batchConfirmIndex = 0
     let batchSymlinkMode = false
@@ -441,6 +444,20 @@ export function useDropImport(options: DropImportOptions) {
         dropContentInstalledText: {
             id: 'app.drop.content-installed-text',
             defaultMessage: 'File has been installed to the instance.',
+        },
+        modFileChanged: {
+            id: 'app.drop.mod-file-changed',
+            defaultMessage:
+                'The mod file changed after inspection. Drop it again to review the current file.',
+        },
+        modSnapshotFailed: {
+            id: 'app.drop.mod-snapshot-failed',
+            defaultMessage:
+                'The launcher could not prepare the mod file for installation. Check that the file is accessible and try again.',
+        },
+        modLockProcesses: {
+            id: 'app.drop.mod-lock-processes',
+            defaultMessage: 'Processes using the file',
         },
         modInUse: {
             id: 'app.files.error.in-use',
@@ -1119,18 +1136,42 @@ export function useDropImport(options: DropImportOptions) {
         }
     }
 
-    type ModInspection = { metadata: string | null } | { error: unknown }
+    async function notifyDroppedContentError(error: unknown, filePath: string) {
+        const title = formatMessage(messages.dropInstallFailedTitle)
+        const rawMessage = errorText(error, title)
+        const fieldName =
+            typeof error === 'object' && error !== null && 'field_name' in error
+                ? error.field_name
+                : undefined
+        let text = rawMessage
+        if (fieldName === 'ModFileChanged') {
+            text = formatMessage(messages.modFileChanged)
+        } else if (fieldName === 'ModSnapshotFailed') {
+            text = formatMessage(messages.modSnapshotFailed)
+        }
+        console.error('[DropFlow] Content installation failed', error)
+        try {
+            if (await shouldCheckFileLock(rawMessage)) {
+                const processes = await detectFileLock(filePath)
+                if (processes.length > 0) {
+                    const lines = processes.map((p) => `  PID ${p.pid}: ${p.name} (${p.path})`)
+                    text += `\n\n${formatMessage(messages.modLockProcesses)}\n${lines.join('\n')}`
+                }
+            }
+        } catch {
+            // Optional diagnostics must never replace the installation error.
+        }
+        addNotification({ title, text, type: 'error' })
+    }
+
+    type ModInspection = DroppedModInspection | { error: unknown }
 
     async function inspectDroppedMod(filePath: string) {
-        const metadata = await extractModMetadata(filePath).catch((error) => {
-            // The native command rejects when it finds no supported descriptor.
-            if (error === 'No mod metadata found in file') return null
-            throw error
-        })
-        if (metadata === null && (await detectFileLock(filePath)).length) {
+        const inspection = await extractModMetadata(filePath)
+        if (inspection.metadata === null && (await detectFileLock(filePath)).length) {
             throw new Error(formatMessage(messages.modInUse))
         }
-        return metadata
+        return inspection
     }
 
     async function installContentDirectly(
@@ -1147,6 +1188,7 @@ export function useDropImport(options: DropImportOptions) {
             }
         }
 
+        let expectedSha256: string | undefined
         try {
             throwIfBatchCancelled()
             if (type === 'world_save') {
@@ -1156,7 +1198,7 @@ export function useDropImport(options: DropImportOptions) {
                     text: formatMessage(messages.dropWorldImportedText),
                     type: 'success',
                 })
-                return
+                return 'installed' as const
             }
 
             if (type === 'mod') {
@@ -1169,7 +1211,9 @@ export function useDropImport(options: DropImportOptions) {
                 let modrinthLookup: ModrinthLookupResult | null = null
 
                 if (inspection && 'error' in inspection) throw inspection.error
-                const metaStr = inspection ? inspection.metadata : await inspectDroppedMod(filePath)
+                const inspected = inspection ?? (await inspectDroppedMod(filePath))
+                const metaStr = inspected.metadata
+                expectedSha256 = inspected.sha256
                 throwIfBatchCancelled()
                 dropDebug('installContentDirectly: mod metadata extraction', {
                     filePath,
@@ -1241,6 +1285,7 @@ export function useDropImport(options: DropImportOptions) {
                             instLoader,
                             meta,
                             modrinthLookup,
+                            expectedSha256,
                             innerBase,
                         }
                         const warning = formatMessage(messages.dropInstallModWarning, {
@@ -1276,7 +1321,7 @@ export function useDropImport(options: DropImportOptions) {
             }
 
             const projectType = contentFileProjectTypeMap[type]
-            await add_project_from_path(instId, filePath, projectType, innerBase)
+            await add_project_from_path(instId, filePath, projectType, innerBase, expectedSha256)
             addNotification({
                 title: formatMessage(messages.dropContentInstalledTitle),
                 text: formatMessage(messages.dropContentInstalledText),
@@ -1285,26 +1330,7 @@ export function useDropImport(options: DropImportOptions) {
             return 'installed' as const
         } catch (e) {
             if (throwOnError && batchInstallCancelled) throw e
-            let errMsg = errorText(e, formatMessage(messages.dropInstallFailedTitle))
-            console.error('[DropFlow] Content installation failed', { type, instId }, e)
-            try {
-                if (shouldCheckFileLock(errMsg)) {
-                    const lockInfo = await detectFileLock(filePath)
-                    if (lockInfo.length > 0) {
-                        const lockLines = lockInfo
-                            .map((p) => `  PID ${p.pid}: ${p.name} (${p.path})`)
-                            .join('\n')
-                        errMsg += `\n\nFile locked by:\n${lockLines}`
-                    }
-                }
-            } catch {
-                // Optional diagnostics must never replace the installation error.
-            }
-            addNotification({
-                title: formatMessage(messages.dropInstallFailedTitle),
-                text: errMsg,
-                type: 'error',
-            })
+            await notifyDroppedContentError(e, filePath)
             if (throwOnError) throw e
         }
     }
@@ -2263,11 +2289,6 @@ export function useDropImport(options: DropImportOptions) {
         } catch (error) {
             console.warn('[BatchDrop] failed to cancel active install job', jobId, error)
         }
-        try {
-            await wait_for_install_job(jobId)
-        } catch {
-            // A canceled job is expected to reject from wait_for_install_job.
-        }
     }
 
     async function cancelBatch(source = 'unknown') {
@@ -2278,6 +2299,7 @@ export function useDropImport(options: DropImportOptions) {
         if (batchPhase.value === 'idle' || batchPhase.value === 'cancelled') return
         batchScanCancelled = true
         batchInstallCancelled = true
+        stopBatchInspection?.()
         batchSymlinkMode = false
         batchTargetPickMode = false
         batchWorldMode = false
@@ -2404,13 +2426,20 @@ export function useDropImport(options: DropImportOptions) {
 
         const inspections = new Map<string, ModInspection>()
         const unknownFiles: UnknownModFile[] = []
+        const inspectionCancelled = new Promise<null>((resolve) => {
+            stopBatchInspection = () => resolve(null)
+        })
         for (const item of queue) {
             if (batchInstallCancelled) break
             if (item.itemType !== 'mod') continue
             try {
-                const metadata = await inspectDroppedMod(item.sourcePath)
-                inspections.set(item.id, { metadata })
-                if (metadata === null) {
+                const inspection = await Promise.race([
+                    inspectDroppedMod(item.sourcePath),
+                    inspectionCancelled,
+                ])
+                if (!inspection || batchInstallCancelled) break
+                inspections.set(item.id, inspection)
+                if (inspection.metadata === null) {
                     unknownFiles.push({
                         id: item.id,
                         name: item.sourcePath.split(/[\\/]/).pop() || item.name,
@@ -2420,6 +2449,8 @@ export function useDropImport(options: DropImportOptions) {
                 inspections.set(item.id, { error })
             }
         }
+        stopBatchInspection?.()
+        stopBatchInspection = undefined
         const approved =
             !batchInstallCancelled && unknownFiles.length
                 ? await askAboutUnknownMods(unknownFiles, true)
@@ -2524,11 +2555,11 @@ export function useDropImport(options: DropImportOptions) {
                 batchCurrentInstallJobId = job.job_id
                 try {
                     if (batchInstallCancelled) await cancelBatchInstallJob()
-                    else await wait_for_install_job(job.job_id)
+                    await wait_for_install_job(job.job_id)
                 } finally {
                     if (batchCurrentInstallJobId === job.job_id) batchCurrentInstallJobId = null
                 }
-                return
+                return 'installed' as const
             }
             case 'instance': {
                 const job = await import_instance(
@@ -2545,11 +2576,11 @@ export function useDropImport(options: DropImportOptions) {
                 batchCurrentInstallJobId = job.job_id
                 try {
                     if (batchInstallCancelled) await cancelBatchInstallJob()
-                    else await wait_for_install_job(job.job_id)
+                    await wait_for_install_job(job.job_id)
                 } finally {
                     if (batchCurrentInstallJobId === job.job_id) batchCurrentInstallJobId = null
                 }
-                return
+                return 'installed' as const
             }
             case 'data_pack':
                 if (!batchTargetInstanceId.value || !batchWorldPath.value) {
@@ -2561,7 +2592,7 @@ export function useDropImport(options: DropImportOptions) {
                     item.sourcePath,
                     item.innerBase,
                 )
-                return
+                return 'installed' as const
             case 'mod':
             case 'resource_pack':
             case 'shader_pack':
@@ -2606,6 +2637,7 @@ export function useDropImport(options: DropImportOptions) {
                     pending.filePath,
                     projectType,
                     pending.innerBase,
+                    pending.expectedSha256,
                 )
                 addNotification({
                     title: formatMessage(messages.dropContentInstalledTitle),
@@ -2614,16 +2646,7 @@ export function useDropImport(options: DropImportOptions) {
                 })
                 decision?.('installed')
             } catch (e) {
-                addNotification({
-                    title: formatMessage(messages.dropInstallFailedTitle),
-                    text:
-                        e instanceof Error
-                            ? e.message
-                            : typeof e === 'string'
-                              ? e
-                              : JSON.stringify(e),
-                    type: 'error',
-                })
+                await notifyDroppedContentError(e, pending.filePath)
                 decision?.('failed')
             }
             return

@@ -1625,6 +1625,15 @@
   "app.drop.unknown-mod.title": {
     "message": "審核缺少可辨識中繼資料的模組"
   },
+  "app.drop.mod-file-changed": {
+    "message": "模組檔案在檢查後發生了變更。請重新拖入檔案以審核目前的版本。"
+  },
+  "app.drop.mod-snapshot-failed": {
+    "message": "啟動器無法準備安裝此模組。請確認檔案可以讀取後再試一次。"
+  },
+  "app.drop.mod-lock-processes": {
+    "message": "正在使用此檔案的程序"
+  },
   "app.drop.unknown-mod.body": {
     "message": "啟動器無法確認這些檔案支援的 Minecraft 版本和模組載入器。"
   },

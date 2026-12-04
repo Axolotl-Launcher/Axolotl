@@ -220,7 +220,7 @@ it.each(['native', 'null'])(
 
         const installation = flow.handleGenericInstall('instance')
         await vi.waitFor(() => expect(show).toHaveBeenCalledOnce())
-        expect(flow.unknownModFileName.value).toBe('Arcana.jar')
+        expect(flow.unknownModFiles.value[0]?.name).toBe('Arcana.jar')
         expect(detectFileLock).toHaveBeenCalledExactlyOnceWith('C:/Downloads/Arcana.jar')
         expect(add_project_from_path).not.toHaveBeenCalled()
         flow.confirmUnknownMod()
@@ -237,13 +237,15 @@ it.each(['native', 'null'])(
 
 it('skips a mod when the warning is dismissed', async () => {
     const { flow, addNotification } = setup()
-    flow.unknownModModal.value = { show: flow.cancelUnknownMod, hide: vi.fn() }
+    const show = vi.fn(flow.cancelUnknownMod)
+    flow.unknownModModal.value = { show, hide: vi.fn() }
     flow.pendingInstall.value = { type: 'mod', filePath: 'C:/Downloads/mod.jar' }
     vi.mocked(extractModMetadata).mockResolvedValueOnce(null)
     vi.mocked(detectFileLock).mockResolvedValueOnce([])
     await flow.handleGenericInstall('instance')
     expect(add_project_from_path).not.toHaveBeenCalled()
     expect(addNotification).not.toHaveBeenCalled()
+    expect(show).toHaveBeenCalledOnce()
 })
 
 it.each(['locked', 'failed'])(
@@ -667,6 +669,8 @@ it.each([
     ['Network error (os error 32)', 0],
     ['I/O error: Not found (os error 2)', 0],
     ['I/O error: Sharing violation (os error 32)', 1],
+    ["Failed to read 'C:/Downloads/mod.jar': Sharing violation (os error 32)", 1],
+    ["Failed to inspect 'C:/Downloads/mod.jar': Access denied (os error 5)", 1],
     ['I/O error: Access denied (os error 5)\n\nFile locked by:\n  PID 123 - java.exe', 0],
 ] as const)('preserves the import error and limits lock checks: %s', async (message, calls) => {
     const { flow, addNotification } = setup()
@@ -682,7 +686,97 @@ it.each([
     )
 })
 
-it('counts a dismissed mod as skipped and requests separate consent for the next file', async () => {
+it.each(['keep all', 'remove one', 'cancel'] as const)(
+    'reviews all unknown mods together: %s',
+    async (decision) => {
+        const { flow } = setup()
+        const paths = [
+            'C:/Downloads/first.jar',
+            'C:/Downloads/second.jar',
+            'C:/Downloads/known.jar',
+            'C:/Downloads/locked.jar',
+        ]
+        vi.mocked(classifyDroppedItem).mockImplementation(async (path) => ({
+            item_type: 'mod' as const,
+            file_path: path,
+        }))
+        vi.mocked(extractModMetadata).mockImplementation(async (path) =>
+            path === paths[2] ? '{}' : null,
+        )
+        vi.mocked(detectFileLock).mockImplementation(async (path) =>
+            path === paths[3] ? [{ pid: 1, name: 'java', path: 'java.exe', start_time: null }] : [],
+        )
+        const show = vi.fn()
+        flow.unknownModModal.value = { show, hide: flow.cancelUnknownMod }
+
+        dropCallbacks.onBatchStart!(paths)
+        const items = flow.batchItems.value
+        await vi.waitFor(() => expect(flow.batchPhase.value).toBe('picking-instance'))
+        await flow.handleGenericInstall('instance')
+        await flow.handleConfirmDropConfirm('mod')
+        await vi.waitFor(() => expect(show).toHaveBeenCalledOnce())
+        expect(flow.unknownModFiles.value.map((file) => file.name)).toEqual([
+            'first.jar',
+            'second.jar',
+        ])
+        expect(add_project_from_path).not.toHaveBeenCalled()
+
+        if (decision === 'remove one') flow.removeUnknownMod(items[0].id)
+        if (decision === 'cancel') flow.cancelUnknownMod()
+        else flow.confirmUnknownMod()
+
+        await vi.waitFor(() => expect(flow.batchPhase.value).toBe('idle'))
+        expect(show).toHaveBeenCalledOnce()
+        expect(items.map((item) => item.installState)).toEqual([
+            decision === 'keep all' ? 'success' : 'skipped',
+            decision === 'cancel' ? 'skipped' : 'success',
+            'success',
+            'failed',
+        ])
+        const installed = vi.mocked(add_project_from_path).mock.calls.map(([, path]) => path)
+        expect(installed).toEqual(
+            paths.slice(decision === 'keep all' ? 0 : decision === 'remove one' ? 1 : 2, 3),
+        )
+    },
+)
+
+it('queues a second unknown mod while the first waits for confirmation', async () => {
+    const { flow } = setup()
+    const paths = ['C:/Downloads/first.jar', 'C:/Downloads/second.jar']
+    const show = vi.fn()
+    flow.unknownModModal.value = { show, hide: flow.cancelUnknownMod }
+    vi.mocked(extractModMetadata).mockResolvedValue(null)
+    vi.mocked(detectFileLock).mockResolvedValue([])
+
+    flow.pendingInstall.value = { type: 'mod', filePath: paths[0] }
+    const first = flow.handleGenericInstall('instance')
+    await vi.waitFor(() => expect(show).toHaveBeenCalledOnce())
+    flow.pendingInstall.value = { type: 'mod', filePath: paths[1] }
+    const second = flow.handleGenericInstall('instance')
+    await vi.waitFor(() => expect(detectFileLock).toHaveBeenCalledTimes(2))
+    expect(flow.unknownModFiles.value[0]?.name).toBe('first.jar')
+    expect(show).toHaveBeenCalledOnce()
+    flow.cancelUnknownMod()
+    // The old dialog can still receive input during its close transition.
+    await new Promise<void>((resolve) => queueMicrotask(resolve))
+    expect(show).toHaveBeenCalledOnce()
+    flow.confirmUnknownMod()
+    expect(add_project_from_path).not.toHaveBeenCalled()
+    flow.finishUnknownModClose()
+    await vi.waitFor(() => expect(show).toHaveBeenCalledTimes(2))
+    expect(flow.unknownModFiles.value[0]?.name).toBe('second.jar')
+    expect(add_project_from_path).not.toHaveBeenCalled()
+    flow.confirmUnknownMod()
+    await Promise.all([first, second])
+    expect(add_project_from_path).toHaveBeenCalledExactlyOnceWith(
+        'instance',
+        paths[1],
+        'mod',
+        undefined,
+    )
+})
+
+it('stops the whole batch when it is cancelled during list review', async () => {
     const { flow } = setup()
     const paths = ['C:/Downloads/first.jar', 'C:/Downloads/second.jar']
     vi.mocked(classifyDroppedItem).mockImplementation(async (path) => ({
@@ -691,23 +785,49 @@ it('counts a dismissed mod as skipped and requests separate consent for the next
     }))
     vi.mocked(extractModMetadata).mockResolvedValue(null)
     vi.mocked(detectFileLock).mockResolvedValue([])
-    const show = vi
-        .fn()
-        .mockImplementationOnce(flow.cancelUnknownMod)
-        .mockImplementationOnce(flow.confirmUnknownMod)
+    const show = vi.fn()
     flow.unknownModModal.value = { show, hide: flow.cancelUnknownMod }
     dropCallbacks.onBatchStart!(paths)
     const items = flow.batchItems.value
     await vi.waitFor(() => expect(flow.batchPhase.value).toBe('picking-instance'))
     await flow.handleGenericInstall('instance')
     await flow.handleConfirmDropConfirm('mod')
+    await vi.waitFor(() => expect(show).toHaveBeenCalledOnce())
+    expect(flow.unknownModFiles.value).toHaveLength(2)
+
+    flow.cancelBatchScan()
+
     await vi.waitFor(() => expect(flow.batchPhase.value).toBe('idle'))
-    expect(show).toHaveBeenCalledTimes(2)
-    expect(items.map((item) => item.installState)).toEqual(['skipped', 'success'])
-    expect(add_project_from_path).toHaveBeenCalledExactlyOnceWith(
-        'instance',
-        paths[1],
-        'mod',
-        undefined,
+    expect(items.every((item) => item.installState !== 'processing')).toBe(true)
+    expect(show).toHaveBeenCalledOnce()
+    expect(add_project_from_path).not.toHaveBeenCalled()
+})
+
+it('keeps a mod marked as installed if its write succeeds after batch cancellation', async () => {
+    const { flow } = setup()
+    const paths = ['C:/Downloads/first.jar', 'C:/Downloads/second.jar']
+    vi.mocked(classifyDroppedItem).mockImplementation(async (path) => ({
+        item_type: 'mod' as const,
+        file_path: path,
+    }))
+    vi.mocked(extractModMetadata).mockResolvedValue('{}')
+    let finishWrite!: (result: Awaited<ReturnType<typeof add_project_from_path>>) => void
+    vi.mocked(add_project_from_path).mockReturnValueOnce(
+        new Promise((resolve) => {
+            finishWrite = resolve
+        }),
     )
+    dropCallbacks.onBatchStart!(paths)
+    const items = flow.batchItems.value
+    await vi.waitFor(() => expect(flow.batchPhase.value).toBe('picking-instance'))
+    await flow.handleGenericInstall('instance')
+    await flow.handleConfirmDropConfirm('mod')
+    await vi.waitFor(() => expect(add_project_from_path).toHaveBeenCalledOnce())
+
+    flow.cancelBatchScan()
+    finishWrite(paths[0])
+
+    await vi.waitFor(() => expect(flow.batchPhase.value).toBe('idle'))
+    expect(items[0].installState).toBe('success')
+    expect(add_project_from_path).toHaveBeenCalledOnce()
 })

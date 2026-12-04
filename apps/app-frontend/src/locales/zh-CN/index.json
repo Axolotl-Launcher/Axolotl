@@ -2244,13 +2244,13 @@
     "message": "正在导入实例…"
   },
   "app.drop.unknown-mod.title": {
-    "message": "仍要安装这个模组吗？"
+    "message": "审核缺少可识别元数据的模组"
   },
   "app.drop.unknown-mod.body": {
-    "message": "未找到可识别的模组元数据，启动器无法确认此文件支持的 Minecraft 版本和模组加载器。"
+    "message": "启动器无法确认这些文件支持的 Minecraft 版本和模组加载器。"
   },
   "app.drop.unknown-mod.warning": {
-    "message": "模组可以在你的电脑上运行代码。请务必确认文件来自作者的官方发布渠道或其他可信来源。如果无法确认，请取消安装。"
+    "message": "模组可以在你的电脑上运行代码。请只保留来自作者官方发布渠道或其他可信来源的文件。"
   },
   "app.drop.unknown-mod.continue": {
     "message": "继续安装"

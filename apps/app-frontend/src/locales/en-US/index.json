@@ -2334,16 +2334,16 @@
     "message": "Force analyzing archive..."
   },
   "app.drop.unknown-mod.body": {
-    "message": "No recognizable mod metadata was found. The launcher cannot verify which Minecraft versions or mod loaders this file supports."
+    "message": "The launcher cannot verify which Minecraft versions or mod loaders these files support."
   },
   "app.drop.unknown-mod.continue": {
     "message": "Continue installation"
   },
   "app.drop.unknown-mod.title": {
-    "message": "Install this mod anyway?"
+    "message": "Review mods without recognizable metadata"
   },
   "app.drop.unknown-mod.warning": {
-    "message": "Mods can run code on your computer. Only continue if you downloaded this file from the author or another source you trust. If you’re unsure, cancel the installation."
+    "message": "Mods can run code on your computer. Keep only files you downloaded from the author or another source you trust."
   },
   "app.drop.world-imported-text": {
     "message": "World save has been imported successfully."

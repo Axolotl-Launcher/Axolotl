@@ -101,7 +101,7 @@ export interface BatchTargetInstanceInfo {
 function shouldCheckFileLock(message: string): boolean {
     if (
         message.includes('File locked by:') ||
-        !/\bI\/O(?: \(std\))? error:|, path:/i.test(message)
+        !/\bI\/O(?: \(std\))? error:|, path:|^Failed to (?:read|inspect) '.+':/i.test(message)
     ) {
         return false
     }
@@ -219,27 +219,59 @@ export function useDropImport(options: DropImportOptions) {
         show: (instanceId?: string) => void
     } | null>(null)
     const unknownModModal = ref<{ show: () => void; hide: () => void } | null>(null)
-    const unknownModFileName = ref('')
-    let resolveUnknownMod: ((approved: boolean) => void) | null = null
+    type UnknownModFile = { id: string; name: string }
+    type UnknownModConfirmation = {
+        files: UnknownModFile[]
+        isBatch: boolean
+        resolve: (approved: Set<string>) => void
+    }
+    const unknownModFiles = ref<UnknownModFile[]>([])
+    const queuedUnknownMods: UnknownModConfirmation[] = []
+    let activeUnknownMod: UnknownModConfirmation | undefined
+    let unknownModClosing = false
 
-    function settleUnknownMod(approved: boolean) {
-        const resolve = resolveUnknownMod
-        resolveUnknownMod = null
-        resolve?.(approved)
+    function showNextUnknownMod() {
+        if (activeUnknownMod || unknownModClosing) return
+        const modal = unknownModModal.value
+        if (!modal) {
+            for (const request of queuedUnknownMods.splice(0)) request.resolve(new Set())
+            return
+        }
+        activeUnknownMod = queuedUnknownMods.shift()
+        if (!activeUnknownMod) return
+        unknownModFiles.value = [...activeUnknownMod.files]
+        modal.show()
+    }
+
+    function settleUnknownMod(approved: Set<string>) {
+        if (!activeUnknownMod) return
+        const { resolve } = activeUnknownMod
+        activeUnknownMod = undefined
+        unknownModClosing = true
+        resolve(approved)
+    }
+
+    function finishUnknownModClose() {
+        unknownModClosing = false
+        unknownModFiles.value = []
+        showNextUnknownMod()
+    }
+
+    function removeUnknownMod(id: string) {
+        if (!activeUnknownMod) return
+        unknownModFiles.value = unknownModFiles.value.filter((file) => file.id !== id)
     }
 
     function confirmUnknownMod() {
-        settleUnknownMod(true)
+        if (!activeUnknownMod || unknownModFiles.value.length === 0) return
+        settleUnknownMod(new Set(unknownModFiles.value.map((file) => file.id)))
         unknownModModal.value?.hide()
     }
 
-    function askAboutUnknownMod(path: string) {
-        const modal = unknownModModal.value
-        if (!modal || resolveUnknownMod) return Promise.resolve(false)
-        unknownModFileName.value = path.split(/[\\/]/).pop() || path
-        return new Promise<boolean>((resolve) => {
-            resolveUnknownMod = resolve
-            modal.show()
+    function askAboutUnknownMods(files: UnknownModFile[], isBatch: boolean) {
+        return new Promise<Set<string>>((resolve) => {
+            queuedUnknownMods.push({ files, isBatch, resolve })
+            showNextUnknownMod()
         })
     }
 
@@ -1087,12 +1119,27 @@ export function useDropImport(options: DropImportOptions) {
         }
     }
 
+    type ModInspection = { metadata: string | null } | { error: unknown }
+
+    async function inspectDroppedMod(filePath: string) {
+        const metadata = await extractModMetadata(filePath).catch((error) => {
+            // The native command rejects when it finds no supported descriptor.
+            if (error === 'No mod metadata found in file') return null
+            throw error
+        })
+        if (metadata === null && (await detectFileLock(filePath)).length) {
+            throw new Error(formatMessage(messages.modInUse))
+        }
+        return metadata
+    }
+
     async function installContentDirectly(
         type: string,
         filePath: string,
         instId: string,
         innerBase?: string,
         throwOnError = false,
+        inspection?: ModInspection,
     ) {
         const throwIfBatchCancelled = () => {
             if (throwOnError && batchInstallCancelled) {
@@ -1121,11 +1168,8 @@ export function useDropImport(options: DropImportOptions) {
                 } | null = null
                 let modrinthLookup: ModrinthLookupResult | null = null
 
-                const metaStr = await extractModMetadata(filePath).catch((error) => {
-                    // The native command rejects when it finds no supported descriptor.
-                    if (error === 'No mod metadata found in file') return null
-                    throw error
-                })
+                if (inspection && 'error' in inspection) throw inspection.error
+                const metaStr = inspection ? inspection.metadata : await inspectDroppedMod(filePath)
                 throwIfBatchCancelled()
                 dropDebug('installContentDirectly: mod metadata extraction', {
                     filePath,
@@ -1133,11 +1177,12 @@ export function useDropImport(options: DropImportOptions) {
                 })
 
                 if (metaStr === null) {
-                    const locks = await detectFileLock(filePath)
-                    throwIfBatchCancelled()
-                    if (locks.length) throw new Error(formatMessage(messages.modInUse))
-                    if (!(await askAboutUnknownMod(filePath))) return 'skipped' as const
-                    throwIfBatchCancelled()
+                    if (!inspection) {
+                        const name = filePath.split(/[\\/]/).pop() || filePath
+                        const approved = await askAboutUnknownMods([{ id: filePath, name }], false)
+                        if (!approved.has(filePath)) return 'skipped' as const
+                        throwIfBatchCancelled()
+                    }
                 } else {
                     try {
                         meta = JSON.parse(metaStr)
@@ -1237,6 +1282,7 @@ export function useDropImport(options: DropImportOptions) {
                 text: formatMessage(messages.dropContentInstalledText),
                 type: 'success',
             })
+            return 'installed' as const
         } catch (e) {
             if (throwOnError && batchInstallCancelled) throw e
             let errMsg = errorText(e, formatMessage(messages.dropInstallFailedTitle))
@@ -2236,8 +2282,14 @@ export function useDropImport(options: DropImportOptions) {
         batchTargetPickMode = false
         batchWorldMode = false
         batchGroupMode = false
-        if (resolveUnknownMod) {
-            settleUnknownMod(false)
+        for (let index = queuedUnknownMods.length - 1; index >= 0; index--) {
+            if (queuedUnknownMods[index].isBatch) {
+                const [request] = queuedUnknownMods.splice(index, 1)
+                request.resolve(new Set())
+            }
+        }
+        if (activeUnknownMod?.isBatch) {
+            settleUnknownMod(new Set())
             unknownModModal.value?.hide()
         }
         const compatResolve = batchCompatResolve
@@ -2259,6 +2311,9 @@ export function useDropImport(options: DropImportOptions) {
     }
 
     async function finishBatchCancellation() {
+        for (const item of batchItems.value) {
+            if (item.installState === 'processing') item.installState = 'skipped'
+        }
         await cleanupBatchTempDirs()
         addNotification({
             title: formatMessage(messages.dropImportCancelledTitle),
@@ -2347,6 +2402,29 @@ export function useDropImport(options: DropImportOptions) {
             }
         }
 
+        const inspections = new Map<string, ModInspection>()
+        const unknownFiles: UnknownModFile[] = []
+        for (const item of queue) {
+            if (batchInstallCancelled) break
+            if (item.itemType !== 'mod') continue
+            try {
+                const metadata = await inspectDroppedMod(item.sourcePath)
+                inspections.set(item.id, { metadata })
+                if (metadata === null) {
+                    unknownFiles.push({
+                        id: item.id,
+                        name: item.sourcePath.split(/[\\/]/).pop() || item.name,
+                    })
+                }
+            } catch (error) {
+                inspections.set(item.id, { error })
+            }
+        }
+        const approved =
+            !batchInstallCancelled && unknownFiles.length
+                ? await askAboutUnknownMods(unknownFiles, true)
+                : new Set<string>()
+
         let succeeded = 0
         let failed = 0
         let skipped = 0
@@ -2362,8 +2440,19 @@ export function useDropImport(options: DropImportOptions) {
             item.installState = 'processing'
             console.log(`[BatchDrop] install start type=${item.itemType} name=${item.name}`)
             try {
-                const outcome = await installBatchItem(item)
-                if (batchInstallCancelled) break
+                const inspection = inspections.get(item.id)
+                if (
+                    inspection &&
+                    'metadata' in inspection &&
+                    inspection.metadata === null &&
+                    !approved.has(item.id)
+                ) {
+                    item.installState = 'skipped'
+                    skipped++
+                    continue
+                }
+                const outcome = await installBatchItem(item, inspection)
+                if (batchInstallCancelled && outcome !== 'installed') break
                 if (outcome === 'skipped') {
                     item.installState = 'skipped'
                     skipped++
@@ -2422,7 +2511,7 @@ export function useDropImport(options: DropImportOptions) {
         await finishBatchImport()
     }
 
-    async function installBatchItem(item: BatchDropItem) {
+    async function installBatchItem(item: BatchDropItem, inspection?: ModInspection) {
         console.log(
             `[BatchDrop] installBatchItem type=${item.itemType} name=${item.name} path=${item.sourcePath}`,
         )
@@ -2485,6 +2574,7 @@ export function useDropImport(options: DropImportOptions) {
                     batchTargetInstanceId.value,
                     item.innerBase,
                     true,
+                    inspection,
                 )
             default:
                 throw new Error(`Unsupported batch item type: ${item.itemType}`)
@@ -2722,9 +2812,11 @@ export function useDropImport(options: DropImportOptions) {
         symlinkCardsModal,
         dataPackWorldModal,
         unknownModModal,
-        unknownModFileName,
+        unknownModFiles,
+        removeUnknownMod,
         confirmUnknownMod,
-        cancelUnknownMod: () => settleUnknownMod(false),
+        finishUnknownModClose,
+        cancelUnknownMod: () => settleUnknownMod(new Set()),
         compatibleModeConfirmModal,
         incompatibilityWarningModal,
 

@@ -293,6 +293,18 @@ fn node_cache_path() -> PathBuf {
     hongshi_root().join("v2.1").join("nodes.json")
 }
 
+async fn wait_kernel_close(reader: impl AsyncRead + Unpin) {
+    let mut lines = tokio::io::BufReader::new(reader).lines();
+    while let Ok(Some(line)) = lines.next_line().await {
+        if line.trim() == "close" {
+            return;
+        }
+    }
+    // GUI child processes may have unavailable stdin. Only an explicit close
+    // command should win the select against the running tunnel.
+    std::future::pending::<()>().await;
+}
+
 /// Entry point for the launcher child process. Running the official core in
 /// this child bounds the lifetime of all of its forwarding tasks to the room.
 pub fn run_embedded_kernel(arguments: &[std::ffi::OsString]) -> i32 {
@@ -325,12 +337,7 @@ pub fn run_embedded_kernel(arguments: &[std::ffi::OsString]) -> i32 {
         }
     };
     let code = runtime.block_on(async {
-        let input = async {
-            let mut lines = tokio::io::BufReader::new(tokio::io::stdin()).lines();
-            while let Ok(Some(line)) = lines.next_line().await {
-                if line.trim() == "close" { break; }
-            }
-        };
+        let input = wait_kernel_close(tokio::io::stdin());
         let tunnel = async {
             let client = hongshi_core21::client::Client::new(
                 "127.0.0.1", game_port, host, control_port, 0, uuid::Uuid::new_v4(),

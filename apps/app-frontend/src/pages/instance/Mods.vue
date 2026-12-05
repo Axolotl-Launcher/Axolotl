@@ -247,6 +247,9 @@
                     @click="resourceBackupsModal?.show(instance.id)"
                     >{{ formatMessage(messages.manageBackups) }}</Button
                 >
+                <Button type="outlined" class="!h-10" @click="contentChangelogModal?.show()">{{
+                    formatMessage(messages.contentChangelog)
+                }}</Button>
             </template>
             <template #modals>
                 <ConfirmUnlinkModal
@@ -286,6 +289,7 @@
                 <ResourceOperationPreviewModal ref="resourceOperationPreview" />
                 <ResourceHistoryModal ref="resourceHistoryModal" />
                 <ResourceBackupsModal ref="resourceBackupsModal" @cleaned="refreshContentState()" />
+                <ContentChangelogModal ref="contentChangelogModal" :instance-id="instance.id" />
                 <ExportModal v-if="projects.length > 0" ref="exportModal" :instance="instance" />
                 <ContentUpdaterModal
                     v-if="updatingProject || updatingModpack"
@@ -383,6 +387,7 @@ import { openUrl } from '@tauri-apps/plugin-opener'
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, toRaw, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
+import ContentChangelogModal from '@/components/instance/ContentChangelogModal.vue'
 import DependencyGraphModal from '@/components/instance/dependencies/DependencyGraphModal.vue'
 import ExportModal from '@/components/ui/ExportModal.vue'
 import ContentToggleDependenciesModal from '@/components/ui/modal/ContentToggleDependenciesModal.vue'
@@ -499,6 +504,10 @@ const messages = defineMessages({
     manageBackups: {
         id: 'app.instance.mods.manage-backups',
         defaultMessage: 'Old files and backups',
+    },
+    contentChangelog: {
+        id: 'app.instance.mods.content-changelog',
+        defaultMessage: 'Change list',
     },
     shareTitle: {
         id: 'app.instance.mods.share-title',
@@ -1482,6 +1491,7 @@ const resourceOperationPreview = ref<InstanceType<typeof ResourceOperationPrevie
 )
 const resourceHistoryModal = ref<InstanceType<typeof ResourceHistoryModal> | null>(null)
 const resourceBackupsModal = ref<InstanceType<typeof ResourceBackupsModal> | null>(null)
+const contentChangelogModal = ref<InstanceType<typeof ContentChangelogModal> | null>(null)
 const contentUpdaterModal = ref<InstanceType<typeof ContentUpdaterModal> | null>()
 const dependencyGraphModal = ref<InstanceType<typeof DependencyGraphModal> | null>()
 const modpackUpdateConfirmModal = ref<InstanceType<typeof ConfirmModpackUpdateModal> | null>()

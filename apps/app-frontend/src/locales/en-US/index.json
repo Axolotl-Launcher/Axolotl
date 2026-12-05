@@ -3593,6 +3593,81 @@
   "app.instance.confirm-delete.symlink-warning": {
     "message": "This is a shared instance linked to \"{path}\". Only the link will be removed; the original files will not be deleted."
   },
+  "app.instance.content-changelog.compare-with": {
+    "message": "Compare with"
+  },
+  "app.instance.content-changelog.copy": {
+    "message": "Copy"
+  },
+  "app.instance.content-changelog.file-filter": {
+    "message": "Changelog"
+  },
+  "app.instance.content-changelog.format.markdown": {
+    "message": "Markdown"
+  },
+  "app.instance.content-changelog.format.text": {
+    "message": "Plain text"
+  },
+  "app.instance.content-changelog.include-pack": {
+    "message": "Include modpack content"
+  },
+  "app.instance.content-changelog.kind.added": {
+    "message": "Added"
+  },
+  "app.instance.content-changelog.kind.disabled": {
+    "message": "Disabled"
+  },
+  "app.instance.content-changelog.kind.enabled": {
+    "message": "Enabled"
+  },
+  "app.instance.content-changelog.kind.removed": {
+    "message": "Removed"
+  },
+  "app.instance.content-changelog.kind.updated": {
+    "message": "Updated"
+  },
+  "app.instance.content-changelog.mark": {
+    "message": "Mark current content as baseline"
+  },
+  "app.instance.content-changelog.no-baseline": {
+    "message": "No baseline has been recorded for this instance yet."
+  },
+  "app.instance.content-changelog.no-changes": {
+    "message": "No changes since this baseline."
+  },
+  "app.instance.content-changelog.preview-label": {
+    "message": "Changelog text"
+  },
+  "app.instance.content-changelog.recorded-at": {
+    "message": "Recorded {time}"
+  },
+  "app.instance.content-changelog.save": {
+    "message": "Save to file"
+  },
+  "app.instance.content-changelog.slot.marked": {
+    "message": "My baseline"
+  },
+  "app.instance.content-changelog.slot.pre-update": {
+    "message": "Before last update"
+  },
+  "app.instance.content-changelog.title": {
+    "message": "Content change list"
+  },
+  "app.instance.content-changelog.type.datapack": {
+    "message": "Data packs"
+  },
+  "app.instance.content-changelog.type.mod": {
+    "message": "Mods"
+  },
+  "app.instance.content-changelog.type.resourcepack": {
+    "message": "Resource packs"
+  },
+  "app.instance.content-changelog.type.schematic": {
+    "message": "Schematics"
+  },
+  "app.instance.content-changelog.type.shaderpack": {
+    "message": "Shader packs"
+  },
   "app.instance.content.check-failures": {
     "message": "{count, plural, one {# check failed} other {# checks failed}}"
   },
@@ -4078,6 +4153,9 @@
   },
   "app.instance.mods.bulk-update.resolving-versions": {
     "message": "Resolving versions..."
+  },
+  "app.instance.mods.content-changelog": {
+    "message": "Change list"
   },
   "app.instance.mods.content-history-warning.body": {
     "message": "Local content is still complete and can be managed. Rollback or cleanup details may be temporarily unavailable."

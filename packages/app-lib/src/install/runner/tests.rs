@@ -2789,28 +2789,28 @@ fn curseforge_pack_target_changed_detects_loader_and_game_version_updates() {
         ModLoader::NeoForge,
         Some("21.1.250".to_string()),
     );
-    assert!(!request::curseforge_pack_target_changed(
+    assert!(!crate::api::curseforge::modpack_target_changed(
         Some(&prev),
         Some(&base)
     ));
 
     let mut loader_bumped = base.clone();
     loader_bumped.loader_version = Some("21.1.265".into());
-    assert!(request::curseforge_pack_target_changed(
+    assert!(crate::api::curseforge::modpack_target_changed(
         Some(&prev),
         Some(&loader_bumped)
     ));
 
     let mut game_bumped = base.clone();
     game_bumped.game_version = "1.21.4".into();
-    assert!(request::curseforge_pack_target_changed(
+    assert!(crate::api::curseforge::modpack_target_changed(
         Some(&prev),
         Some(&game_bumped)
     ));
 
     let mut loader_switched = base;
     loader_switched.loader = ModLoader::Forge;
-    assert!(request::curseforge_pack_target_changed(
+    assert!(crate::api::curseforge::modpack_target_changed(
         Some(&prev),
         Some(&loader_switched)
     ));

@@ -38,7 +38,41 @@ use std::sync::Arc;
 pub async fn install_modpack(
     request: CurseForgeModpackInstallRequest,
 ) -> crate::Result<CurseForgeModpackInstallResult> {
-    install_modpack_with_reporter(request, None).await
+    let instance_id = request.instance_id.clone();
+    let allow_target_change = request.allow_target_change;
+    let previous_target = if allow_target_change {
+        let state = State::get().await?;
+        crate::state::instances::adapters::sqlite::content_sets::get_applied_content_set(
+            &instance_id,
+            &state.pool,
+        )
+        .await?
+        .map(|set| (set.game_version, set.loader, set.loader_version))
+    } else {
+        None
+    };
+    let result = install_modpack_with_reporter(request, None).await?;
+    if allow_target_change
+        && result.content.manual_downloads.is_empty()
+        && result.content.failed_downloads.is_empty()
+    {
+        let state = State::get().await?;
+        let updated_content_set =
+            crate::state::instances::adapters::sqlite::content_sets::get_applied_content_set(
+                &instance_id,
+                &state.pool,
+            )
+            .await?;
+        ensure_target_runtime_installed(
+            &instance_id,
+            previous_target.as_ref(),
+            updated_content_set.as_ref(),
+            None,
+            crate::launcher::InstanceCompletionPolicy::FinalizeHere,
+        )
+        .await?;
+    }
+    Ok(result)
 }
 
 pub async fn get_modpack_target(
@@ -769,6 +803,54 @@ pub(crate) async fn finalize_disabled_pack_files(
     Ok(())
 }
 
+pub(crate) fn modpack_target_changed(
+    previous: Option<&(String, ModLoader, Option<String>)>,
+    updated: Option<&crate::state::instances::ContentSet>,
+) -> bool {
+    let Some((prev_game_version, prev_loader, prev_loader_version)) = previous
+    else {
+        return false;
+    };
+    let Some(updated) = updated else {
+        return false;
+    };
+    *prev_game_version != updated.game_version
+        || *prev_loader != updated.loader
+        || *prev_loader_version != updated.loader_version
+}
+
+pub(crate) async fn ensure_target_runtime_installed(
+    instance_id: &str,
+    previous_target: Option<&(String, ModLoader, Option<String>)>,
+    updated_content_set: Option<&crate::state::instances::ContentSet>,
+    reporter: Option<&InstallProgressReporter>,
+    completion_policy: crate::launcher::InstanceCompletionPolicy,
+) -> crate::Result<()> {
+    if !modpack_target_changed(previous_target, updated_content_set) {
+        return Ok(());
+    }
+    if let (Some(reporter), Some(content_set)) = (reporter, updated_content_set)
+    {
+        reporter
+            .update(
+                InstallPhaseId::DownloadingMinecraft,
+                None,
+                InstallPhaseDetails::Minecraft {
+                    game_version: content_set.game_version.clone(),
+                    loader: content_set.loader,
+                },
+            )
+            .await?;
+    }
+    crate::launcher::install_minecraft_for_instance_id_with_reporter(
+        instance_id,
+        false,
+        reporter.cloned(),
+        completion_policy,
+    )
+    .await
+}
+
 fn modpack_commit_patch(
     project_id: u32,
     file_id: u32,
@@ -942,5 +1024,61 @@ mod tests {
         assert_eq!(content_set.protocol_version, Some(None));
         assert_eq!(content_set.loader, Some(ModLoader::NeoForge));
         assert_eq!(content_set.loader_version, Some(Some("21.1.265".into())));
+    }
+
+    #[tokio::test]
+    async fn ensure_target_runtime_installed_skips_when_target_unchanged_and_runs_when_changed()
+     {
+        crate::event::EventState::init().await.unwrap();
+        let temp = tempfile::tempdir().unwrap();
+        let _state =
+            State::init_for_test(temp.path().to_string_lossy().into_owned())
+                .await
+                .unwrap();
+        let previous = (
+            "1.21.1".to_string(),
+            ModLoader::NeoForge,
+            Some("21.1.250".to_string()),
+        );
+        let unchanged = crate::state::instances::ContentSet {
+            id: "set-1".into(),
+            instance_id: "missing-instance".into(),
+            name: "Default".into(),
+            source_kind: ContentSourceKind::CurseForge,
+            status: crate::state::instances::ContentSetStatus::Available,
+            game_version: "1.21.1".into(),
+            protocol_version: Some(767),
+            loader: ModLoader::NeoForge,
+            loader_version: Some("21.1.250".into()),
+            created: chrono::Utc::now(),
+            modified: chrono::Utc::now(),
+            revision: 1,
+        };
+        assert!(!modpack_target_changed(Some(&previous), Some(&unchanged)));
+        ensure_target_runtime_installed(
+            "missing-instance",
+            Some(&previous),
+            Some(&unchanged),
+            None,
+            crate::launcher::InstanceCompletionPolicy::FinalizeHere,
+        )
+        .await
+        .expect(
+            "unchanged target should short-circuit before touching installer",
+        );
+
+        let mut bumped = unchanged;
+        bumped.loader_version = Some("21.1.265".into());
+        assert!(modpack_target_changed(Some(&previous), Some(&bumped)));
+        let err = ensure_target_runtime_installed(
+            "missing-instance",
+            Some(&previous),
+            Some(&bumped),
+            None,
+            crate::launcher::InstanceCompletionPolicy::FinalizeHere,
+        )
+        .await
+        .expect_err("changed target should invoke runtime installer");
+        assert!(err.to_string().contains("nonexistent or unloaded instance"));
     }
 }

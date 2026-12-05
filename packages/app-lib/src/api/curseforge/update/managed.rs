@@ -235,6 +235,12 @@ pub(crate) async fn update_managed_modpack_with_reporter(
             )
         })?;
 
+    let previous_target = (
+        metadata.applied_content_set.game_version.clone(),
+        metadata.applied_content_set.loader,
+        metadata.applied_content_set.loader_version.clone(),
+    );
+
     finalize_updated_content(
         instance_id,
         &metadata.applied_content_set.id,
@@ -255,15 +261,39 @@ pub(crate) async fn update_managed_modpack_with_reporter(
             }),
             content_set_patch: Some(crate::state::AppliedContentSetPatch {
                 source_kind: Some(ContentSourceKind::CurseForge),
-                game_version: Some(updated_content_set.game_version),
+                game_version: Some(updated_content_set.game_version.clone()),
                 protocol_version: None,
                 loader: Some(updated_content_set.loader),
-                loader_version: Some(updated_content_set.loader_version),
+                loader_version: Some(
+                    updated_content_set.loader_version.clone(),
+                ),
             }),
             ..EditInstance::default()
         },
     )
     .await?;
+    if let Some(backup) = &backup
+        && let Err(error) =
+            crate::api::curseforge::ensure_target_runtime_installed(
+                instance_id,
+                Some(&previous_target),
+                Some(&updated_content_set),
+                None,
+                crate::launcher::InstanceCompletionPolicy::FinalizeHere,
+            )
+            .await
+    {
+        rollback_curseforge_update(
+            instance_id,
+            &metadata,
+            &members,
+            backup,
+            &result.content.installed,
+            &state,
+        )
+        .await?;
+        return Err(error);
+    }
     Ok(result)
 }
 
@@ -518,49 +548,72 @@ pub(super) async fn rollback_curseforge_update(
         &state.pool,
     )
     .await?;
-    let _instance_lock = state.lock_instance_content(instance_id).await;
-    let (mut tx, tx_diagnostics) =
-        crate::state::store::lock_diagnostics::begin(
-            &state.pool,
-            "BEGIN IMMEDIATE",
-        )
-        .await?;
-    let old_keys = old_members
-        .iter()
-        .map(|member| member.member_key.as_str())
-        .collect::<HashSet<_>>();
-    for member in current_members {
-        if !old_keys.contains(member.member_key.as_str()) {
-            crate::state::instances::adapters::sqlite::pack_members::delete_pack_member_in_transaction(
-                &member.id,
+    {
+        let _instance_lock = state.lock_instance_content(instance_id).await;
+        let (mut tx, tx_diagnostics) =
+            crate::state::store::lock_diagnostics::begin(
+                &state.pool,
+                "BEGIN IMMEDIATE",
+            )
+            .await?;
+        let old_keys = old_members
+            .iter()
+            .map(|member| member.member_key.as_str())
+            .collect::<HashSet<_>>();
+        for member in current_members {
+            if !old_keys.contains(member.member_key.as_str()) {
+                crate::state::instances::adapters::sqlite::pack_members::delete_pack_member_in_transaction(
+                    &member.id,
+                    &mut tx,
+                )
+                .await?;
+            }
+        }
+        for old_member in old_members {
+            let current_entry_id = crate::state::instances::adapters::sqlite::pack_members::find_member_entry_id(
+                &metadata.applied_content_set.id,
+                &old_member.member_key,
+                &mut *tx,
+            )
+            .await?;
+            let mut restored_member = old_member.clone();
+            if current_entry_id.is_some() {
+                restored_member.content_entry_id = current_entry_id;
+            }
+            crate::state::instances::adapters::sqlite::pack_members::upsert_pack_member_in_transaction(
+                &restored_member,
                 &mut tx,
             )
             .await?;
         }
-    }
-    for old_member in old_members {
-        let current_entry_id = crate::state::instances::adapters::sqlite::pack_members::find_member_entry_id(
+        crate::state::instances::adapters::sqlite::content_sets::bump_content_set_revision_in_transaction(
             &metadata.applied_content_set.id,
-            &old_member.member_key,
-            &mut *tx,
-        )
-        .await?;
-        let mut restored_member = old_member.clone();
-        if current_entry_id.is_some() {
-            restored_member.content_entry_id = current_entry_id;
-        }
-        crate::state::instances::adapters::sqlite::pack_members::upsert_pack_member_in_transaction(
-            &restored_member,
             &mut tx,
         )
         .await?;
+        tx_diagnostics.observe("commit_wait", tx.commit()).await?;
+        tx_diagnostics.complete("committed");
     }
-    crate::state::instances::adapters::sqlite::content_sets::bump_content_set_revision_in_transaction(
-        &metadata.applied_content_set.id,
-        &mut tx,
+    crate::api::instance::edit(
+        instance_id,
+        EditInstance {
+            link: Some(metadata.link.clone()),
+            content_set_patch: Some(crate::state::AppliedContentSetPatch {
+                source_kind: Some(metadata.applied_content_set.source_kind),
+                game_version: Some(
+                    metadata.applied_content_set.game_version.clone(),
+                ),
+                protocol_version: Some(
+                    metadata.applied_content_set.protocol_version,
+                ),
+                loader: Some(metadata.applied_content_set.loader),
+                loader_version: Some(
+                    metadata.applied_content_set.loader_version.clone(),
+                ),
+            }),
+            ..EditInstance::default()
+        },
     )
     .await?;
-    tx_diagnostics.observe("commit_wait", tx.commit()).await?;
-    tx_diagnostics.complete("committed");
     Ok(())
 }

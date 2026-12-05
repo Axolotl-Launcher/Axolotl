@@ -5,6 +5,9 @@ mod expected;
 mod local;
 mod members;
 
+pub(crate) use self::entry::{
+    ensure_target_runtime_installed, modpack_target_changed,
+};
 #[cfg(test)]
 pub(crate) use self::entry::{
     finalize_disabled_pack_files, original_disabled_pack_files,

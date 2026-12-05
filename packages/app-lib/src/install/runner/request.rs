@@ -740,10 +740,10 @@ pub(super) async fn run_request(
                     &state.pool,
                 )
                 .await?;
-            if curseforge_pack_target_changed(
+            if crate::api::curseforge::modpack_target_changed(
                 previous_target.as_ref(),
                 updated_content_set.as_ref(),
-            ) && let Some(content_set) = updated_content_set
+            ) && let Some(content_set) = updated_content_set.as_ref()
             {
                 update_progress(
                     job_id,
@@ -751,19 +751,20 @@ pub(super) async fn run_request(
                     state,
                     InstallPhaseId::DownloadingMinecraft,
                     InstallPhaseDetails::Minecraft {
-                        game_version: content_set.game_version,
+                        game_version: content_set.game_version.clone(),
                         loader: content_set.loader,
                     },
                 )
                 .await?;
-                crate::launcher::install_minecraft_for_instance_id_with_reporter(
-                    &instance_id,
-                    false,
-                    Some(reporter),
-                    crate::launcher::InstanceCompletionPolicy::DeferToInstallJob,
-                )
-                .await?;
             }
+            crate::api::curseforge::ensure_target_runtime_installed(
+                &instance_id,
+                previous_target.as_ref(),
+                updated_content_set.as_ref(),
+                Some(&reporter),
+                crate::launcher::InstanceCompletionPolicy::DeferToInstallJob,
+            )
+            .await?;
             Ok(InstallExecutionOutcome::Completed(Some(instance_id)))
         }
         InstallRequest::ExportResource {
@@ -816,18 +817,4 @@ async fn run_content_change(
     intent: &crate::install::ContentChangeIntent,
 ) -> crate::Result<()> {
     content_change::run(job_id, job_state, instance_id, intent).await
-}
-
-pub(super) fn curseforge_pack_target_changed(
-    previous: Option<&(String, ModLoader, Option<String>)>,
-    updated: Option<&crate::state::instances::ContentSet>,
-) -> bool {
-    let (Some((prev_game, prev_loader, prev_loader_version)), Some(updated)) =
-        (previous, updated)
-    else {
-        return false;
-    };
-    updated.game_version != *prev_game
-        || updated.loader != *prev_loader
-        || updated.loader_version != *prev_loader_version
 }

@@ -2767,3 +2767,51 @@ fn upgrade_source_file(
         enabled,
     }
 }
+
+#[test]
+fn curseforge_pack_target_changed_detects_loader_and_game_version_updates() {
+    let base = crate::state::instances::ContentSet {
+        id: "set-1".into(),
+        instance_id: "inst-1".into(),
+        name: "Default".into(),
+        source_kind: crate::state::ContentSourceKind::CurseForge,
+        status: crate::state::instances::ContentSetStatus::Available,
+        game_version: "1.21.1".into(),
+        protocol_version: Some(767),
+        loader: ModLoader::NeoForge,
+        loader_version: Some("21.1.250".into()),
+        created: chrono::Utc::now(),
+        modified: chrono::Utc::now(),
+        revision: 1,
+    };
+    let prev = (
+        "1.21.1".to_string(),
+        ModLoader::NeoForge,
+        Some("21.1.250".to_string()),
+    );
+    assert!(!request::curseforge_pack_target_changed(
+        Some(&prev),
+        Some(&base)
+    ));
+
+    let mut loader_bumped = base.clone();
+    loader_bumped.loader_version = Some("21.1.265".into());
+    assert!(request::curseforge_pack_target_changed(
+        Some(&prev),
+        Some(&loader_bumped)
+    ));
+
+    let mut game_bumped = base.clone();
+    game_bumped.game_version = "1.21.4".into();
+    assert!(request::curseforge_pack_target_changed(
+        Some(&prev),
+        Some(&game_bumped)
+    ));
+
+    let mut loader_switched = base;
+    loader_switched.loader = ModLoader::Forge;
+    assert!(request::curseforge_pack_target_changed(
+        Some(&prev),
+        Some(&loader_switched)
+    ));
+}

@@ -682,6 +682,17 @@ pub(super) async fn run_request(
             file_id,
         } => {
             prepare_existing_rollback(job_state, state, &instance_id).await?;
+            let previous_target = job_state.rollback.as_ref().map(|rollback| {
+                (
+                    rollback.instance.applied_content_set.game_version.clone(),
+                    rollback.instance.applied_content_set.loader,
+                    rollback
+                        .instance
+                        .applied_content_set
+                        .loader_version
+                        .clone(),
+                )
+            });
             recovery::prepare_existing_pack_update_rollback(
                 job_id, job_state, state,
             )
@@ -722,6 +733,36 @@ pub(super) async fn run_request(
                 &job_state.skipped_missing_content_paths,
             ) {
                 return Ok(InstallExecutionOutcome::WaitingForUser(reason));
+            }
+            let updated_content_set =
+                crate::state::instances::adapters::sqlite::content_sets::get_applied_content_set(
+                    &instance_id,
+                    &state.pool,
+                )
+                .await?;
+            if curseforge_pack_target_changed(
+                previous_target.as_ref(),
+                updated_content_set.as_ref(),
+            ) && let Some(content_set) = updated_content_set
+            {
+                update_progress(
+                    job_id,
+                    job_state,
+                    state,
+                    InstallPhaseId::DownloadingMinecraft,
+                    InstallPhaseDetails::Minecraft {
+                        game_version: content_set.game_version,
+                        loader: content_set.loader,
+                    },
+                )
+                .await?;
+                crate::launcher::install_minecraft_for_instance_id_with_reporter(
+                    &instance_id,
+                    false,
+                    Some(reporter),
+                    crate::launcher::InstanceCompletionPolicy::DeferToInstallJob,
+                )
+                .await?;
             }
             Ok(InstallExecutionOutcome::Completed(Some(instance_id)))
         }
@@ -775,4 +816,18 @@ async fn run_content_change(
     intent: &crate::install::ContentChangeIntent,
 ) -> crate::Result<()> {
     content_change::run(job_id, job_state, instance_id, intent).await
+}
+
+pub(super) fn curseforge_pack_target_changed(
+    previous: Option<&(String, ModLoader, Option<String>)>,
+    updated: Option<&crate::state::instances::ContentSet>,
+) -> bool {
+    let (Some((prev_game, prev_loader, prev_loader_version)), Some(updated)) =
+        (previous, updated)
+    else {
+        return false;
+    };
+    updated.game_version != *prev_game
+        || updated.loader != *prev_loader
+        || updated.loader_version != *prev_loader_version
 }

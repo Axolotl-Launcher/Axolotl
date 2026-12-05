@@ -601,39 +601,30 @@ pub async fn install_modpack_with_reporter(
                 .update(InstallPhaseId::Finalizing, None, pack_details)
                 .await?;
         }
-        if should_commit && !request.allow_target_change {
+        if should_commit {
             crate::api::instance::edit(
-            &request.instance_id,
-            EditInstance {
-                icon_path: (!request.allow_target_change).then(|| {
-                    cached_icon_path
-                        .as_ref()
-                        .map(|path| path.to_string_lossy().to_string())
-                }),
-                link: Some(InstanceLink::CurseForgeModpack {
-                    project_id: request.project_id.to_string(),
-                    version_id: request.file_id.to_string(),
-                }),
-                content_set_patch: Some(crate::state::AppliedContentSetPatch {
-                    source_kind: Some(ContentSourceKind::CurseForge),
-                    game_version: Some(manifest.minecraft.version.clone()),
-                    protocol_version: Some(None),
-                    loader: Some(target.loader),
-                    loader_version: Some(target.loader_version.clone()),
-                }),
-                ..EditInstance::default()
-            },
+                &request.instance_id,
+                modpack_commit_patch(
+                    request.project_id,
+                    request.file_id,
+                    request.allow_target_change,
+                    cached_icon_path.as_ref(),
+                    &instance_game_version,
+                    &target,
+                ),
             )
             .await?;
+        }
+        if should_commit && !request.allow_target_change {
             let content_set = crate::state::instances::adapters::sqlite::content_sets::get_applied_content_set(
-            &request.instance_id,
-            &state.pool,
-        )
-        .await?
-        .ok_or_else(|| {
-            ErrorKind::InputError(
-                "Instance has no applied content set".to_string(),
+                &request.instance_id,
+                &state.pool,
             )
+            .await?
+            .ok_or_else(|| {
+                ErrorKind::InputError(
+                    "Instance has no applied content set".to_string(),
+                )
             })?;
             crate::state::sync_content_files(&request.instance_id, &state)
                 .await?;
@@ -645,11 +636,11 @@ pub async fn install_modpack_with_reporter(
             {
                 Ok(expected) => {
                     crate::state::instances::commands::reconcile_curseforge_members(
-                    &request.instance_id,
-                    &content_set.id,
-                    &expected,
-                    &state,
-                )
+                        &request.instance_id,
+                        &content_set.id,
+                        &expected,
+                        &state,
+                    )
                     .await?;
                 }
                 Err(error) => tracing::warn!(
@@ -776,4 +767,180 @@ pub(crate) async fn finalize_disabled_pack_files(
         .await?;
     }
     Ok(())
+}
+
+fn modpack_commit_patch(
+    project_id: u32,
+    file_id: u32,
+    allow_target_change: bool,
+    cached_icon_path: Option<&PathBuf>,
+    previous_game_version: &str,
+    target: &CurseForgeModpackTarget,
+) -> EditInstance {
+    EditInstance {
+        icon_path: (!allow_target_change).then(|| {
+            cached_icon_path.map(|path| path.to_string_lossy().to_string())
+        }),
+        link: Some(InstanceLink::CurseForgeModpack {
+            project_id: project_id.to_string(),
+            version_id: file_id.to_string(),
+        }),
+        content_set_patch: Some(crate::state::AppliedContentSetPatch {
+            source_kind: Some(ContentSourceKind::CurseForge),
+            game_version: Some(target.game_version.clone()),
+            protocol_version: (!allow_target_change
+                || target.game_version != previous_game_version)
+                .then_some(None),
+            loader: Some(target.loader),
+            loader_version: Some(target.loader_version.clone()),
+        }),
+        ..EditInstance::default()
+    }
+}
+
+#[cfg(all(test, not(feature = "tauri")))]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn target_change_commit_updates_loader_version_and_preserves_unchanged_fields()
+     {
+        crate::event::EventState::init().await.unwrap();
+        let temp = tempfile::tempdir().unwrap().keep();
+        let state = State::init_for_test(temp.to_string_lossy().into_owned())
+            .await
+            .unwrap();
+        let created = crate::api::instance::create(
+            format!("CF loader sync {}", uuid::Uuid::new_v4()),
+            "1.21.1".into(),
+            ModLoader::NeoForge,
+            Some("21.1.250".into()),
+            None,
+            InstanceLink::CurseForgeModpack {
+                project_id: "1298402".into(),
+                version_id: "9676315".into(),
+            },
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+        let id = created.instance.id.clone();
+
+        crate::api::instance::edit(
+            &id,
+            EditInstance {
+                icon_path: Some(Some("existing-icon.png".to_string())),
+                content_set_patch: Some(crate::state::AppliedContentSetPatch {
+                    protocol_version: Some(Some(767)),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+
+        let same_mc_target = CurseForgeModpackTarget {
+            game_version: "1.21.1".into(),
+            loader: ModLoader::NeoForge,
+            loader_version: Some("21.1.265".into()),
+        };
+        crate::api::instance::edit(
+            &id,
+            modpack_commit_patch(
+                1298402,
+                9981054,
+                true,
+                None,
+                "1.21.1",
+                &same_mc_target,
+            ),
+        )
+        .await
+        .unwrap();
+
+        let updated = crate::state::get_instance(&id, &state.pool)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            updated.instance.icon_path.as_deref(),
+            Some("existing-icon.png")
+        );
+        assert_eq!(updated.applied_content_set.loader, ModLoader::NeoForge);
+        assert_eq!(
+            updated.applied_content_set.loader_version.as_deref(),
+            Some("21.1.265")
+        );
+        assert_eq!(updated.applied_content_set.protocol_version, Some(767));
+        assert_eq!(
+            updated.loader_components[0].version.as_deref(),
+            Some("21.1.265")
+        );
+        assert!(matches!(
+            &updated.link,
+            InstanceLink::CurseForgeModpack {
+                project_id,
+                version_id,
+            } if project_id == "1298402" && version_id == "9981054"
+        ));
+
+        let next_mc_target = CurseForgeModpackTarget {
+            game_version: "1.21.4".into(),
+            loader: ModLoader::NeoForge,
+            loader_version: Some("21.4.100".into()),
+        };
+        crate::api::instance::edit(
+            &id,
+            modpack_commit_patch(
+                1298402,
+                10000000,
+                true,
+                None,
+                "1.21.1",
+                &next_mc_target,
+            ),
+        )
+        .await
+        .unwrap();
+
+        let bumped = crate::state::get_instance(&id, &state.pool)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(bumped.applied_content_set.game_version, "1.21.4");
+        assert_eq!(bumped.applied_content_set.protocol_version, None);
+        assert_eq!(
+            bumped.applied_content_set.loader_version.as_deref(),
+            Some("21.4.100")
+        );
+        assert_eq!(
+            bumped.loader_components[0].version.as_deref(),
+            Some("21.4.100")
+        );
+    }
+
+    #[test]
+    fn initial_install_commit_patch_sets_icon_and_clears_protocol() {
+        let icon = PathBuf::from("pack-icon.png");
+        let target = CurseForgeModpackTarget {
+            game_version: "1.21.1".into(),
+            loader: ModLoader::NeoForge,
+            loader_version: Some("21.1.265".into()),
+        };
+        let patch = modpack_commit_patch(
+            1298402,
+            9981054,
+            false,
+            Some(&icon),
+            "1.21.1",
+            &target,
+        );
+        assert_eq!(patch.icon_path, Some(Some("pack-icon.png".to_string())));
+        let content_set = patch.content_set_patch.unwrap();
+        assert_eq!(content_set.protocol_version, Some(None));
+        assert_eq!(content_set.loader, Some(ModLoader::NeoForge));
+        assert_eq!(content_set.loader_version, Some(Some("21.1.265".into())));
+    }
 }

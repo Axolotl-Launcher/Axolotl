@@ -256,7 +256,7 @@ pub(crate) async fn update_managed_modpack_with_reporter(
             content_set_patch: Some(crate::state::AppliedContentSetPatch {
                 source_kind: Some(ContentSourceKind::CurseForge),
                 game_version: Some(updated_content_set.game_version),
-                protocol_version: Some(None),
+                protocol_version: None,
                 loader: Some(updated_content_set.loader),
                 loader_version: Some(updated_content_set.loader_version),
             }),

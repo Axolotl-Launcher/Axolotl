@@ -2,6 +2,21 @@ use super::multiplayer::SESSION_TEST;
 use super::*;
 use tokio::{io::AsyncReadExt, net::TcpListener};
 
+#[tokio::test]
+async fn kernel_close_requires_an_explicit_command() {
+    for input in [b"".as_slice(), b"ignored\n", b"\xff\n"] {
+        let close = wait_kernel_close(input);
+        tokio::pin!(close);
+        assert!(futures::poll!(&mut close).is_pending());
+    }
+    tokio::time::timeout(
+        Duration::from_secs(1),
+        wait_kernel_close(b"ignored\n close \n".as_slice()),
+    )
+    .await
+    .expect("an explicit close command must stop the kernel");
+}
+
 fn binary_name() -> &'static str {
     if cfg!(windows) {
         "kernel-fixture.exe"

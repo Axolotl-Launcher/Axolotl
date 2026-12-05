@@ -682,6 +682,17 @@ pub(super) async fn run_request(
             file_id,
         } => {
             prepare_existing_rollback(job_state, state, &instance_id).await?;
+            let previous_target = job_state.rollback.as_ref().map(|rollback| {
+                (
+                    rollback.instance.applied_content_set.game_version.clone(),
+                    rollback.instance.applied_content_set.loader,
+                    rollback
+                        .instance
+                        .applied_content_set
+                        .loader_version
+                        .clone(),
+                )
+            });
             recovery::prepare_existing_pack_update_rollback(
                 job_id, job_state, state,
             )
@@ -723,6 +734,37 @@ pub(super) async fn run_request(
             ) {
                 return Ok(InstallExecutionOutcome::WaitingForUser(reason));
             }
+            let updated_content_set =
+                crate::state::instances::adapters::sqlite::content_sets::get_applied_content_set(
+                    &instance_id,
+                    &state.pool,
+                )
+                .await?;
+            if crate::api::curseforge::modpack_target_changed(
+                previous_target.as_ref(),
+                updated_content_set.as_ref(),
+            ) && let Some(content_set) = updated_content_set.as_ref()
+            {
+                update_progress(
+                    job_id,
+                    job_state,
+                    state,
+                    InstallPhaseId::DownloadingMinecraft,
+                    InstallPhaseDetails::Minecraft {
+                        game_version: content_set.game_version.clone(),
+                        loader: content_set.loader,
+                    },
+                )
+                .await?;
+            }
+            crate::api::curseforge::ensure_target_runtime_installed(
+                &instance_id,
+                previous_target.as_ref(),
+                updated_content_set.as_ref(),
+                Some(&reporter),
+                crate::launcher::InstanceCompletionPolicy::DeferToInstallJob,
+            )
+            .await?;
             Ok(InstallExecutionOutcome::Completed(Some(instance_id)))
         }
         InstallRequest::ExportResource {

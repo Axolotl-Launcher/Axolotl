@@ -933,3 +933,90 @@ async fn managed_update_replaces_same_filename_disabled_file_and_recovers() {
     assert_eq!(restored[0].override_kind, PackMemberOverrideKind::Disabled);
     assert_eq!(restored[0].provider_release_id.as_deref(), Some("10"));
 }
+
+#[tokio::test]
+async fn rollback_restores_target_metadata_after_failed_runtime_install() {
+    crate::event::EventState::init().await.unwrap();
+    let temp = tempfile::tempdir().unwrap();
+    let state =
+        State::init_for_test(temp.path().to_string_lossy().into_owned())
+            .await
+            .unwrap();
+    let created = crate::api::instance::create(
+        format!("CF target rollback {}", uuid::Uuid::new_v4()),
+        "1.21.1".into(),
+        ModLoader::NeoForge,
+        Some("21.1.250".into()),
+        None,
+        InstanceLink::CurseForgeModpack {
+            project_id: "1298402".into(),
+            version_id: "9676315".into(),
+        },
+        None,
+        None,
+    )
+    .await
+    .unwrap();
+    let id = &created.instance.id;
+    let metadata = crate::state::get_instance(id, &state.pool)
+        .await
+        .unwrap()
+        .unwrap();
+    let members = pack_members::get_pack_members(
+        &metadata.applied_content_set.id,
+        &state.pool,
+    )
+    .await
+    .unwrap();
+    let files = files::get_instance_files(id, &state.pool).await.unwrap();
+    let file_map = files
+        .into_iter()
+        .map(|file| (file.id, file.relative_path))
+        .collect::<HashMap<_, _>>();
+    let backup = create_curseforge_update_backup(
+        &metadata,
+        &members,
+        &HashMap::new(),
+        &file_map,
+        &state,
+    )
+    .await
+    .unwrap();
+
+    crate::api::instance::edit(
+        id,
+        EditInstance {
+            link: Some(InstanceLink::CurseForgeModpack {
+                project_id: "1298402".into(),
+                version_id: "9981054".into(),
+            }),
+            content_set_patch: Some(crate::state::AppliedContentSetPatch {
+                source_kind: Some(ContentSourceKind::CurseForge),
+                game_version: Some("1.21.1".into()),
+                protocol_version: None,
+                loader: Some(ModLoader::NeoForge),
+                loader_version: Some(Some("21.1.265".into())),
+            }),
+            ..EditInstance::default()
+        },
+    )
+    .await
+    .unwrap();
+
+    rollback_curseforge_update(id, &metadata, &members, &backup, &[], &state)
+        .await
+        .unwrap();
+
+    let reverted = crate::state::get_instance(id, &state.pool)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        reverted.applied_content_set.loader_version.as_deref(),
+        Some("21.1.250")
+    );
+    assert!(matches!(
+        reverted.link,
+        InstanceLink::CurseForgeModpack { version_id, .. } if version_id == "9676315"
+    ));
+}

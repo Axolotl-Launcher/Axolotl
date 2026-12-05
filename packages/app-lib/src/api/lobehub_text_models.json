@@ -1,5 +1,5 @@
 {
-  "source": "LobeHub 061f4d9fa334d5555b06bd7d95a0ce6078e9153c model-bank chat models",
+  "source": "LobeHub a75ad3d15cb848a7153b838821a66bf209163da4 model-bank chat models",
   "providers": {
     "ai21": [
       {
@@ -2009,6 +2009,11 @@
         "enabled": true
       },
       {
+        "id": "gemini-4-hydrogen",
+        "name": "Gemini 4 Hydrogen",
+        "enabled": true
+      },
+      {
         "id": "gemini-3.8-flash",
         "name": "Gemini 3.8 Flash",
         "enabled": true
@@ -3201,6 +3206,11 @@
       }
     ],
     "hunyuan": [
+      {
+        "id": "hy4-flash",
+        "name": "Hy4 flash",
+        "enabled": true
+      },
       {
         "id": "hy3",
         "name": "Hy3",
@@ -4993,6 +5003,26 @@
         "enabled": true
       },
       {
+        "id": "stepfun/step-5",
+        "name": "Step 5",
+        "enabled": true
+      },
+      {
+        "id": "z-ai/glm-5.4",
+        "name": "GLM-5.4",
+        "enabled": true
+      },
+      {
+        "id": "qwen/qwen4-max",
+        "name": "Qwen4 Max",
+        "enabled": true
+      },
+      {
+        "id": "tencent/hy4-flash",
+        "name": "Hy4 flash",
+        "enabled": true
+      },
+      {
         "id": "openai/gpt-6-sol",
         "name": "GPT-6 Sol",
         "enabled": true
@@ -5380,6 +5410,11 @@
       }
     ],
     "qwen": [
+      {
+        "id": "qwen4-max",
+        "name": "Qwen4 Max",
+        "enabled": true
+      },
       {
         "id": "deepseek-v4-pro-0813",
         "name": "DeepSeek V4 Pro 0813",
@@ -6373,6 +6408,11 @@
     ],
     "stepfun": [
       {
+        "id": "step-5",
+        "name": "Step 5",
+        "enabled": true
+      },
+      {
         "id": "step-5-preview",
         "name": "Step 5 Preview",
         "enabled": true
@@ -7299,6 +7339,16 @@
       {
         "id": "gemini-4-neon",
         "name": "Gemini 4 Neon",
+        "enabled": true
+      },
+      {
+        "id": "gemini-4-argon",
+        "name": "Gemini 4 Argon",
+        "enabled": true
+      },
+      {
+        "id": "gemini-4-hydrogen",
+        "name": "Gemini 4 Hydrogen",
         "enabled": true
       },
       {
@@ -8397,6 +8447,11 @@
     ],
     "zhipu": [
       {
+        "id": "glm-5.4",
+        "name": "GLM-5.4",
+        "enabled": true
+      },
+      {
         "id": "glm-5.3",
         "name": "GLM-5.3",
         "enabled": true
@@ -8661,6 +8716,21 @@
       {
         "id": "deepseek-ai/DeepSeek-V4.1-Flash",
         "name": "DeepSeek V4.1 Flash",
+        "enabled": true
+      },
+      {
+        "id": "gemini-4-carbon",
+        "name": "Gemini 4 Carbon",
+        "enabled": true
+      },
+      {
+        "id": "gemini-4-hydrogen",
+        "name": "Gemini 4 Hydrogen",
+        "enabled": true
+      },
+      {
+        "id": "gemini-4-neon",
+        "name": "Gemini 4 Neon",
         "enabled": true
       },
       {

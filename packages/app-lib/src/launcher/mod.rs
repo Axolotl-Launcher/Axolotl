@@ -1226,9 +1226,25 @@ pub async fn install_minecraft_with_reporter(
         repairing,
         reporter,
         None,
-        completion_policy,
+        Some(completion_policy),
     )
     .await
+    .map(|_| ())
+}
+
+pub(crate) struct PreparedMinecraftRuntime {
+    pub(crate) fallback_loader_version: Option<String>,
+    pub(crate) protocol_version: Option<u32>,
+}
+
+/// Installs the shared runtime before an existing managed instance publishes
+/// its new game and loader target.
+pub(crate) async fn prepare_minecraft_runtime(
+    context: &InstanceLaunchContext,
+    reporter: Option<InstallProgressReporter>,
+) -> crate::Result<PreparedMinecraftRuntime> {
+    install_minecraft_with_local_source(context, false, reporter, None, None)
+        .await
 }
 
 async fn install_minecraft_with_local_source(
@@ -1236,8 +1252,8 @@ async fn install_minecraft_with_local_source(
     repairing: bool,
     reporter: Option<InstallProgressReporter>,
     local_source: Option<&LocalRuntimeSource>,
-    completion_policy: InstanceCompletionPolicy,
-) -> crate::Result<()> {
+    completion_policy: Option<InstanceCompletionPolicy>,
+) -> crate::Result<PreparedMinecraftRuntime> {
     let _metadata_usage = crate::storage::usage::lease().await?;
     let instance = &context.instance;
     let content_set = &context.applied_content_set;
@@ -1268,22 +1284,30 @@ async fn install_minecraft_with_local_source(
         .map(InstallProgressReporter::cancellation_token)
         .unwrap_or_default();
 
-    run_install_database_write(
-        &state.install_db_semaphore,
-        &database_cancellation,
-        crate::state::instances::commands::set_instance_install_stage(
-            &instance.id,
-            InstanceInstallStage::MinecraftInstalling,
-            &state.pool,
-        ),
-    )
-    .await?;
-    emit_instance(&instance.id, InstancePayloadType::Edited).await?;
+    if completion_policy.is_some() {
+        run_install_database_write(
+            &state.install_db_semaphore,
+            &database_cancellation,
+            crate::state::instances::commands::set_instance_install_stage(
+                &instance.id,
+                InstanceInstallStage::MinecraftInstalling,
+                &state.pool,
+            ),
+        )
+        .await?;
+        emit_instance(&instance.id, InstancePayloadType::Edited).await?;
+    }
 
-    let instance_path = io::canonicalize(
-        InstanceRuntimeAdapter::for_instance(instance, &state.directories)?
-            .game_dir(),
-    )?;
+    let instance_runtime =
+        InstanceRuntimeAdapter::for_instance(instance, &state.directories)?;
+    if completion_policy.is_none() && instance_runtime.direct_link().is_some() {
+        return Err(crate::ErrorKind::InputError(
+            "Cannot replace the runtime target of a directly linked instance"
+                .to_string(),
+        )
+        .into());
+    }
+    let instance_path = io::canonicalize(instance_runtime.game_dir())?;
     if let Some(reporter) = &reporter {
         reporter
             .update(
@@ -1332,6 +1356,7 @@ async fn install_minecraft_with_local_source(
         content_set.loader_version.as_deref(),
     )
     .await?;
+    let mut fallback_loader_version = None;
 
     // If no loader version is selected, try to select the stable version!
     if metadata_loader != ModLoader::Vanilla && loader_version.is_none() {
@@ -1348,16 +1373,20 @@ async fn install_minecraft_with_local_source(
         )
         .await?;
 
-        run_install_database_write(
-            &state.install_db_semaphore,
-            &database_cancellation,
-            crate::state::instances::commands::set_applied_content_set_loader_version(
-                &instance.id,
-                loader_version.as_ref().map(|x| x.id.as_str()),
-                &state.pool,
-            ),
-        )
-        .await?;
+        fallback_loader_version =
+            loader_version.as_ref().map(|version| version.id.clone());
+        if completion_policy.is_some() {
+            run_install_database_write(
+                &state.install_db_semaphore,
+                &database_cancellation,
+                crate::state::instances::commands::set_applied_content_set_loader_version(
+                    &instance.id,
+                    fallback_loader_version.as_deref(),
+                    &state.pool,
+                ),
+            )
+            .await?;
+        }
     }
 
     let version_jar =
@@ -1864,40 +1893,45 @@ async fn install_minecraft_with_local_source(
     }
     let protocol_version = read_protocol_version_from_jar(client_path).await?;
 
-    run_install_database_write(
-        &state.install_db_semaphore,
-        &database_cancellation,
-        crate::state::instances::commands::set_applied_content_set_protocol_version(
-            &instance.id,
-            protocol_version,
-            &state.pool,
-        ),
-    )
-    .await?;
-    run_install_database_write(
-        &state.install_db_semaphore,
-        &database_cancellation,
-        promote_external_instance_link(instance, &state),
-    )
-    .await?;
-    if completion_policy == InstanceCompletionPolicy::FinalizeHere {
+    if let Some(completion_policy) = completion_policy {
         run_install_database_write(
             &state.install_db_semaphore,
             &database_cancellation,
-            crate::state::instances::commands::set_instance_install_stage(
+            crate::state::instances::commands::set_applied_content_set_protocol_version(
                 &instance.id,
-                InstanceInstallStage::Installed,
+                protocol_version,
                 &state.pool,
             ),
         )
         .await?;
-        emit_instance(&instance.id, InstancePayloadType::Edited).await?;
+        run_install_database_write(
+            &state.install_db_semaphore,
+            &database_cancellation,
+            promote_external_instance_link(instance, &state),
+        )
+        .await?;
+        if completion_policy == InstanceCompletionPolicy::FinalizeHere {
+            run_install_database_write(
+                &state.install_db_semaphore,
+                &database_cancellation,
+                crate::state::instances::commands::set_instance_install_stage(
+                    &instance.id,
+                    InstanceInstallStage::Installed,
+                    &state.pool,
+                ),
+            )
+            .await?;
+            emit_instance(&instance.id, InstancePayloadType::Edited).await?;
+        }
     }
     if let Some(loading_bar) = &loading_bar {
         emit_loading(loading_bar, 1.0, Some("Finished installing"))?;
     }
 
-    Ok(())
+    Ok(PreparedMinecraftRuntime {
+        fallback_loader_version,
+        protocol_version,
+    })
 }
 
 pub async fn install_minecraft_for_instance_id_with_reporter(
@@ -1953,9 +1987,10 @@ pub async fn install_minecraft_for_instance_id_with_local_source(
         repairing,
         reporter,
         local_source.as_ref(),
-        completion_policy,
+        Some(completion_policy),
     )
     .await
+    .map(|_| ())
 }
 
 pub async fn read_protocol_version_from_jar(

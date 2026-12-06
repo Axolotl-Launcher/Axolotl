@@ -1,6 +1,6 @@
 use crate::state::instances::{
-    ContentSourceKind, Instance, InstanceLaunchOverrides, InstanceLink,
-    LoaderComponent,
+    ContentSet, ContentSourceKind, Instance, InstanceLaunchOverrides,
+    InstanceLink, LoaderComponent, LoaderComponentRole,
     adapters::sqlite::{instance_rows, loader_component_rows, pack_members},
     config_sync,
 };
@@ -276,6 +276,103 @@ pub(crate) async fn restore_instance_metadata(
         &instance.id,
         &metadata.groups,
     )?;
+    Ok(())
+}
+
+pub(crate) async fn publish_curseforge_target(
+    previous: &ContentSet,
+    previous_link: &InstanceLink,
+    target: &ContentSet,
+    link: &InstanceLink,
+    pool: &SqlitePool,
+) -> crate::Result<()> {
+    crate::state::store::recovery_mode::ensure_writable(pool)?;
+    let _metadata_usage = crate::storage::usage::lease().await?;
+    let (mut tx, diagnostics) =
+        crate::state::store::lock_diagnostics::begin(pool, "BEGIN IMMEDIATE")
+            .await?;
+    let instance_id = &previous.instance_id;
+    let mut current =
+        content_sets::get_applied_content_set(instance_id, &mut *tx)
+            .await?
+            .ok_or_else(|| {
+                crate::ErrorKind::InputError(
+                    "Instance has no applied content set".into(),
+                )
+            })?;
+    if current.id != previous.id
+        || current.game_version != previous.game_version
+        || current.loader != previous.loader
+        || current.loader_version != previous.loader_version
+        || links::get_instance_link(instance_id, &mut *tx).await?
+            != *previous_link
+    {
+        return Err(crate::ErrorKind::InputError(
+            "The instance target changed while updating the CurseForge modpack"
+                .into(),
+        )
+        .into());
+    }
+
+    let same_game = current.game_version == target.game_version;
+    let same_loader = current.loader == target.loader;
+    if !same_game
+        || !same_loader
+        || current.loader_version != target.loader_version
+    {
+        // Keep independent adjuncts when only the primary build changes.
+        let mut components = LoaderComponent::from_legacy_projection(
+            instance_id,
+            target.loader,
+            target.loader_version.clone(),
+        );
+        if same_game && same_loader {
+            let adjuncts = loader_component_rows::recovery_components_on(
+                instance_id,
+                &mut tx,
+            )
+            .await?
+            .into_iter()
+            .filter(|component| component.role == LoaderComponentRole::Adjunct);
+            components.extend(adjuncts);
+        }
+        loader_component_rows::replace_loader_components(
+            instance_id,
+            &components,
+            &mut tx,
+        )
+        .await?;
+    }
+
+    current.source_kind = ContentSourceKind::CurseForge;
+    current.game_version.clone_from(&target.game_version);
+    current.protocol_version = if same_game {
+        current.protocol_version.or(target.protocol_version)
+    } else {
+        target.protocol_version
+    };
+    current.loader = target.loader;
+    current.loader_version.clone_from(&target.loader_version);
+    current.modified = Utc::now();
+    content_sets::update_content_set(&current, &mut tx).await?;
+    links::upsert_instance_link(instance_id, link, &mut tx).await?;
+    pack_members::relink_pack_in_transaction(instance_id, &mut tx).await?;
+    content_sets::bump_content_set_revision_in_transaction(
+        &current.id,
+        &mut tx,
+    )
+    .await?;
+    diagnostics.observe("commit_wait", tx.commit()).await?;
+    diagnostics.complete("committed");
+    config_sync::mark_dirty(instance_id);
+    if let Err(error) = crate::event::emit::emit_instance(
+        instance_id,
+        crate::event::InstancePayloadType::Edited,
+    )
+    .await
+    {
+        tracing::warn!(%instance_id, %error, "Could not publish the CurseForge target change event");
+    }
     Ok(())
 }
 

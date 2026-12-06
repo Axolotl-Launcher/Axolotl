@@ -26,6 +26,7 @@ use crate::install::{
     InstallJobEventKind, InstallPhaseDetails, InstallPhaseId, InstallProgress,
     InstallProgressReporter, InstallProgressSecondary,
 };
+use crate::state::instances::ContentSet;
 use crate::state::{
     ContentSourceKind, EditInstance, InstanceLink, ModLoader, Settings,
 };
@@ -269,6 +270,34 @@ pub async fn install_modpack_with_reporter(
     request: CurseForgeModpackInstallRequest,
     reporter: Option<InstallProgressReporter>,
 ) -> crate::Result<CurseForgeModpackInstallResult> {
+    install_modpack_inner(request, reporter, async |_| Ok(())).await
+}
+
+struct PreparedModpackTarget {
+    previous: ContentSet,
+    previous_link: InstanceLink,
+    target: ContentSet,
+    link: InstanceLink,
+}
+
+impl PreparedModpackTarget {
+    async fn publish(self, state: &State) -> crate::Result<()> {
+        crate::state::instances::commands::publish_curseforge_target(
+            &self.previous,
+            &self.previous_link,
+            &self.target,
+            &self.link,
+            &state.pool,
+        )
+        .await
+    }
+}
+
+pub(crate) async fn install_modpack_inner(
+    request: CurseForgeModpackInstallRequest,
+    reporter: Option<InstallProgressReporter>,
+    finalize_update: impl AsyncFnOnce(&CurseForgeInstallResult) -> crate::Result<()>,
+) -> crate::Result<CurseForgeModpackInstallResult> {
     let reporter =
         reporter.map(InstallProgressReporter::with_pipeline_cancellation);
     let pack_file = get_file(request.project_id, request.file_id).await?;
@@ -319,7 +348,9 @@ pub async fn install_modpack_with_reporter(
         });
     };
 
-    let cached_icon_path = if let Some(icon_url) = icon_url.as_ref() {
+    let cached_icon_path = if !request.allow_target_change
+        && let Some(icon_url) = icon_url.as_ref()
+    {
         match cache_instance_icon_from_url(icon_url).await {
             Ok(path) => {
                 let _ = crate::api::instance::edit_icon(
@@ -356,8 +387,8 @@ pub async fn install_modpack_with_reporter(
     .await?;
 
     let state = State::get().await?;
-    let (instance_game_version, instance_loader) =
-        crate::state::instances::adapters::sqlite::content_sets::get_applied_content_set_target(
+    let mut context =
+        crate::state::instances::commands::get_instance_launch_context(
             &request.instance_id,
             &state.pool,
         )
@@ -368,33 +399,24 @@ pub async fn install_modpack_with_reporter(
                     .to_string(),
             )
         })?;
+    let content_set = &context.applied_content_set;
     let target = modpack_target(&manifest)?;
     let loader = (target.loader != ModLoader::Vanilla)
         .then(|| target.loader.as_str().to_string());
-    if (instance_game_version != manifest.minecraft.version
-        || target.loader.as_str() != instance_loader)
+    if (content_set.game_version != target.game_version
+        || content_set.loader != target.loader)
         && !request.allow_target_change
     {
         return Err(ErrorKind::InputError(format!(
                 "This modpack targets Minecraft {} with {}, while the selected instance uses {} with {}",
                 manifest.minecraft.version,
                 loader.as_deref().unwrap_or("vanilla"),
-                instance_game_version,
-                instance_loader
+                content_set.game_version,
+                content_set.loader.as_str()
             ))
             .into());
     }
 
-    let content_set = crate::state::instances::adapters::sqlite::content_sets::get_applied_content_set(
-            &request.instance_id,
-            &state.pool,
-        )
-        .await?
-        .ok_or_else(|| {
-            ErrorKind::InputError(
-                "Instance has no applied content set".to_string(),
-            )
-        })?;
     let pack_members = crate::state::instances::adapters::sqlite::pack_members::get_pack_members(
             &content_set.id,
             &state.pool,
@@ -460,6 +482,43 @@ pub async fn install_modpack_with_reporter(
                 .unwrap_or(0)
         })
         .sum::<u64>();
+    let prepared_target = if request.allow_target_change {
+        let previous = context.applied_content_set.clone();
+        let next = &mut context.applied_content_set;
+        next.game_version.clone_from(&target.game_version);
+        next.loader = target.loader;
+        next.loader_version.clone_from(&target.loader_version);
+        if previous.game_version != next.game_version {
+            next.protocol_version = None;
+        }
+        if previous.game_version != next.game_version
+            || previous.loader != next.loader
+            || previous.loader_version != next.loader_version
+        {
+            let runtime = crate::launcher::prepare_minecraft_runtime(
+                &context,
+                reporter.clone(),
+            )
+            .await?;
+            let next = &mut context.applied_content_set;
+            next.loader_version = next
+                .loader_version
+                .take()
+                .or(runtime.fallback_loader_version);
+            next.protocol_version = runtime.protocol_version;
+        }
+        Some(PreparedModpackTarget {
+            previous,
+            previous_link: context.link,
+            target: context.applied_content_set,
+            link: InstanceLink::CurseForgeModpack {
+                project_id: request.project_id.to_string(),
+                version_id: request.file_id.to_string(),
+            },
+        })
+    } else {
+        None
+    };
     // Keep the LoadingBarId in an Arc. LoadingBarId::Drop removes the bar, so
     // cloning the ID itself would destroy progress as soon as the first task
     // finished. Arc clones only share ownership.
@@ -600,6 +659,10 @@ pub async fn install_modpack_with_reporter(
             reporter
                 .update(InstallPhaseId::Finalizing, None, pack_details)
                 .await?;
+        }
+        if should_commit && let Some(prepared) = prepared_target {
+            finalize_update(&content).await?;
+            prepared.publish(&state).await?;
         }
         if should_commit && !request.allow_target_change {
             crate::api::instance::edit(

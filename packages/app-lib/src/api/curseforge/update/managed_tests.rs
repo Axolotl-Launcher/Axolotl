@@ -83,6 +83,138 @@ fn expected(
 }
 
 #[tokio::test]
+async fn managed_target_publication_preserves_protocol_and_unrelated_edits() {
+    use crate::state::instances::commands::{
+        publish_curseforge_target, replace_instance_loader_components,
+        set_applied_content_set_protocol_version,
+    };
+    use crate::state::instances::{LoaderComponentKind, LoaderComponentRole};
+
+    crate::event::EventState::init().await.unwrap();
+    let temp = tempfile::tempdir().unwrap().keep();
+    let state = State::init_for_test(temp.to_string_lossy().into_owned())
+        .await
+        .unwrap();
+    let previous_link = InstanceLink::CurseForgeModpack {
+        project_id: "925200".into(),
+        version_id: "1".into(),
+    };
+    let created = crate::api::instance::create(
+        format!("CF runtime {}", uuid::Uuid::new_v4()),
+        "1.21.1".into(),
+        ModLoader::NeoForge,
+        Some("21.1.250".into()),
+        None,
+        previous_link.clone(),
+        None,
+        None,
+    )
+    .await
+    .unwrap();
+    let id = &created.instance.id;
+    let adjunct = crate::state::LoaderComponent {
+        instance_id: id.clone(),
+        kind: LoaderComponentKind::OptiFine,
+        version: Some("HD_U".into()),
+        role: LoaderComponentRole::Adjunct,
+        provider_metadata: Some(serde_json::json!({"source": "local"})),
+    };
+    let mut components = created.loader_components;
+    components.push(adjunct.clone());
+    replace_instance_loader_components(id, &components, &state.pool)
+        .await
+        .unwrap();
+    set_applied_content_set_protocol_version(id, Some(767), &state.pool)
+        .await
+        .unwrap();
+    let before = crate::state::get_instance(id, &state.pool)
+        .await
+        .unwrap()
+        .unwrap();
+    crate::api::instance::edit(
+        id,
+        crate::state::EditInstance {
+            name: Some("Renamed during update".into()),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    let mut target = before.applied_content_set.clone();
+    target.loader_version = Some("21.1.265".into());
+    target.protocol_version = None;
+    let updated_link = InstanceLink::CurseForgeModpack {
+        project_id: "925200".into(),
+        version_id: "2".into(),
+    };
+    publish_curseforge_target(
+        &before.applied_content_set,
+        &previous_link,
+        &target,
+        &updated_link,
+        &state.pool,
+    )
+    .await
+    .unwrap();
+    let updated = crate::state::get_instance(id, &state.pool)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(updated.link, updated_link);
+    assert_eq!(updated.instance.name, "Renamed during update");
+    assert_eq!(
+        updated.applied_content_set.loader_version.as_deref(),
+        Some("21.1.265")
+    );
+    assert_eq!(updated.applied_content_set.protocol_version, Some(767));
+    assert_eq!(
+        updated.loader_components[0].version.as_deref(),
+        Some("21.1.265")
+    );
+    assert!(updated.loader_components.contains(&adjunct));
+    assert!(
+        updated.applied_content_set.revision
+            > before.applied_content_set.revision
+    );
+
+    let mut next_game = updated.applied_content_set.clone();
+    next_game.game_version = "1.21.4".into();
+    next_game.loader_version = Some("21.4.12".into());
+    next_game.protocol_version = None;
+    let next_link = InstanceLink::CurseForgeModpack {
+        project_id: "925200".into(),
+        version_id: "3".into(),
+    };
+    assert!(
+        publish_curseforge_target(
+            &before.applied_content_set,
+            &previous_link,
+            &next_game,
+            &next_link,
+            &state.pool,
+        )
+        .await
+        .is_err()
+    );
+    publish_curseforge_target(
+        &updated.applied_content_set,
+        &updated_link,
+        &next_game,
+        &next_link,
+        &state.pool,
+    )
+    .await
+    .unwrap();
+    let updated = crate::state::get_instance(id, &state.pool)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(updated.link, next_link);
+    assert_eq!(updated.applied_content_set.game_version, "1.21.4");
+    assert_eq!(updated.applied_content_set.protocol_version, None);
+}
+
+#[tokio::test]
 async fn managed_update_replaces_old_files_and_recovers_persisted_baseline() {
     crate::event::EventState::init().await.unwrap();
     let temp = tempfile::tempdir().unwrap().keep();

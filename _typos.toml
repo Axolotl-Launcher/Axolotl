@@ -8,6 +8,8 @@ extend-exclude = [
   "patches/",
   "packages/utils/",
   "packages/ui/",
+  # Preserve the original spelling in the SPDX license text.
+  "/LICENSES/CC-BY-SA-3.0.txt",
   # Generated recipe data contains texture hashes that look like words.
   "apps/app-frontend/src/lab/shared/minecraft/assets/",
   # Generated contributor list contains usernames that look like typos.

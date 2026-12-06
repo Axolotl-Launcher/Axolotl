@@ -257,18 +257,27 @@ pub async fn toggle_content_entries(
         desired_enabled,
         &state,
     )
-    .await?
-    .into_iter()
-    .map(|result| ContentToggleResult {
-        content_id: result.content_id,
-        path: result.path,
-        enabled: result.enabled,
-    })
-    .collect::<Vec<_>>();
-    if !results.is_empty() {
-        emit_content_changed(instance_id).await?;
+    .await?;
+    if let Some(result) = results.first()
+        && let Err(error) = emit_instance(
+            instance_id,
+            InstancePayloadType::ContentChanged {
+                revision: result.revision,
+                toggle_only: true,
+            },
+        )
+        .await
+    {
+        tracing::warn!(instance_id, %error, "Could not emit committed content toggle");
     }
-    Ok(results)
+    Ok(results
+        .into_iter()
+        .map(|result| ContentToggleResult {
+            content_id: result.content_id,
+            path: result.path,
+            enabled: result.enabled,
+        })
+        .collect())
 }
 
 #[tracing::instrument(skip_all, level = "info")]
@@ -599,6 +608,7 @@ pub(crate) async fn emit_content_changed(
         instance_id,
         InstancePayloadType::ContentChanged {
             revision: content_set.revision,
+            toggle_only: false,
         },
     )
     .await

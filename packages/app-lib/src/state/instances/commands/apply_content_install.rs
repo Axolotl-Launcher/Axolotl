@@ -53,6 +53,7 @@ pub(crate) struct ContentScope {
 
 #[derive(Clone, Debug)]
 pub(crate) struct ToggledContentEntry {
+    pub revision: u64,
     pub content_id: String,
     pub path: String,
     pub enabled: bool,
@@ -3544,6 +3545,16 @@ pub(crate) async fn toggle_content_entries(
 
     let work = critical_section::SharedWork::new(
         async |access: critical_section::WriteAccess<'_>| -> crate::Result<Vec<ToggledContentEntry>> {
+            let mut watched_moves = Vec::new();
+            for operation in &operations {
+                if operation.current_path != operation.new_path
+                    && let Some(stamp) = super::super::watcher::ToggleFileStamp::read(
+                        &join_content_path(&base, &operation.current_path),
+                    ).await
+                {
+                    watched_moves.push((operation.current_path.clone(), operation.new_path.clone(), stamp));
+                }
+            }
             content_file_operations::prepare(
                 state,
                 instance_id,
@@ -3570,6 +3581,11 @@ pub(crate) async fn toggle_content_entries(
             let database_result = async {
                 let (mut tx, tx_diagnostics) = begin_content_write(&state.pool).await?;
                 let modified_at = chrono::Utc::now().timestamp();
+                let revision = content_sets::bump_content_set_revision_in_transaction(
+                    &scope.content_set_id,
+                    &mut tx,
+                )
+                .await?;
                 let mut results = Vec::with_capacity(operations.len());
 
                 for operation in &operations {
@@ -3633,17 +3649,13 @@ pub(crate) async fn toggle_content_entries(
                     )
                     .await?;
                     results.push(ToggledContentEntry {
+                        revision,
                         content_id: operation.content_id.clone(),
                         path: operation.new_path.clone(),
                         enabled: operation.enabled,
                     });
                 }
 
-                content_sets::bump_content_set_revision_in_transaction(
-                    &scope.content_set_id,
-                    &mut tx,
-                )
-                .await?;
                 content_file_operations::mark_committed(instance_id, &mut tx).await?;
                 tx_diagnostics.observe("commit_wait", tx.commit()).await?;
                 tx_diagnostics.complete("committed");
@@ -3653,6 +3665,7 @@ pub(crate) async fn toggle_content_entries(
 
             match database_result {
                 Ok(results) => {
+                    state.file_watcher.remember_committed_toggles(instance_id, watched_moves).await;
                     content_file_operations::finish(state, instance_id, &base).await;
                     Ok(results)
                 }

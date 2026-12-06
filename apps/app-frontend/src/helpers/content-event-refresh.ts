@@ -4,33 +4,32 @@ export function createContentEventRefresh(options: {
     refresh: (filesystem: boolean) => void
     delay: number
 }) {
-    let filesystem = false
-    let changed = false
+    let refreshMode: 'local' | 'full' | undefined
     let timer: ReturnType<typeof setTimeout> | undefined
 
     function clear() {
         if (timer) clearTimeout(timer)
         timer = undefined
-        filesystem = false
-        changed = false
+        refreshMode = undefined
     }
 
     function resume() {
-        if (timer || (!filesystem && !changed) || options.busy()) return
+        if (timer || !refreshMode || options.busy()) return
         timer = setTimeout(() => {
             timer = undefined
             if (options.busy()) return
-            const scan = filesystem
+            const scan = refreshMode === 'full'
             clear()
             options.refresh(scan)
         }, options.delay)
     }
 
-    function enqueue(event: { event: string; revision?: number }) {
-        if (event.event === 'synced') filesystem = true
+    function enqueue(event: { event: string; revision?: number; toggle_only?: boolean }) {
+        if (event.event === 'synced') refreshMode = 'full'
         else if (event.event === 'content_changed') {
             if (event.revision != null && event.revision <= (options.revision() ?? -1)) return
-            changed = true
+            if (!event.toggle_only) refreshMode = 'full'
+            else refreshMode ??= 'local'
         } else return
         resume()
     }

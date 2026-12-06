@@ -47,7 +47,7 @@ it('retains an event when an operation starts during the debounce and cancels on
     busy = false
     queue.resume()
     await vi.advanceTimersByTimeAsync(180)
-    expect(refresh).toHaveBeenCalledExactlyOnceWith(false)
+    expect(refresh).toHaveBeenCalledExactlyOnceWith(true)
     queue.enqueue({ event: 'synced' })
     queue.clear()
     await vi.advanceTimersByTimeAsync(180)
@@ -55,4 +55,26 @@ it('retains an event when an operation starts during the debounce and cancels on
     queue.enqueue({ event: 'content_changed', revision: 1 })
     await vi.advanceTimersByTimeAsync(180)
     expect(refresh).toHaveBeenCalledOnce()
+})
+
+it('reads the local snapshot for toggles and keeps any queued full refresh', async () => {
+    vi.useFakeTimers()
+    const refresh = vi.fn()
+    const queue = createContentEventRefresh({
+        busy: () => false,
+        revision: () => 1,
+        refresh,
+        delay: 180,
+    })
+
+    queue.enqueue({ event: 'content_changed', revision: 2, toggle_only: true })
+    queue.enqueue({ event: 'content_changed', revision: 3, toggle_only: true })
+    await vi.advanceTimersByTimeAsync(180)
+    expect(refresh).toHaveBeenCalledExactlyOnceWith(false)
+
+    refresh.mockClear()
+    queue.enqueue({ event: 'content_changed', revision: 4 })
+    queue.enqueue({ event: 'content_changed', revision: 5, toggle_only: true })
+    await vi.advanceTimersByTimeAsync(180)
+    expect(refresh).toHaveBeenCalledExactlyOnceWith(true)
 })

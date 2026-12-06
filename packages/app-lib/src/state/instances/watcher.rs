@@ -23,7 +23,7 @@ use std::{
         Arc,
         atomic::{AtomicU64, Ordering},
     },
-    time::Duration,
+    time::{Duration, Instant, SystemTime},
 };
 use tokio::sync::{RwLock, mpsc::channel};
 
@@ -162,6 +162,29 @@ struct InstanceContentChangeState {
     dirty_paths: HashSet<String>,
     directory_dirty: bool,
     tracked_paths: HashSet<String>,
+    committed_toggles: HashMap<String, CommittedToggle>,
+}
+
+#[derive(Clone)]
+struct CommittedToggle {
+    expires: Instant,
+    file: Option<ToggleFileStamp>,
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub(super) struct ToggleFileStamp {
+    bytes: u64,
+    modified: SystemTime,
+}
+
+impl ToggleFileStamp {
+    pub(super) async fn read(path: &Path) -> Option<Self> {
+        let metadata = tokio::fs::symlink_metadata(path).await.ok()?;
+        metadata.is_file().then_some(Self {
+            bytes: metadata.len(),
+            modified: metadata.modified().ok()?,
+        })
+    }
 }
 
 static NEXT_CONTENT_EPOCH: AtomicU64 = AtomicU64::new(1);
@@ -413,7 +436,16 @@ pub async fn init_watcher() -> crate::Result<FileWatcher> {
                                             &relative_path_string,
                                         )
                                     {
-                                        Some(InstancePayloadType::Synced)
+                                        (!is_committed_toggle_notification(
+                                            &event_content_changes,
+                                            &instance_id,
+                                            &relative_path_string,
+                                            &e.path,
+                                        )
+                                        .await)
+                                            .then_some(
+                                                InstancePayloadType::Synced,
+                                            )
                                     } else {
                                         None
                                     };
@@ -493,6 +525,39 @@ pub async fn init_watcher() -> crate::Result<FileWatcher> {
 }
 
 impl FileWatcher {
+    pub(super) async fn remember_committed_toggles(
+        &self,
+        instance_id: &str,
+        files: impl IntoIterator<Item = (String, String, ToggleFileStamp)>,
+    ) {
+        let mut changes = self.content_changes.write().await;
+        let Some(change) = changes.get_mut(instance_id) else {
+            return;
+        };
+        let now = Instant::now();
+        change
+            .committed_toggles
+            .retain(|_, receipt| receipt.expires > now);
+        // The file watcher batches notifications on a one-second timer.
+        let expires = now + Duration::from_secs(3);
+        for (source, destination, stamp) in files {
+            change.committed_toggles.insert(
+                source,
+                CommittedToggle {
+                    expires,
+                    file: None,
+                },
+            );
+            change.committed_toggles.insert(
+                destination,
+                CommittedToggle {
+                    expires,
+                    file: Some(stamp),
+                },
+            );
+        }
+    }
+
     pub(crate) async fn track_upgrade_source(
         &self,
         instance_id: &str,
@@ -611,6 +676,76 @@ impl FileWatcher {
             }
         });
         Ok(())
+    }
+}
+
+async fn is_committed_toggle_notification(
+    changes: &RwLock<HashMap<String, InstanceContentChangeState>>,
+    instance_id: &str,
+    relative_path: &str,
+    path: &Path,
+) -> bool {
+    let receipt = changes
+        .read()
+        .await
+        .get(instance_id)
+        .and_then(|state| state.committed_toggles.get(relative_path))
+        .cloned();
+    let Some(receipt) =
+        receipt.filter(|receipt| receipt.expires > Instant::now())
+    else {
+        return false;
+    };
+    match receipt.file {
+        Some(expected) => ToggleFileStamp::read(path).await == Some(expected),
+        None => {
+            matches!(tokio::fs::symlink_metadata(path).await, Err(error) if error.kind() == std::io::ErrorKind::NotFound)
+        }
+    }
+}
+
+#[cfg(test)]
+mod committed_toggle_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn committed_toggle_ignores_match_but_reports_following_external_edits()
+     {
+        let root = tempfile::tempdir().unwrap();
+        let source = root.path().join("a.jar");
+        let destination = root.path().join("a.jar.disabled");
+        tokio::fs::write(&source, b"before").await.unwrap();
+        let stamp = ToggleFileStamp::read(&source).await.unwrap();
+        tokio::fs::rename(&source, &destination).await.unwrap();
+        let watcher = init_watcher().await.unwrap();
+        watcher
+            .content_changes
+            .write()
+            .await
+            .insert("instance".into(), new_instance_content_change_state());
+        watcher
+            .remember_committed_toggles(
+                "instance",
+                [("a.jar".into(), "a.jar.disabled".into(), stamp)],
+            )
+            .await;
+        let matches = |relative_path, path| {
+            is_committed_toggle_notification(
+                &watcher.content_changes,
+                "instance",
+                relative_path,
+                path,
+            )
+        };
+
+        assert!(matches("a.jar", &source).await);
+        assert!(matches("a.jar.disabled", &destination).await);
+        tokio::fs::write(&destination, b"changed after rename")
+            .await
+            .unwrap();
+        tokio::fs::write(&source, b"recreated").await.unwrap();
+        assert!(!matches("a.jar", &source).await);
+        assert!(!matches("a.jar.disabled", &destination).await);
     }
 }
 

@@ -1239,6 +1239,7 @@ watch(
 
 const isModpackUpdating = ref(false)
 const localBulkOperating = ref(false)
+const activeContentOperationKeys = ref(new Set<string>())
 const activeContentChangeJobs = computed(() =>
     selectActiveContentChangeJobs(downloadManager.jobs.value, props.instance.id),
 )
@@ -1252,11 +1253,18 @@ const contentChangeIndex = computed(() =>
 )
 const isBulkOperating = localBulkOperating
 const CONTENT_EVENT_DEBOUNCE_MS = 180
+const contentEventRefreshBlocked = computed(
+    () =>
+        isBulkOperating.value ||
+        activeContentOperationKeys.value.size > 0 ||
+        contentRefreshTask.value?.running === true,
+)
 const contentEventRefresh = createContentEventRefresh({
-    busy: () => isBulkOperating.value || contentRefreshTask.value?.running === true,
+    busy: () => contentEventRefreshBlocked.value,
     revision: () => contentSnapshot.value?.revision,
-    refresh: () => {
-        void revalidateContent()
+    refresh: (scan) => {
+        if (scan) void revalidateContent()
+        else void contentRefreshSubscription?.reload().catch(handleError)
     },
     delay: CONTENT_EVENT_DEBOUNCE_MS,
 })
@@ -1293,9 +1301,10 @@ const contentRefreshSettlement = createContentRefreshSettlement()
 const snapshotItemCache = new WeakMap<InstanceContentSnapshotItem, ContentItem>()
 let skippedActiveContentRows = false
 
-watch([isBulkOperating, () => contentRefreshTask.value?.running], ([operating, refreshing]) => {
-    if (operating || refreshing) return
-    if (skippedActiveContentRows) contentEventRefresh.enqueue({ event: 'synced' })
+watch(contentEventRefreshBlocked, (blocked) => {
+    if (blocked) return
+    if (skippedActiveContentRows)
+        contentEventRefresh.enqueue({ event: 'content_changed', toggle_only: true })
     contentEventRefresh.resume()
 })
 
@@ -1555,8 +1564,6 @@ const contentUpdateError = ref<string>()
 const updatingModpack = ref(false)
 const pendingModpackUpdateVersion = ref<Labrinth.Versions.v2.Version | null>(null)
 const isModpackUpdateDowngrade = ref(false)
-const activeContentOperationKeys = ref(new Set<string>())
-
 let activeContentOperationCount = 0
 
 function fileNameFromPath(path: string) {
@@ -1639,21 +1646,23 @@ function setContentItemBusy(item: ContentItem, busy: boolean, _originalFileName 
     )
 }
 
-function beginContentOperation(item: ContentItem) {
+function beginContentOperation(item: ContentItem, blockBulkActions = true) {
     if (hasContentOperation(item)) return null
 
     const keys = getContentOperationKeys(item)
     activeContentOperationKeys.value = new Set([...activeContentOperationKeys.value, ...keys])
-    activeContentOperationCount++
-    isBulkOperating.value = true
+    if (blockBulkActions) {
+        activeContentOperationCount++
+        isBulkOperating.value = true
+    }
     setContentItemBusy(item, true)
 
-    return { keys, originalFileName: item.file_name }
+    return { keys, originalFileName: item.file_name, blockBulkActions }
 }
 
 function finishContentOperation(
     item: ContentItem,
-    operation: { keys: string[]; originalFileName: string },
+    operation: NonNullable<ReturnType<typeof beginContentOperation>>,
 ) {
     const nextKeys = new Set(activeContentOperationKeys.value)
     for (const key of operation.keys) {
@@ -1663,10 +1672,10 @@ function finishContentOperation(
         nextKeys.delete(key)
     }
     activeContentOperationKeys.value = nextKeys
-    activeContentOperationCount = Math.max(0, activeContentOperationCount - 1)
     setContentItemBusy(item, false, operation.originalFileName)
-    if (activeContentOperationCount === 0) {
-        isBulkOperating.value = false
+    if (operation.blockBulkActions) {
+        activeContentOperationCount = Math.max(0, activeContentOperationCount - 1)
+        if (activeContentOperationCount === 0) isBulkOperating.value = false
     }
 }
 
@@ -1890,7 +1899,7 @@ async function toggleDisableMod(
 async function applyToggleDisableMod(mod: ContentItem, enabled: boolean) {
     const contentId = getStableContentId(mod)
     if (!mod.file_path || !contentId || mod.instanceCapabilities?.canToggle === false) return
-    const operation = beginContentOperation(mod)
+    const operation = beginContentOperation(mod, false)
     if (!operation) return
     const originalFilePath = mod.file_path
     const originalFileName = mod.file_name
@@ -3309,21 +3318,28 @@ async function loadInitialContent(): Promise<void> {
 let unlistenInstances: UnlistenFn | null = null
 
 onMounted(() => {
-    void instance_listener((event: { event: string; instance_id: string; revision?: number }) => {
-        if (event.instance_id === props.instance.id && event.event === 'removed') {
-            queryClient.removeQueries({ queryKey: instanceContentKeys(event.instance_id) })
-            invalidateContentRequests(true)
-            return
-        }
-        if (
-            props.instance &&
-            event.instance_id === props.instance.id &&
-            (event.event === 'synced' || event.event === 'content_changed') &&
-            props.instance.install_stage === 'installed'
-        ) {
-            contentEventRefresh.enqueue(event)
-        }
-    })
+    void instance_listener(
+        (event: {
+            event: string
+            instance_id: string
+            revision?: number
+            toggle_only?: boolean
+        }) => {
+            if (event.instance_id === props.instance.id && event.event === 'removed') {
+                queryClient.removeQueries({ queryKey: instanceContentKeys(event.instance_id) })
+                invalidateContentRequests(true)
+                return
+            }
+            if (
+                props.instance &&
+                event.instance_id === props.instance.id &&
+                (event.event === 'synced' || event.event === 'content_changed') &&
+                props.instance.install_stage === 'installed'
+            ) {
+                contentEventRefresh.enqueue(event)
+            }
+        },
+    )
         .then((unlisten) => {
             if (isUnmounted) {
                 unlisten()

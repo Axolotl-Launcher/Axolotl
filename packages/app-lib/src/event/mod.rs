@@ -426,6 +426,8 @@ pub enum InstancePayloadType {
     Synced,
     ContentChanged {
         revision: u64,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        toggle_only: bool,
     },
     ServersUpdated,
     ScreenshotsUpdated,

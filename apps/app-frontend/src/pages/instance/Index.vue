@@ -220,9 +220,17 @@
                                     },
                                 ]"
                             >
-                                <div class="w-0 text-xl relative top-0.5 right-2.5">
-                                    <DropdownIcon />
-                                </div>
+                                <template #trigger>
+                                    <Button
+                                        type="colored"
+                                        color="brand"
+                                        size="xl"
+                                        icon-only
+                                        :label="formatMessage(commonMessages.moreOptionsButton)"
+                                    >
+                                        <DropdownIcon />
+                                    </Button>
+                                </template>
 
                                 <template #join_server>
                                     <PlayIcon />

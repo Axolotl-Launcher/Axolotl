@@ -16,3 +16,14 @@ it('rebuilds the breadcrumb when the instance is renamed or gets a new icon', ()
         expect(watched).toContain(`instance.value?.${field}`)
     }
 })
+
+it('uses a matching button for the server launch menu trigger', () => {
+    const group = indexSource.match(/<ButtonGroup\b[\s\S]*?<\/ButtonGroup>/)?.[0] ?? ''
+    const trigger = group.match(/<template #trigger>([\s\S]*?)<\/template>/)?.[1] ?? ''
+    expect(trigger).toMatch(/<Button\b/)
+    for (const attribute of ['type="colored"', 'color="brand"', 'size="xl"', 'icon-only']) {
+        expect(trigger).toContain(attribute)
+    }
+    expect(group).toContain("id: 'join_server'")
+    expect(group).toContain("id: 'launch_instance'")
+})

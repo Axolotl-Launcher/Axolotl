@@ -191,13 +191,19 @@ path = [
   "packages/app-lib/migrations/20240711194701_init.sql",
   "packages/app-lib/migrations/20251229145719_add_locale_setting.sql",
 ]
-SPDX-FileCopyrightText = ["Rinth, Inc. and Modrinth contributors", "2026 Axolotl Team"]
+SPDX-FileCopyrightText = [
+  "Rinth, Inc. and Modrinth contributors",
+  "2026 Axolotl Team"
+]
 SPDX-License-Identifier = "GPL-3.0-only"
 
 # Generated SQLx offline query metadata and translation catalogs.
 [[annotations]]
 path = "packages/app-lib/.sqlx/query-*.json"
-SPDX-FileCopyrightText = ["Rinth, Inc. and Modrinth contributors", "2026 Axolotl Team"]
+SPDX-FileCopyrightText = [
+  "Rinth, Inc. and Modrinth contributors",
+  "2026 Axolotl Team"
+]
 SPDX-License-Identifier = "GPL-3.0-only"
 
 [[annotations]]
@@ -205,7 +211,11 @@ path = [
   "apps/app-frontend/src/locales/*/index.json",
   "packages/ui/src/locales/*/index.json",
 ]
-SPDX-FileCopyrightText = ["Rinth, Inc. and Modrinth contributors", "2026 Axolotl Team", "Respective translation contributors"]
+SPDX-FileCopyrightText = [
+  "Rinth, Inc. and Modrinth contributors",
+  "2026 Axolotl Team",
+  "Respective translation contributors"
+]
 SPDX-License-Identifier = "GPL-3.0-only"
 
 # Imported Lucide and Feather glyphs, as identified by the upstream SVG headers.
@@ -447,7 +457,10 @@ path = [
   "packages/assets/icons/zoom-in.svg",
   "packages/assets/icons/zoom-out.svg",
 ]
-SPDX-FileCopyrightText = ["2013-2023 Cole Bemis (Feather portions)", "Lucide contributors"]
+SPDX-FileCopyrightText = [
+  "2013-2023 Cole Bemis (Feather portions)",
+  "Lucide contributors"
+]
 SPDX-License-Identifier = "ISC AND MIT"
 
 # Imported assets and vendored code covered by existing upstream terms and notices.
@@ -488,7 +501,10 @@ SPDX-License-Identifier = "LicenseRef-Demo-Content"
 
 [[annotations]]
 path = "apps/app-frontend/demo/data/servers/**"
-SPDX-FileCopyrightText = ["Mojang Studios / Microsoft", "Fabric project contributors"]
+SPDX-FileCopyrightText = [
+  "Mojang Studios / Microsoft",
+  "Fabric project contributors"
+]
 SPDX-License-Identifier = "LicenseRef-Demo-Content"
 
 [[annotations]]
@@ -518,12 +534,18 @@ SPDX-License-Identifier = "LicenseRef-LobeHub-Community"
 
 [[annotations]]
 path = "apps/app-frontend/public/seed-map-assets/structures/**"
-SPDX-FileCopyrightText = ["Mojang Studios / Microsoft", "MinecraftSearch and respective artwork creators"]
+SPDX-FileCopyrightText = [
+  "Mojang Studios / Microsoft",
+  "MinecraftSearch and respective artwork creators"
+]
 SPDX-License-Identifier = "LicenseRef-Third-Party-Assets"
 
 [[annotations]]
 path = "apps/app-frontend/public/seed-map-assets/biomes/**"
-SPDX-FileCopyrightText = ["Mojang Studios / Microsoft", "MinecraftSearch and respective artwork creators"]
+SPDX-FileCopyrightText = [
+  "Mojang Studios / Microsoft",
+  "MinecraftSearch and respective artwork creators"
+]
 SPDX-License-Identifier = "LicenseRef-Third-Party-Assets"
 
 [[annotations]]
@@ -629,7 +651,10 @@ path = [
   "apps/app-frontend/demo/data/content-names.json",
   "packages/app-lib/src/api/content_search/WikiEntries.txt",
 ]
-SPDX-FileCopyrightText = ["Chengdu Gua Pi Long Technology Co., Ltd.", "MC Encyclopedia (mcmod.cn) contributors"]
+SPDX-FileCopyrightText = [
+  "Chengdu Gua Pi Long Technology Co., Ltd.",
+  "MC Encyclopedia (mcmod.cn) contributors"
+]
 SPDX-License-Identifier = "LicenseRef-PCL-Limited-Distribution"
 
 [[annotations]]
@@ -1063,7 +1088,10 @@ path = [
   "pnpm-lock.yaml",
   "web-types.json",
 ]
-SPDX-FileCopyrightText = ["Rinth, Inc. and Modrinth contributors", "2026 Axolotl Team"]
+SPDX-FileCopyrightText = [
+  "Rinth, Inc. and Modrinth contributors",
+  "2026 Axolotl Team"
+]
 SPDX-License-Identifier = "GPL-3.0-only"
 
 [[annotations]]
@@ -1072,12 +1100,18 @@ path = [
   "packages/api-client/tsconfig.build.json",
   "packages/api-client/tsconfig.json",
 ]
-SPDX-FileCopyrightText = ["Rinth, Inc. and Modrinth contributors", "2026 Axolotl Team"]
+SPDX-FileCopyrightText = [
+  "Rinth, Inc. and Modrinth contributors",
+  "2026 Axolotl Team"
+]
 SPDX-License-Identifier = "LGPL-3.0-only"
 
 [[annotations]]
 path = "packages/daedalus/package.json"
-SPDX-FileCopyrightText = ["Rinth, Inc. and Modrinth contributors", "2026 Axolotl Team"]
+SPDX-FileCopyrightText = [
+  "Rinth, Inc. and Modrinth contributors",
+  "2026 Axolotl Team"
+]
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]

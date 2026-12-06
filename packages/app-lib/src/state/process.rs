@@ -1830,31 +1830,20 @@ mod post_upgrade_tests {
 }
 
 #[cfg(test)]
-mod process_wait_tests {
-    use super::*;
-
-    #[test]
-    fn sleeping_child() {
-        if std::env::var_os("AXOLOTL_PROCESS_WAIT_TEST").is_some() {
-            std::thread::sleep(std::time::Duration::from_secs(30));
-        }
-    }
-
-    #[tokio::test]
-    async fn waiters_do_not_block_queries_or_kill_and_observe_the_same_exit() {
-        let manager = Arc::new(ProcessManager::new());
-        let mut command = Command::new(std::env::current_exe().unwrap());
-        command
+impl ProcessManager {
+    pub(crate) async fn insert_test_process(&self, instance_id: &str) -> Uuid {
+        let child = Command::new(std::env::current_exe().unwrap())
             .args([
                 "--exact",
                 "state::process::process_wait_tests::sleeping_child",
             ])
             .env("AXOLOTL_PROCESS_WAIT_TEST", "1")
             .kill_on_drop(true)
-            .stdout(std::process::Stdio::null());
-        let child = command.spawn().unwrap();
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
         let id = Uuid::new_v4();
-        manager.processes.insert(
+        self.processes.insert(
             id,
             Process {
                 metadata: ProcessMetadata {
@@ -1862,9 +1851,9 @@ mod process_wait_tests {
                     pid: child.id().unwrap(),
                     maximize_window: false,
                     window_title: None,
-                    instance_id: "test".into(),
-                    instance_path: "test".into(),
-                    instance_name: "test".into(),
+                    instance_id: instance_id.into(),
+                    instance_path: instance_id.into(),
+                    instance_name: instance_id.into(),
                     start_time: Utc::now(),
                 },
                 child,
@@ -1878,6 +1867,25 @@ mod process_wait_tests {
                     .unwrap(),
             },
         );
+        id
+    }
+}
+
+#[cfg(test)]
+mod process_wait_tests {
+    use super::*;
+
+    #[test]
+    fn sleeping_child() {
+        if std::env::var_os("AXOLOTL_PROCESS_WAIT_TEST").is_some() {
+            std::thread::sleep(std::time::Duration::from_secs(30));
+        }
+    }
+
+    #[tokio::test]
+    async fn waiters_do_not_block_queries_or_kill_and_observe_the_same_exit() {
+        let manager = Arc::new(ProcessManager::new());
+        let id = manager.insert_test_process("test").await;
         let waiters = (0..3)
             .map(|_| {
                 let manager = manager.clone();

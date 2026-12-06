@@ -54,6 +54,57 @@ async fn journal_count(state: &State) -> i64 {
 }
 
 #[tokio::test]
+async fn running_instance_can_refresh_install_snapshot_until_recovery_is_needed()
+ {
+    let (_temp, state, root, _ids) = fixture().await;
+    let cancel = tokio_util::sync::CancellationToken::new();
+    let instance_id = "instance";
+    prepare(
+        &state,
+        instance_id,
+        &root,
+        vec![("mods/a.jar".into(), "mods/a.jar.disabled".into())],
+        false,
+        test_access(),
+    )
+    .await
+    .unwrap();
+    let pending = journals::get(&state.data, instance_id)
+        .await
+        .unwrap()
+        .unwrap();
+    finish(&state, instance_id, &root).await;
+
+    state.process_manager.insert_test_process(instance_id).await;
+    crate::resources::installed::refresh_install_snapshot(
+        &state,
+        instance_id,
+        &cancel,
+    )
+    .await
+    .unwrap();
+
+    journals::set(&state.data, instance_id, &pending.0)
+        .await
+        .unwrap();
+    let error = crate::resources::installed::refresh_install_snapshot(
+        &state,
+        instance_id,
+        &cancel,
+    )
+    .await
+    .unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("File recovery deferred while the instance is running")
+    );
+    assert!(root.join("mods/a.jar").is_file());
+    assert_eq!(journal_count(&state).await, 1);
+    state.pool.close().await;
+}
+
+#[tokio::test]
 async fn toggles_and_ten_remote_refreshes_reuse_the_same_byte_evidence() {
     use crate::util::download::verified_file::track_scans;
 

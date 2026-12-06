@@ -13796,6 +13796,12 @@
   "app.resources.feedback.integrity.summary": {
     "message": "The file failed verification."
   },
+  "app.resources.feedback.instanceRecoveryDeferred.detail": {
+    "message": "Exit the game and try again so the launcher can recover the instance files."
+  },
+  "app.resources.feedback.instanceRecoveryDeferred.summary": {
+    "message": "File recovery is waiting for the game to exit."
+  },
   "app.resources.feedback.instanceRecoveryUnavailable.detail": {
     "message": "The launcher could not read an installation recovery record. Check that the instance storage is available, then try again."
   },

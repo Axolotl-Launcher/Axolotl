@@ -201,15 +201,16 @@ pub(super) async fn recover(
     root: &Path,
 ) -> crate::Result<()> {
     crate::state::store::recovery_mode::ensure_writable(&state.pool)?;
+    let Some((payload, committed)) =
+        journals::get(&state.data, instance_id).await?
+    else {
+        return Ok(());
+    };
     if crate::state::instance_has_running_process(instance_id, state).await? {
         return Err(recovery_error(
             "File recovery deferred while the instance is running",
         ));
     }
-    let row = journals::get(&state.data, instance_id).await?;
-    let Some((payload, committed)) = row else {
-        return Ok(());
-    };
     let journal: Journal =
         crate::state::store::compatibility::decode_payload(&payload)?;
     if io::canonicalize(root)? != io::canonicalize(&journal.root)? {

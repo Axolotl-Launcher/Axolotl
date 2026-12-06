@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import hljs from 'highlight.js/lib/core'
 // Configs
 import gradle from 'highlight.js/lib/languages/gradle'

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use std::path::{Path, PathBuf};
 
 use super::direct_link::has_minecraft_version_manifest;

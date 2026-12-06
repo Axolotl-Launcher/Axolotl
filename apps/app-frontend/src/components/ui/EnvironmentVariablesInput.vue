@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 <script setup lang="ts">
 import { defineMessage, StyledInput, useVIntl } from '@modrinth/ui'
 import { computed, ref, useId, watch } from 'vue'

@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 # First-Run OOBE
 
 The OOBE is the full-window setup a new install sees before anything else. It is a fixed flow, not a feature tour.

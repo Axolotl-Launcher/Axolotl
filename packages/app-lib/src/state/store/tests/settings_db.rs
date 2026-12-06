@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! What the launcher settings promise against a migrated database: the defaults
 //! the migrations leave, the round trip of every column the record carries, and
 //! the upgrades that rewrite a stored settings row.

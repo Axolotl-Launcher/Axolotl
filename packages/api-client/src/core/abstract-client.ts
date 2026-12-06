@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: LGPL-3.0-only
+
 import type { InferredClientModules } from '../modules'
 import { buildModuleStructure } from '../modules'
 import type { BaseUrlConfig, ClientConfig } from '../types/client'

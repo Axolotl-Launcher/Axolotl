@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import type { DyeColor } from './colors.ts'
 import type { BannerPatternId } from './patterns.ts'
 

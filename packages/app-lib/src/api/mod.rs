@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! API for interacting with Theseus
 pub mod ai;
 pub mod anti_piracy;

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Exclusive ownership and recoverable replacement of one SQLite file family.
 
 use fs4::tokio::AsyncFileExt;

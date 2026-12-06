@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! What the account secrets promise: which columns a row keeps once the system
 //! credential store takes the secret, and what stays in the row when it does not.
 

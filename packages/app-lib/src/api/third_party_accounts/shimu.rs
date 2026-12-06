@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Authenticated, free schematic discovery. Resource URLs supplied by posts are
 //! never followed: downloads always use Shimu's resource endpoint.
 

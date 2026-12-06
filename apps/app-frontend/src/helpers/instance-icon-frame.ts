@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 const builtInInstanceIconHashes = new Set([
     '2bea5c08afa67675f49b70194990de0e20c0ef2e',
     '1db2c92a33ef1f6f490ec27070d49cb8353bad7c',

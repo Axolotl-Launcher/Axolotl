@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use eyre::{Context, bail};
 use futures::{FutureExt, StreamExt, future::join_all};
 use regex::Regex;

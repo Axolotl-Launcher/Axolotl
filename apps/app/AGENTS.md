@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 # Desktop Shell
 
 This Tauri / Rust application owns native command registration, platform integration, packaging and updates. Shared runtime implementation lives in `packages/app-lib`.

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Axolotl Team
+# SPDX-License-Identifier: GPL-3.0-only
+
 name = "axolotl-telemetry-dashboard"
 main = ".output/server/index.mjs"
 compatibility_date = "2025-08-13"

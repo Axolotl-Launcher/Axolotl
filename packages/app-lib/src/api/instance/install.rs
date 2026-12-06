@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use crate::state::{JavaVersion, State};
 
 pub async fn get_optimal_jre_key(

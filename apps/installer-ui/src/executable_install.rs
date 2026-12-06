@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Validates and publishes a complete Windows executable without truncating its predecessor.
 
 use sha2::{Digest, Sha256};

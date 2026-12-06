@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 /**
  * Waits for a native request but rejects as soon as `signal` aborts. `onAbort`
  * runs once at that moment with the still-pending request, so the caller can

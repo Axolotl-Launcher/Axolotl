@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { expect, it, vi } from 'vitest'
 
 import { RESOURCE_ANALYSIS_TIMEOUT_MS, resourceAnalysisRequest } from './resource-analysis-request'

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Read-only handover coordination for independent authorities. Legacy account
 //! credentials move directly to the system store, never into document payloads.
 

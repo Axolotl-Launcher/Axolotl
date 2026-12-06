@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import type { MaybeRef } from '@vueuse/core'
 import { computed, inject, provide, ref, unref, watch } from 'vue'
 

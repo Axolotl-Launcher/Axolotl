@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Which installed Java runtime answers for each major version.
 //!
 //! A major version has one default, naming the runtime it uses until another is

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import bubbleParticleUrl from './assets/vanilla/particle-bubble.png?url'
 import blocksAtlasUrl from './assets/vanilla/texture-atlas.webp?url'
 import atlasUvData from './assets/vanilla/texture-layout.json'

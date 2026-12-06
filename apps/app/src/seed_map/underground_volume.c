@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 #include "cubiomes_bridge.h"
 #include "terrainnoise.h"
 #include "carver.h"

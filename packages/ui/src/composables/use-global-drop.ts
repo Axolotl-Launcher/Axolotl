@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { onMounted, onUnmounted, ref } from 'vue'
 
 import { useDebugLogger } from '#ui/composables/debug-logger'

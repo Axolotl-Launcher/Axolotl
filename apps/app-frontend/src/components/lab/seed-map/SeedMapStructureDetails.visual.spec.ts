@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import '@/test/visual-styles.scss'
 
 import { flushPromises, mount } from '@vue/test-utils'

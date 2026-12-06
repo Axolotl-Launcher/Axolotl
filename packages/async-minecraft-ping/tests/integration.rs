@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: Jay Vana and async-minecraft-ping contributors
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
 //! Integration tests using mocked TCP streams
 
 use std::io::Cursor;

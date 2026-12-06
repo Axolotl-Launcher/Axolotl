@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Runtime verification and safe fallback for JVM (GC) arguments.
 //!
 //! The frontend picks the *preferred* GC strategy from machine heuristics and

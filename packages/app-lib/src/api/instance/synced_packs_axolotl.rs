@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Axolotl's shared resource/data-pack projection.
 //!
 //! The upstream implementation stores a launcher-wide JSON library and decorates

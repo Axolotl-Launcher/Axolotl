@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Memory measurement gate for destructive swap-out: dropping an L1 object
 //! must return measurable resident memory. The values are printed so the gain
 //! can be judged against `L1_MIN_RETAINED`; a small gain is reported, never

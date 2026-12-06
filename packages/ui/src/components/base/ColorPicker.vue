@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 <script setup lang="ts">
 import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'

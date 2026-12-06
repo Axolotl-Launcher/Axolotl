@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 mod policy;
 
 use super::candidates::{collect_candidates, eligible_target, is_public_ip};

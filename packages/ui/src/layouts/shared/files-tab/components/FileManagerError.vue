@@ -1,3 +1,7 @@
+<!-- SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors -->
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 <template>
     <div class="flex h-full w-full items-center justify-center gap-6 p-20">
         <FileIcon class="size-28" />

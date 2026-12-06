@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 <template>
     <p class="m-0 py-2 text-[var(--color-text-tertiary)]">{{ formatMessage(messages.opening) }}</p>
 </template>

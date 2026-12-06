@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Fetch policy tests.
 
 use crate::util::download::constants::RETRY_AFTER_CAP;

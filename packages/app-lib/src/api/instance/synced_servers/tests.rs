@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::super::types::{ProjectionEntry, ProjectionOwner};
 use super::super::{codec, limits, projection, reconciliation, storage};
 use super::*;

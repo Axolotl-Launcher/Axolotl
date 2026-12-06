@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 /** Matches `.page-slide-enter-active` opacity timing in global.scss, plus a frame. */
 export const PAGE_TRANSITION_SETTLE_MS = 200
 

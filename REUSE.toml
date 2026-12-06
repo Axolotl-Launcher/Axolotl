@@ -1,0 +1,1190 @@
+# SPDX-FileCopyrightText: 2026 Axolotl Team
+# SPDX-License-Identifier: GPL-3.0-only
+
+# REUSE 3.3 metadata for generated, immutable, and comment-free files.
+version = 1
+
+# Existing migrations. Adding a header here would change their database checksums.
+[[annotations]]
+path = [
+  "apps/telemetry-worker/migrations/0001_init.sql",
+  "apps/telemetry-worker/migrations/0002_optimize_usage.sql",
+  "apps/telemetry-worker/migrations/0003_precompute_display_fields.sql",
+  "apps/telemetry-worker/migrations/0004_ingestion_limits.sql",
+  "apps/telemetry-worker/migrations/0005_disable_error_telemetry.sql",
+  "apps/telemetry-worker/migrations/0006_atomic_heartbeat_ingestion.sql",
+  "packages/app-lib/backup_migrations/20260920131000_initial.sql",
+  "packages/app-lib/backup_migrations/20260920150000_exclusion_rules.sql",
+  "packages/app-lib/backup_migrations/20260920200000_operations.sql",
+  "packages/app-lib/backup_migrations/20260920210000_operation_cancellation.sql",
+  "packages/app-lib/backup_migrations/20260920223000_repository_move_operations.sql",
+  "packages/app-lib/backup_migrations/20260920230000_restore_preview_operations.sql",
+  "packages/app-lib/derived_migrations/0001_derived-cache.sql",
+  "packages/app-lib/derived_migrations/0002_cache.sql",
+  "packages/app-lib/derived_migrations/0003_content-refresh-state.sql",
+  "packages/app-lib/derived_migrations/0004_content-evidence.sql",
+  "packages/app-lib/derived_migrations/0005_retire-resource-projections.sql",
+  "packages/app-lib/migrations/20260713000000_axolotl_privacy_defaults.sql",
+  "packages/app-lib/migrations/20260713160000_add_accent_color.sql",
+  "packages/app-lib/migrations/20260713161000_add-minecraft-account-type.sql",
+  "packages/app-lib/migrations/20260713170000_add-offline-minecraft-skin.sql",
+  "packages/app-lib/migrations/20260713180000_custom_launcher_background.sql",
+  "packages/app-lib/migrations/20260714120000_translation.sql",
+  "packages/app-lib/migrations/20260715120000_content-providers.sql",
+  "packages/app-lib/migrations/20260717090000_download-job-details.sql",
+  "packages/app-lib/migrations/20260719120000_add-yggdrasil-accounts.sql",
+  "packages/app-lib/migrations/20260720120000_download-mirrors.sql",
+  "packages/app-lib/migrations/20260720130000_modrinth-mirror-default.sql",
+  "packages/app-lib/migrations/20260720130100_adaptive-download-sources.sql",
+  "packages/app-lib/migrations/20260720223000_modrinth-download-attempts.sql",
+  "packages/app-lib/migrations/20260721120000_reset-download-sources-to-auto.sql",
+  "packages/app-lib/migrations/20260721121000_expand-download-concurrency.sql",
+  "packages/app-lib/migrations/20260722120000_add-onboarding-progress.sql",
+  "packages/app-lib/migrations/20260722120001_discovered-javas.sql",
+  "packages/app-lib/migrations/20260722173000_add-instance-symlink-target.sql",
+  "packages/app-lib/migrations/20260723120000_sidebar-instance-count.sql",
+  "packages/app-lib/migrations/20260723120100_local-mod-data.sql",
+  "packages/app-lib/migrations/20260723130000_auto-memory-allocation.sql",
+  "packages/app-lib/migrations/20260723150000_memory-optimization.sql",
+  "packages/app-lib/migrations/20260724120000_translation_system_prompt.sql",
+  "packages/app-lib/migrations/20260725150000_java-high-performance-mode.sql",
+  "packages/app-lib/migrations/20260725160000_transparent-background.sql",
+  "packages/app-lib/migrations/20260725170000_transparent-background-blur.sql",
+  "packages/app-lib/migrations/20260726000000_java-versions-path-pk.sql",
+  "packages/app-lib/migrations/20260726000001_discovered-javas-distribution.sql",
+  "packages/app-lib/migrations/20260727110000_home-dashboard.sql",
+  "packages/app-lib/migrations/20260727120000_minimal-home-layout.sql",
+  "packages/app-lib/migrations/20260727130000_auto-hide-downloads-button.sql",
+  "packages/app-lib/migrations/20260728100000_provider_qualified_content.sql",
+  "packages/app-lib/migrations/20260728110000_reconcile_provider_qualified_content.sql",
+  "packages/app-lib/migrations/20260729110000_java-default-versions.sql",
+  "packages/app-lib/migrations/20260802120000_content-icon-path.sql",
+  "packages/app-lib/migrations/20260802121000_add-official-preferred-download-source.sql",
+  "packages/app-lib/migrations/20260802122000_add-system-proxy-setting.sql",
+  "packages/app-lib/migrations/20260803120000_instance-content-ownership.sql",
+  "packages/app-lib/migrations/20260803130000_remove-system-proxy-setting.sql",
+  "packages/app-lib/migrations/20260804120000_home-widgets.sql",
+  "packages/app-lib/migrations/20260805120000_ai-providers.sql",
+  "packages/app-lib/migrations/20260805130000_discard-legacy-openai-config.sql",
+  "packages/app-lib/migrations/20260810120000_mojang-auth-source.sql",
+  "packages/app-lib/migrations/20260810130000_instance-config-sync.sql",
+  "packages/app-lib/migrations/20260812120000_terracotta-public-nodes.sql",
+  "packages/app-lib/migrations/20260813120000_translation_default_google.sql",
+  "packages/app-lib/migrations/20260813130000_google_translate_ip_cache.sql",
+  "packages/app-lib/migrations/20260814120000_telemetry.sql",
+  "packages/app-lib/migrations/20260815000000_content-dependency-edges.sql",
+  "packages/app-lib/migrations/20260815000001_content-dependency-local-provider.sql",
+  "packages/app-lib/migrations/20260815000002_content-dependency-backfill-marker.sql",
+  "packages/app-lib/migrations/20260816120000_download_engine_setting.sql",
+  "packages/app-lib/migrations/20260817120000_curseforge-download-restriction-bypass.sql",
+  "packages/app-lib/migrations/20260817130000_content_dependency_endpoint_providers.sql",
+  "packages/app-lib/migrations/20260817130001_set_download_engine_default_legacy.sql",
+  "packages/app-lib/migrations/20260818120000_default-memory-auto.sql",
+  "packages/app-lib/migrations/20260818130001_set_download_engine_default_xmcl.sql",
+  "packages/app-lib/migrations/20260819120000_instance-loader-components.sql",
+  "packages/app-lib/migrations/20260820120000_proxy_config.sql",
+  "packages/app-lib/migrations/20260820200000_content-favorites.sql",
+  "packages/app-lib/migrations/20260821120000_deepl_provider.sql",
+  "packages/app-lib/migrations/20260821120001_lightweight-mode.sql",
+  "packages/app-lib/migrations/20260822120000_reset_download_engine_to_native.sql",
+  "packages/app-lib/migrations/20260823000000_add-babric-loader-component.sql",
+  "packages/app-lib/migrations/20260823010000_add-mcarchive-content-provider.sql",
+  "packages/app-lib/migrations/20260823020000_preserve-mcarchive-file-ids.sql",
+  "packages/app-lib/migrations/20260823120000_crash-analysis-ai.sql",
+  "packages/app-lib/migrations/20260823130000_crash-mod-snapshots.sql",
+  "packages/app-lib/migrations/20260823140000_crash-mod-snapshot-metadata.sql",
+  "packages/app-lib/migrations/20260824000000_instance-post-upgrade-notices.sql",
+  "packages/app-lib/migrations/20260826000000_add-instance-game-dir-override.sql",
+  "packages/app-lib/migrations/20260903120000_close-behavior.sql",
+  "packages/app-lib/migrations/20260904120000_instance-direct-link.sql",
+  "packages/app-lib/migrations/20260905000000_disable-error-telemetry.sql",
+  "packages/app-lib/migrations/20260908000000_maximize-game-window.sql",
+  "packages/app-lib/migrations/20260908010000_instance-direct-link-game-dir-mode.sql",
+  "packages/app-lib/migrations/20260911120000_log-share.sql",
+  "packages/app-lib/migrations/20260912120000_add-log-level.sql",
+  "packages/app-lib/migrations/20260913170000_normalize-log-level-defaults.sql",
+  "packages/app-lib/migrations/20260914090000_instance-sync-and-screenshot-center.sql",
+  "packages/app-lib/migrations/20260915090000_linked-server-project-sync-source.sql",
+  "packages/app-lib/migrations/20260916090000_minecraft-account-identity.sql",
+  "packages/app-lib/migrations/20260917120000_ignore-ssl-errors.sql",
+  "packages/app-lib/migrations/20260917130000_home-widget-background-opacity.sql",
+  "packages/app-lib/migrations/20260917131000_hidden-nav-items.sql",
+  "packages/app-lib/migrations/20260917140000_custom-window-title.sql",
+  "packages/app-lib/migrations/20260917150000_custom-background-component-opacity.sql",
+  "packages/app-lib/migrations/20260919120000_custom-fonts.sql",
+  "packages/app-lib/migrations/20260920130000_instance-backup-repository-path.sql",
+  "packages/app-lib/migrations/20260920160000_pending-backup-repository-cleanups.sql",
+  "packages/app-lib/migrations/20260922100000_disable_discovered_game_options.sql",
+  "packages/app-lib/migrations/20260922110000_synced_pack_selection.sql",
+  "packages/app-lib/migrations/20260922120000_allow-external-scheme.sql",
+  "packages/app-lib/migrations/20261002120000_official-login-proof.sql",
+  "packages/app-lib/migrations/20261004120000_allow-privileged-scheme.sql",
+  "packages/app-lib/migrations/20261004120001_shared-content-store.sql",
+  "packages/app-lib/migrations/20261004130000_remove-xmcl-download-engine.sql",
+  "packages/app-lib/migrations/20261004140000_download-doh.sql",
+  "packages/app-lib/migrations/20261011120000_resource-identities.sql",
+  "packages/app-lib/migrations/20261011123000_resource-trigger-conflicts.sql",
+  "packages/app-lib/migrations/20261011140000_resource-favorites.sql",
+  "packages/app-lib/migrations/20261011150000_resource-plans.sql",
+  "packages/app-lib/migrations/20261011160000_resource-history.sql",
+  "packages/app-lib/migrations/20261011163000_resource-execution.sql",
+  "packages/app-lib/migrations/20261011164500_resource-job-history.sql",
+  "packages/app-lib/migrations/20261013120000_resource-naming-unlink.sql",
+  "packages/app-lib/migrations/20261014190000_resource-lookup-indexes.sql",
+  "packages/app-lib/migrations/20261014210000_legacy-rollback-journals.sql",
+  "packages/app-lib/migrations/20261021120000_codeflow-endpoint-domain.sql",
+  "packages/app-lib/migrations/20261022120000_curseforge-api-key.sql",
+  "packages/app-lib/migrations/20261026120000_content-file-operations.sql",
+  "packages/app-lib/migrations/20261026123000_content-update-jobs.sql",
+  "packages/app-lib/migrations/20261026130000_nametag-app-font.sql",
+  "packages/app-lib/migrations/20261027120000_content-refresh-state.sql",
+  "packages/app-lib/migrations/20261028100000_content-refresh-presentations.sql",
+  "packages/app-lib/migrations/20261028110000_content-refresh-pack.sql",
+  "packages/app-lib/migrations/20261028120000_content-refresh-scan-failures.sql",
+  "packages/app-lib/migrations/20261029120000_move-derived-records.sql",
+  "packages/app-lib/migrations/20261031120000_retire-legacy-tables.sql",
+  "packages/app-lib/migrations/20261101120000_move-refresh-state-to-derived.sql",
+  "packages/app-lib/migrations/20261102120000_externalize-account-secrets.sql",
+  "packages/app-lib/migrations/20261103120000_default-game-language.sql",
+  "packages/app-lib/migrations/20261103130000_install-job-level.sql",
+  "packages/app-lib/migrations/20261104120000_oobe-completed-steps.sql",
+  "packages/app-lib/migrations/20261106150000_minecraft-console-java.sql",
+  "packages/app-lib/migrations/20261107120000_force-multiconnection-downloads.sql",
+  "packages/app-lib/migrations/20261108120000_forced-download-connection-limit.sql",
+  "packages/app-lib/migrations/20261110120000_scheduler-tags.sql",
+  "packages/app-lib/migrations/20261113120000_default-force-multiconnection-downloads.sql",
+  "packages/app-lib/migrations/20261114120000_theme-suite.sql",
+]
+SPDX-FileCopyrightText = "2026 Axolotl Team"
+SPDX-License-Identifier = "GPL-3.0-only"
+
+[[annotations]]
+path = [
+  "packages/app-lib/migrations/20240813205023_drop-active-unique.sql",
+  "packages/app-lib/migrations/20240930001852_disable-personalized-ads.sql",
+  "packages/app-lib/migrations/20241222013857_feature-flags.sql",
+  "packages/app-lib/migrations/20250318160526_protocol-versions.sql",
+  "packages/app-lib/migrations/20250408181656_add-join-log.sql",
+  "packages/app-lib/migrations/20250413162050_skin-selector.sql",
+  "packages/app-lib/migrations/20250428171350_add-profile-feature-version.sql",
+  "packages/app-lib/migrations/20250429150111_add-attached-world-data.sql",
+  "packages/app-lib/migrations/20250514181748_skin_nametag_setting.sql",
+  "packages/app-lib/migrations/20250815164653_updater-settings.sql",
+  "packages/app-lib/migrations/20251002173041_settings-version.sql",
+  "packages/app-lib/migrations/20260323185654_add-server-meta-to-attached-world-data.sql",
+  "packages/app-lib/migrations/20260526120000_fix-skin-selector-identity.sql",
+  "packages/app-lib/migrations/20260526120001_drop-default-minecraft-capes-triggers.sql",
+  "packages/app-lib/migrations/20260529120000_profile-prerelease-updates.sql",
+  "packages/app-lib/migrations/20260609120000_add-saved-skin-order.sql",
+  "packages/app-lib/migrations/20260611120000_instances-content-foundation.sql",
+  "packages/app-lib/migrations/20260619120000_finish-instance-profile-migration.sql",
+  "packages/app-lib/migrations/20260623120000_app-metadata.sql",
+  "packages/app-lib/migrations/20260624120000_install-jobs.sql",
+  "packages/app-lib/migrations/20260624121000_imported-modpack-link-metadata.sql",
+  "packages/app-lib/migrations/20260626160000_clamp-negative-instance-playtime.sql",
+]
+SPDX-FileCopyrightText = "Rinth, Inc. and Modrinth contributors"
+SPDX-License-Identifier = "GPL-3.0-only"
+
+[[annotations]]
+path = [
+  "packages/app-lib/migrations/20240711194701_init.sql",
+  "packages/app-lib/migrations/20251229145719_add_locale_setting.sql",
+]
+SPDX-FileCopyrightText = ["Rinth, Inc. and Modrinth contributors", "2026 Axolotl Team"]
+SPDX-License-Identifier = "GPL-3.0-only"
+
+# Generated SQLx offline query metadata and translation catalogs.
+[[annotations]]
+path = "packages/app-lib/.sqlx/query-*.json"
+SPDX-FileCopyrightText = ["Rinth, Inc. and Modrinth contributors", "2026 Axolotl Team"]
+SPDX-License-Identifier = "GPL-3.0-only"
+
+[[annotations]]
+path = [
+  "apps/app-frontend/src/locales/*/index.json",
+  "packages/ui/src/locales/*/index.json",
+]
+SPDX-FileCopyrightText = ["Rinth, Inc. and Modrinth contributors", "2026 Axolotl Team", "Respective translation contributors"]
+SPDX-License-Identifier = "GPL-3.0-only"
+
+# Imported Lucide and Feather glyphs, as identified by the upstream SVG headers.
+[[annotations]]
+path = [
+  "apps/app-frontend/src/assets/icons/arrow-left-right.svg",
+  "apps/app-frontend/src/assets/icons/bug.svg",
+  "apps/app-frontend/src/assets/icons/menu.svg",
+  "apps/app-frontend/src/assets/icons/messages-square.svg",
+  "apps/app-frontend/src/assets/icons/milestone.svg",
+  "apps/app-frontend/src/assets/icons/more.svg",
+  "apps/app-frontend/src/assets/icons/package.svg",
+  "apps/app-frontend/src/assets/icons/server.svg",
+  "apps/app-frontend/src/assets/icons/text-cursor-input.svg",
+  "apps/app-frontend/src/assets/icons/toggle.svg",
+  "packages/assets/icons/arrow-big-right-dash.svg",
+  "packages/assets/icons/arrow-big-up-dash.svg",
+  "packages/assets/icons/arrow-down-1-0.svg",
+  "packages/assets/icons/arrow-down-a-z.svg",
+  "packages/assets/icons/arrow-down-left.svg",
+  "packages/assets/icons/arrow-down-wide-narrow.svg",
+  "packages/assets/icons/arrow-down-z-a.svg",
+  "packages/assets/icons/arrow-down.svg",
+  "packages/assets/icons/arrow-left-right.svg",
+  "packages/assets/icons/arrow-left.svg",
+  "packages/assets/icons/arrow-up-right.svg",
+  "packages/assets/icons/arrow-up-z-a.svg",
+  "packages/assets/icons/arrow-up.svg",
+  "packages/assets/icons/badge-check.svg",
+  "packages/assets/icons/badge-dollar-sign.svg",
+  "packages/assets/icons/ban.svg",
+  "packages/assets/icons/binary.svg",
+  "packages/assets/icons/blend.svg",
+  "packages/assets/icons/blocks.svg",
+  "packages/assets/icons/bold.svg",
+  "packages/assets/icons/book-open.svg",
+  "packages/assets/icons/book-text.svg",
+  "packages/assets/icons/bookmark-filled.svg",
+  "packages/assets/icons/bookmark.svg",
+  "packages/assets/icons/bot.svg",
+  "packages/assets/icons/boxes.svg",
+  "packages/assets/icons/braces.svg",
+  "packages/assets/icons/brush-cleaning.svg",
+  "packages/assets/icons/bug.svg",
+  "packages/assets/icons/calendar-arrow-down.svg",
+  "packages/assets/icons/chart-area.svg",
+  "packages/assets/icons/chart-column-big.svg",
+  "packages/assets/icons/chart-spline.svg",
+  "packages/assets/icons/check-check.svg",
+  "packages/assets/icons/chevron-down.svg",
+  "packages/assets/icons/chevron-up.svg",
+  "packages/assets/icons/chevrons-left.svg",
+  "packages/assets/icons/chevrons-right.svg",
+  "packages/assets/icons/circle-alert.svg",
+  "packages/assets/icons/circle-arrow-right.svg",
+  "packages/assets/icons/circle-dashed.svg",
+  "packages/assets/icons/circle-user.svg",
+  "packages/assets/icons/circle.svg",
+  "packages/assets/icons/clock-arrow-down.svg",
+  "packages/assets/icons/clock-arrow-up.svg",
+  "packages/assets/icons/clock.svg",
+  "packages/assets/icons/coffee.svg",
+  "packages/assets/icons/collapse.svg",
+  "packages/assets/icons/collection.svg",
+  "packages/assets/icons/compass.svg",
+  "packages/assets/icons/component.svg",
+  "packages/assets/icons/copy.svg",
+  "packages/assets/icons/cpu.svg",
+  "packages/assets/icons/create.svg",
+  "packages/assets/icons/crop.svg",
+  "packages/assets/icons/crown.svg",
+  "packages/assets/icons/database-backup.svg",
+  "packages/assets/icons/database.svg",
+  "packages/assets/icons/ellipsis-vertical.svg",
+  "packages/assets/icons/eraser.svg",
+  "packages/assets/icons/file-archive.svg",
+  "packages/assets/icons/file-code.svg",
+  "packages/assets/icons/file-down.svg",
+  "packages/assets/icons/file-image.svg",
+  "packages/assets/icons/file-plus.svg",
+  "packages/assets/icons/filter-x.svg",
+  "packages/assets/icons/flask-conical.svg",
+  "packages/assets/icons/fold-vertical.svg",
+  "packages/assets/icons/folder-archive.svg",
+  "packages/assets/icons/folder-cog.svg",
+  "packages/assets/icons/folder-up.svg",
+  "packages/assets/icons/folder.svg",
+  "packages/assets/icons/game.svg",
+  "packages/assets/icons/gauge.svg",
+  "packages/assets/icons/generic-list.svg",
+  "packages/assets/icons/gift.svg",
+  "packages/assets/icons/git-graph.svg",
+  "packages/assets/icons/glasses.svg",
+  "packages/assets/icons/grip-vertical.svg",
+  "packages/assets/icons/hand-helping.svg",
+  "packages/assets/icons/heading-1.svg",
+  "packages/assets/icons/heading-2.svg",
+  "packages/assets/icons/heading-3.svg",
+  "packages/assets/icons/heart-minus.svg",
+  "packages/assets/icons/help-circle.svg",
+  "packages/assets/icons/highlighter.svg",
+  "packages/assets/icons/images.svg",
+  "packages/assets/icons/import.svg",
+  "packages/assets/icons/italic.svg",
+  "packages/assets/icons/keyboard.svg",
+  "packages/assets/icons/landmark.svg",
+  "packages/assets/icons/languages.svg",
+  "packages/assets/icons/layers.svg",
+  "packages/assets/icons/layout-template.svg",
+  "packages/assets/icons/left-arrow.svg",
+  "packages/assets/icons/list-bulleted.svg",
+  "packages/assets/icons/list-filter.svg",
+  "packages/assets/icons/list-ordered.svg",
+  "packages/assets/icons/loader-circle.svg",
+  "packages/assets/icons/lock-open.svg",
+  "packages/assets/icons/log-in.svg",
+  "packages/assets/icons/mail.svg",
+  "packages/assets/icons/manage.svg",
+  "packages/assets/icons/map.svg",
+  "packages/assets/icons/memory-stick.svg",
+  "packages/assets/icons/messages-square.svg",
+  "packages/assets/icons/minimize.svg",
+  "packages/assets/icons/minus.svg",
+  "packages/assets/icons/monitor-smartphone.svg",
+  "packages/assets/icons/more-horizontal.svg",
+  "packages/assets/icons/more-vertical.svg",
+  "packages/assets/icons/mouse-pointer-2.svg",
+  "packages/assets/icons/move-up-right.svg",
+  "packages/assets/icons/move.svg",
+  "packages/assets/icons/newspaper.svg",
+  "packages/assets/icons/notepad-text.svg",
+  "packages/assets/icons/organization.svg",
+  "packages/assets/icons/pack.svg",
+  "packages/assets/icons/package-closed.svg",
+  "packages/assets/icons/package-open.svg",
+  "packages/assets/icons/package-plus.svg",
+  "packages/assets/icons/package.svg",
+  "packages/assets/icons/pause.svg",
+  "packages/assets/icons/pencil.svg",
+  "packages/assets/icons/pickaxe.svg",
+  "packages/assets/icons/pin.svg",
+  "packages/assets/icons/plug.svg",
+  "packages/assets/icons/plus-circle.svg",
+  "packages/assets/icons/power-off.svg",
+  "packages/assets/icons/power.svg",
+  "packages/assets/icons/redo.svg",
+  "packages/assets/icons/refresh-cw.svg",
+  "packages/assets/icons/right-arrow.svg",
+  "packages/assets/icons/rocket.svg",
+  "packages/assets/icons/rotate-clockwise.svg",
+  "packages/assets/icons/rotate-counter-clockwise.svg",
+  "packages/assets/icons/rss.svg",
+  "packages/assets/icons/scan-eye.svg",
+  "packages/assets/icons/server-stack.svg",
+  "packages/assets/icons/server.svg",
+  "packages/assets/icons/settings-2.svg",
+  "packages/assets/icons/share.svg",
+  "packages/assets/icons/shield-alert.svg",
+  "packages/assets/icons/shield-check.svg",
+  "packages/assets/icons/shirt.svg",
+  "packages/assets/icons/signal.svg",
+  "packages/assets/icons/signature.svg",
+  "packages/assets/icons/skull.svg",
+  "packages/assets/icons/sparkles.svg",
+  "packages/assets/icons/split.svg",
+  "packages/assets/icons/square.svg",
+  "packages/assets/icons/stop-circle.svg",
+  "packages/assets/icons/store.svg",
+  "packages/assets/icons/strikethrough.svg",
+  "packages/assets/icons/support-chat.svg",
+  "packages/assets/icons/tags/categories/backpack.svg",
+  "packages/assets/icons/tags/categories/badge-check.svg",
+  "packages/assets/icons/tags/categories/badge.svg",
+  "packages/assets/icons/tags/categories/bed-double.svg",
+  "packages/assets/icons/tags/categories/building-2.svg",
+  "packages/assets/icons/tags/categories/camera.svg",
+  "packages/assets/icons/tags/categories/castle.svg",
+  "packages/assets/icons/tags/categories/clapperboard.svg",
+  "packages/assets/icons/tags/categories/cloud.svg",
+  "packages/assets/icons/tags/categories/compass.svg",
+  "packages/assets/icons/tags/categories/crown.svg",
+  "packages/assets/icons/tags/categories/dices.svg",
+  "packages/assets/icons/tags/categories/film.svg",
+  "packages/assets/icons/tags/categories/flag.svg",
+  "packages/assets/icons/tags/categories/footprints.svg",
+  "packages/assets/icons/tags/categories/gamepad-2.svg",
+  "packages/assets/icons/tags/categories/gauge.svg",
+  "packages/assets/icons/tags/categories/globe.svg",
+  "packages/assets/icons/tags/categories/grid-3x3.svg",
+  "packages/assets/icons/tags/categories/handshake.svg",
+  "packages/assets/icons/tags/categories/heart-crack.svg",
+  "packages/assets/icons/tags/categories/heart-pulse.svg",
+  "packages/assets/icons/tags/categories/house.svg",
+  "packages/assets/icons/tags/categories/lock.svg",
+  "packages/assets/icons/tags/categories/map-pinned.svg",
+  "packages/assets/icons/tags/categories/network.svg",
+  "packages/assets/icons/tags/categories/palette.svg",
+  "packages/assets/icons/tags/categories/paw-print.svg",
+  "packages/assets/icons/tags/categories/pickaxe.svg",
+  "packages/assets/icons/tags/categories/refresh-ccw.svg",
+  "packages/assets/icons/tags/categories/scroll-text.svg",
+  "packages/assets/icons/tags/categories/shield.svg",
+  "packages/assets/icons/tags/categories/skull.svg",
+  "packages/assets/icons/tags/categories/square.svg",
+  "packages/assets/icons/tags/categories/sword.svg",
+  "packages/assets/icons/tags/categories/swords.svg",
+  "packages/assets/icons/tags/categories/target.svg",
+  "packages/assets/icons/tags/categories/terminal.svg",
+  "packages/assets/icons/tags/categories/theater.svg",
+  "packages/assets/icons/tags/categories/tree-pine.svg",
+  "packages/assets/icons/tags/categories/trophy.svg",
+  "packages/assets/icons/tags/categories/users.svg",
+  "packages/assets/icons/tags/categories/wand-sparkles.svg",
+  "packages/assets/icons/tags/categories/wifi-off.svg",
+  "packages/assets/icons/tags/categories/zap.svg",
+  "packages/assets/icons/terminal-square.svg",
+  "packages/assets/icons/text-cursor-input.svg",
+  "packages/assets/icons/text-quote.svg",
+  "packages/assets/icons/toggle-left.svg",
+  "packages/assets/icons/toggle-right.svg",
+  "packages/assets/icons/trending-down.svg",
+  "packages/assets/icons/trending-up.svg",
+  "packages/assets/icons/triangle-alert.svg",
+  "packages/assets/icons/type.svg",
+  "packages/assets/icons/underline.svg",
+  "packages/assets/icons/unfold-horizontal.svg",
+  "packages/assets/icons/unfold-vertical.svg",
+  "packages/assets/icons/unlink.svg",
+  "packages/assets/icons/unplug.svg",
+  "packages/assets/icons/user-cog.svg",
+  "packages/assets/icons/user-key.svg",
+  "packages/assets/icons/user-round.svg",
+  "packages/assets/icons/user-search.svg",
+  "packages/assets/icons/video.svg",
+  "packages/assets/icons/window.svg",
+  "packages/assets/icons/world.svg",
+  "packages/assets/icons/wrap-text.svg",
+  "packages/assets/icons/wrench.svg",
+  "packages/assets/icons/zoom-in.svg",
+  "packages/assets/icons/zoom-out.svg",
+]
+SPDX-FileCopyrightText = ["2013-2023 Cole Bemis (Feather portions)", "Lucide contributors"]
+SPDX-License-Identifier = "ISC AND MIT"
+
+# Imported assets and vendored code covered by existing upstream terms and notices.
+[[annotations]]
+path = "third-party/tauri-plugin-http/**"
+SPDX-FileCopyrightText = "The Tauri Programme in the Commons Conservancy"
+SPDX-License-Identifier = "Apache-2.0 OR MIT"
+
+[[annotations]]
+path = "apps/app-frontend/demo/data/projects/**"
+SPDX-FileCopyrightText = "Respective Modrinth project authors"
+SPDX-License-Identifier = "LicenseRef-Demo-Content"
+
+[[annotations]]
+path = "apps/app-frontend/demo/data/discover/**"
+SPDX-FileCopyrightText = "Respective Modrinth project authors"
+SPDX-License-Identifier = "LicenseRef-Demo-Content"
+
+[[annotations]]
+path = "apps/app-frontend/demo/assets/projects/**"
+SPDX-FileCopyrightText = "Respective Modrinth project authors"
+SPDX-License-Identifier = "LicenseRef-Demo-Content"
+
+[[annotations]]
+path = "apps/app-frontend/demo/assets/screenshots/**"
+SPDX-FileCopyrightText = "Respective Modrinth project authors and Mojang Studios / Microsoft"
+SPDX-License-Identifier = "LicenseRef-Demo-Content"
+
+[[annotations]]
+path = "apps/app-frontend/demo/assets/skins/**"
+SPDX-FileCopyrightText = "Respective skin authors, Mojang Studios / Microsoft and Rinth, Inc."
+SPDX-License-Identifier = "LicenseRef-Demo-Content"
+
+[[annotations]]
+path = "apps/app-frontend/demo/assets/servers/**"
+SPDX-FileCopyrightText = "Respective server operators"
+SPDX-License-Identifier = "LicenseRef-Demo-Content"
+
+[[annotations]]
+path = "apps/app-frontend/demo/data/servers/**"
+SPDX-FileCopyrightText = ["Mojang Studios / Microsoft", "Fabric project contributors"]
+SPDX-License-Identifier = "LicenseRef-Demo-Content"
+
+[[annotations]]
+path = "apps/app-frontend/demo/assets/warden/**"
+SPDX-FileCopyrightText = "Mojang Studios / Microsoft"
+SPDX-License-Identifier = "LicenseRef-Minecraft-Resources"
+
+[[annotations]]
+path = "apps/app-frontend/demo/assets/news/**"
+SPDX-FileCopyrightText = "Mojang Studios / Microsoft"
+SPDX-License-Identifier = "LicenseRef-Minecraft-Resources"
+
+[[annotations]]
+path = "apps/app-frontend/src/assets/java-vendors/**"
+SPDX-FileCopyrightText = "Respective Java vendor trademark and copyright holders"
+SPDX-License-Identifier = "LicenseRef-Third-Party-Assets"
+
+[[annotations]]
+path = "apps/app-frontend/src/assets/external/**"
+SPDX-FileCopyrightText = "Respective trademark and copyright holders"
+SPDX-License-Identifier = "LicenseRef-Third-Party-Assets"
+
+[[annotations]]
+path = "apps/app-frontend/src/data/lobehub-provider-descriptions/*.json"
+SPDX-FileCopyrightText = "LobeHub LLC"
+SPDX-License-Identifier = "LicenseRef-LobeHub-Community"
+
+[[annotations]]
+path = "apps/app-frontend/public/seed-map-assets/structures/**"
+SPDX-FileCopyrightText = ["Mojang Studios / Microsoft", "MinecraftSearch and respective artwork creators"]
+SPDX-License-Identifier = "LicenseRef-Third-Party-Assets"
+
+[[annotations]]
+path = "apps/app-frontend/public/seed-map-assets/biomes/**"
+SPDX-FileCopyrightText = ["Mojang Studios / Microsoft", "MinecraftSearch and respective artwork creators"]
+SPDX-License-Identifier = "LicenseRef-Third-Party-Assets"
+
+[[annotations]]
+path = "apps/app-frontend/public/seed-map-assets/ores/**"
+SPDX-FileCopyrightText = "Mojang Studios / Microsoft"
+SPDX-License-Identifier = "LicenseRef-Minecraft-Resources"
+
+[[annotations]]
+path = "apps/app-frontend/src/lab/schematic-preview/assets/vanilla/**"
+SPDX-FileCopyrightText = "Mojang Studios / Microsoft"
+SPDX-License-Identifier = "LicenseRef-Minecraft-Resources"
+
+[[annotations]]
+path = "apps/app-frontend/src/lab/command-generator/data/*.json"
+SPDX-FileCopyrightText = "Mojang Studios / Microsoft"
+SPDX-License-Identifier = "LicenseRef-Minecraft-Resources"
+
+[[annotations]]
+path = "apps/app-frontend/src/lab/seed-map/assets/versions/**/*.gz"
+SPDX-FileCopyrightText = "Mojang Studios / Microsoft"
+SPDX-License-Identifier = "LicenseRef-Minecraft-Resources"
+
+[[annotations]]
+path = "apps/app/src/seed_map/assets/versions/**/*.gz"
+SPDX-FileCopyrightText = "Mojang Studios / Microsoft"
+SPDX-License-Identifier = "LicenseRef-Minecraft-Resources"
+
+[[annotations]]
+path = "apps/app-frontend/src/lab/shared/minecraft/assets/tags/*.json"
+SPDX-FileCopyrightText = ["2017 TheDestruc7i0n", "Mojang Studios / Microsoft"]
+SPDX-License-Identifier = "MIT AND LicenseRef-Minecraft-Resources"
+
+[[annotations]]
+path = "apps/app-frontend/src/lab/shared/minecraft/assets/items/*.json"
+SPDX-FileCopyrightText = ["TheDestruc7i0n", "Mojang Studios / Microsoft"]
+SPDX-License-Identifier = "GPL-3.0-only AND LicenseRef-Minecraft-Resources"
+
+[[annotations]]
+path = "apps/app-frontend/src/lab/shared/minecraft/assets/vanilla/*.json"
+SPDX-FileCopyrightText = "Mojang Studios / Microsoft"
+SPDX-License-Identifier = "LicenseRef-Minecraft-Resources"
+
+[[annotations]]
+path = "apps/app-frontend/src/assets/skins/*.png"
+SPDX-FileCopyrightText = "Mojang Studios / Microsoft"
+SPDX-License-Identifier = "LicenseRef-Minecraft-Resources"
+
+[[annotations]]
+path = "packages/ui/src/assets/minecraft-armor/**"
+SPDX-FileCopyrightText = "Mojang Studios / Microsoft"
+SPDX-License-Identifier = "LicenseRef-Minecraft-Resources"
+
+[[annotations]]
+path = "packages/assets/external/**"
+SPDX-FileCopyrightText = "Respective trademark and copyright holders"
+SPDX-License-Identifier = "LicenseRef-Third-Party-Assets"
+
+[[annotations]]
+path = "packages/assets/branding/**"
+SPDX-FileCopyrightText = "2026 Garbage Human Studio"
+SPDX-License-Identifier = "GPL-3.0-only"
+
+[[annotations]]
+path = "apps/app/icons/**"
+SPDX-FileCopyrightText = "2026 Garbage Human Studio"
+SPDX-License-Identifier = "GPL-3.0-only"
+
+[[annotations]]
+path = "apps/app-frontend/src/assets/axolotl-balls/**"
+SPDX-FileCopyrightText = "2026 Garbage Human Studio"
+SPDX-License-Identifier = "GPL-3.0-only"
+
+[[annotations]]
+path = "apps/app-frontend/src/assets/axolotl-run/**"
+SPDX-FileCopyrightText = "2026 Garbage Human Studio"
+SPDX-License-Identifier = "GPL-3.0-only"
+
+# Individual external assets, notices and data snapshots.
+[[annotations]]
+path = [
+  "third-party/licenses/Ninjabrain-Bot-GPL-3.0.txt",
+  "third-party/licenses/Read-Frog-GPL-3.0.txt",
+]
+SPDX-FileCopyrightText = "2007 Free Software Foundation, Inc."
+SPDX-License-Identifier = "LicenseRef-FSF-Verbatim"
+
+[[annotations]]
+path = "third-party/licenses/MIT.txt"
+SPDX-FileCopyrightText = "2017 TheDestruc7i0n"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = [
+  ".github/assets/axolotl_cover.png",
+  "apps/app-frontend/public/models/axl_label.glb",
+  "apps/app-frontend/public/models/axolotl.gltf",
+]
+SPDX-FileCopyrightText = "2026 Garbage Human Studio"
+SPDX-License-Identifier = "GPL-3.0-only"
+
+[[annotations]]
+path = [
+  "apps/app-frontend/demo/data/content-names.json",
+  "packages/app-lib/src/api/content_search/WikiEntries.txt",
+]
+SPDX-FileCopyrightText = ["Chengdu Gua Pi Long Technology Co., Ltd.", "MC Encyclopedia (mcmod.cn) contributors"]
+SPDX-License-Identifier = "LicenseRef-PCL-Limited-Distribution"
+
+[[annotations]]
+path = "third-party/licenses/Hongshi-2.1-MIT.txt"
+SPDX-FileCopyrightText = "Eric Zhang"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = [
+  "packages/app-lib/java/gradle/wrapper/gradle-wrapper.jar",
+  "packages/app-lib/java/gradlew",
+  "packages/app-lib/java/gradlew.bat",
+]
+SPDX-FileCopyrightText = "Gradle wrapper authors"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "third-party/licenses/LobeHub-Community-License.txt"
+SPDX-FileCopyrightText = "LobeHub LLC"
+SPDX-License-Identifier = "LicenseRef-LobeHub-Community"
+
+[[annotations]]
+path = "packages/app-lib/src/api/lobehub_text_models.json"
+SPDX-FileCopyrightText = ["LobeHub LLC", "CodeFlow"]
+SPDX-License-Identifier = "LicenseRef-LobeHub-Community AND LicenseRef-Third-Party-Data"
+
+[[annotations]]
+path = [
+  "apps/app-frontend/demo/assets/screenshots/fabulously-optimized/ancient-city.webp",
+  "apps/app-frontend/demo/data/news.json",
+  "apps/app-frontend/src/assets/lab/eye-of-ender.svg",
+  "apps/app-frontend/src/lab/banner-designer/assets/banner-pattern-masks.json",
+  "apps/app-frontend/src/lab/recipe-generator/assets/datapack.png",
+]
+SPDX-FileCopyrightText = "Mojang Studios / Microsoft"
+SPDX-License-Identifier = "LicenseRef-Minecraft-Resources"
+
+[[annotations]]
+path = "apps/app-frontend/demo/data/default-skins.json"
+SPDX-FileCopyrightText = ["Mojang Studios / Microsoft", "Rinth, Inc."]
+SPDX-License-Identifier = "LicenseRef-Demo-Content"
+
+[[annotations]]
+path = "apps/app-frontend/src/assets/font/minecraft_font.ttf"
+SPDX-FileCopyrightText = "2011 Pwnage_Block"
+SPDX-License-Identifier = "CC-BY-SA-3.0"
+
+[[annotations]]
+path = "apps/app-frontend/src/assets/lab/Minecraft_AE.ttf"
+SPDX-FileCopyrightText = "AE"
+SPDX-License-Identifier = "LicenseRef-Third-Party-Assets"
+
+[[annotations]]
+path = "apps/app-frontend/public/easteregg/avatars/cyf112233.jpg"
+SPDX-FileCopyrightText = "Respective profile image authors"
+SPDX-License-Identifier = "LicenseRef-Third-Party-Assets"
+
+[[annotations]]
+path = [
+  "apps/app-frontend/demo/data/account.json",
+  "apps/app-frontend/demo/data/instance-content.json",
+  "apps/app-frontend/demo/data/modpacks.json",
+  "apps/app-frontend/demo/data/remote-servers.json",
+  "apps/app-frontend/demo/data/screenshots.json",
+  "apps/app-frontend/demo/data/tags.json",
+]
+SPDX-FileCopyrightText = "Respective project authors and server operators"
+SPDX-License-Identifier = "LicenseRef-Demo-Content"
+
+[[annotations]]
+path = [
+  ".github/assets/codeflow-logo.png",
+  ".github/assets/fastai-logo.png",
+  ".github/assets/rainyun-logo.png",
+]
+SPDX-FileCopyrightText = "Respective trademark and copyright holders"
+SPDX-License-Identifier = "LicenseRef-Third-Party-Assets"
+
+[[annotations]]
+path = [
+  "apps/app-frontend/src/lab/shared/minecraft/assets/texture-atlas.json",
+  "apps/app-frontend/src/lab/shared/minecraft/assets/texture-atlas.webp",
+]
+SPDX-FileCopyrightText = ["TheDestruc7i0n", "Mojang Studios / Microsoft"]
+SPDX-License-Identifier = "GPL-3.0-only AND LicenseRef-Minecraft-Resources"
+
+[[annotations]]
+path = [
+  "apps/app/nsis/assets/webview2-cancel.ico",
+  "apps/app/nsis/assets/webview2-download.ico",
+]
+SPDX-FileCopyrightText = "Respective artwork creators (via Tauri)"
+SPDX-License-Identifier = "LicenseRef-Third-Party-Assets"
+
+# Other generated files and formats without stable inline comments.
+[[annotations]]
+path = [
+  ".github/release-notices.json",
+  ".github/release-notices.schema.json",
+  ".gitmodules",
+  ".worktreeinclude",
+  "apps/app-frontend/demo/.gitignore",
+  "apps/app-frontend/demo/assets/projects/.ignore",
+  "apps/app-frontend/demo/assets/warden/.ignore",
+  "apps/app-frontend/demo/data/.ignore",
+  "apps/app-frontend/demo/data/announcements.json",
+  "apps/app-frontend/demo/data/sources.json",
+  "apps/app-frontend/demo/demo-data.json",
+  "apps/app-frontend/src/announcements/catalog.ts",
+  "apps/app-frontend/src/assets/axolotl.png",
+  "apps/app-frontend/src/assets/lab/banner-designer-tool-cover.png",
+  "apps/app-frontend/src/assets/lab/command-generator-tool-cover.png",
+  "apps/app-frontend/src/assets/lab/gradient-text-tool-cover.avif",
+  "apps/app-frontend/src/assets/lab/gradient-text-tool-dark.png",
+  "apps/app-frontend/src/assets/lab/gradient-text-tool-light.png",
+  "apps/app-frontend/src/assets/lab/mod-translation-cover.avif",
+  "apps/app-frontend/src/assets/lab/recipe-generator-tool-cover.avif",
+  "apps/app-frontend/src/assets/lab/schematic-preview-cover.avif",
+  "apps/app-frontend/src/assets/lab/seed-map-tool-cover.avif",
+  "apps/app-frontend/src/assets/lab/skin-editor-tool-cover.webp",
+  "apps/app-frontend/src/assets/lab/stronghold-tool-cover.png",
+  "apps/app-frontend/src/assets/loading/cube.webp",
+  "apps/app-frontend/src/components/lab/recipe-generator/bg/brewing.svg",
+  "apps/app-frontend/src/data/about/contributors.json",
+  "apps/app-frontend/src/data/about/team.json",
+  "apps/app-frontend/src/lab/banner-designer/assets/sources.json",
+  "apps/app-frontend/src/lab/seed-map/assets/catalog.json",
+  "apps/app-frontend/src/lab/seed-map/assets/versions/**/sources.json",
+  "apps/app-frontend/src/lab/shared/minecraft/sources.json",
+  "apps/app/.taurignore",
+  "apps/app/capabilities/app.json",
+  "apps/app/capabilities/observability.json",
+  "apps/app/capabilities/theme-pages.json",
+  "apps/app/linux/file-types.xml",
+  "apps/app/nsis/assets/header.bmp",
+  "apps/app/nsis/assets/sidebar.bmp",
+  "apps/app/tauri-modern.conf.json",
+  "apps/app/tauri-native.conf.json",
+  "apps/app/tauri-updater.conf.json",
+  "apps/app/tauri.windows.conf.json",
+  "apps/installer-ui/installer-ui.manifest",
+  "apps/telemetry-dashboard/.dev.vars.example",
+  "apps/telemetry-dashboard/.gitignore",
+  "apps/telemetry-worker/package.json",
+  "apps/telemetry-worker/tsconfig.json",
+  "nix/mitmCache.json",
+  "packages/app-lib/src/api/content_search/searcher_words.txt",
+  "packages/app-lib/src/state/store/core_baseline.json",
+  "packages/app-lib/src/state/store/database_baseline.json",
+  "packages/assets/file-icons/litematic.icns",
+  "packages/assets/file-icons/litematic.ico",
+  "packages/assets/file-icons/litematic.svg",
+  "packages/assets/file-icons/mrpack-small.svg",
+  "packages/assets/file-icons/mrpack.icns",
+  "packages/assets/file-icons/mrpack.ico",
+  "packages/assets/file-icons/mrpack.svg",
+  "packages/assets/file-icons/schem.icns",
+  "packages/assets/file-icons/schem.ico",
+  "packages/assets/file-icons/schem.svg",
+  "packages/assets/file-icons/schematic-small.svg",
+  "packages/server/package.json",
+  "packages/server/tsconfig.json",
+  "scripts/axolotl/sched-policy.json",
+  "scripts/axolotl/sched-resource-golden.json",
+  "scripts/axolotl/sched-resource-golden.sha256",
+  "scripts/axolotl/sched-spawn-allowlist.json",
+]
+SPDX-FileCopyrightText = "2026 Axolotl Team"
+SPDX-License-Identifier = "GPL-3.0-only"
+
+[[annotations]]
+path = "packages/async-minecraft-ping/.gitignore"
+SPDX-FileCopyrightText = "Jay Vana and async-minecraft-ping contributors"
+SPDX-License-Identifier = "Apache-2.0 OR MIT"
+
+[[annotations]]
+path = [
+  ".gitattributes",
+  ".npmrc",
+  ".nvmrc",
+  ".vscode/extensions.json",
+  "apps/app/App.entitlements",
+  "packages/app-lib/.taurignore",
+  "packages/app-lib/java/.gitattributes",
+  "packages/app-lib/java/gradle/wrapper/gradle-wrapper.properties",
+  "packages/app-lib/src/api/minecraft_skins/assets/default/MissingNo.png",
+  "packages/app-lib/src/api/minecraft_skins/assets/test/legacy.png",
+  "packages/app-lib/src/api/minecraft_skins/assets/test/legacy_normalized.png",
+  "packages/app-lib/src/api/minecraft_skins/assets/test/transparent.png",
+  "packages/app-lib/src/api/minecraft_skins/assets/test/transparent_normalized.png",
+  "packages/assets/.prettierignore",
+  "packages/assets/icons/affiliate.svg",
+  "packages/assets/icons/align-left.svg",
+  "packages/assets/icons/archive.svg",
+  "packages/assets/icons/arrow-up-down.svg",
+  "packages/assets/icons/asterisk.svg",
+  "packages/assets/icons/badges/**/*.svg",
+  "packages/assets/icons/bell-ring.svg",
+  "packages/assets/icons/bell.svg",
+  "packages/assets/icons/book.svg",
+  "packages/assets/icons/box-import.svg",
+  "packages/assets/icons/box.svg",
+  "packages/assets/icons/calendar.svg",
+  "packages/assets/icons/card.svg",
+  "packages/assets/icons/change-skin.svg",
+  "packages/assets/icons/chart.svg",
+  "packages/assets/icons/check-circle.svg",
+  "packages/assets/icons/check.svg",
+  "packages/assets/icons/chevron-left.svg",
+  "packages/assets/icons/chevron-right.svg",
+  "packages/assets/icons/clear.svg",
+  "packages/assets/icons/client.svg",
+  "packages/assets/icons/clipboard-copy.svg",
+  "packages/assets/icons/cloud.svg",
+  "packages/assets/icons/code.svg",
+  "packages/assets/icons/cog.svg",
+  "packages/assets/icons/coins.svg",
+  "packages/assets/icons/contract.svg",
+  "packages/assets/icons/copyright.svg",
+  "packages/assets/icons/cube.svg",
+  "packages/assets/icons/currency.svg",
+  "packages/assets/icons/dashboard.svg",
+  "packages/assets/icons/download.svg",
+  "packages/assets/icons/dropdown.svg",
+  "packages/assets/icons/edit.svg",
+  "packages/assets/icons/expand.svg",
+  "packages/assets/icons/external.svg",
+  "packages/assets/icons/eye-off.svg",
+  "packages/assets/icons/eye.svg",
+  "packages/assets/icons/file-text.svg",
+  "packages/assets/icons/file.svg",
+  "packages/assets/icons/filter.svg",
+  "packages/assets/icons/folder-open.svg",
+  "packages/assets/icons/folder-search.svg",
+  "packages/assets/icons/gap.svg",
+  "packages/assets/icons/globe.svg",
+  "packages/assets/icons/grid.svg",
+  "packages/assets/icons/hamburger.svg",
+  "packages/assets/icons/hammer.svg",
+  "packages/assets/icons/hash.svg",
+  "packages/assets/icons/heart-handshake.svg",
+  "packages/assets/icons/heart.svg",
+  "packages/assets/icons/history.svg",
+  "packages/assets/icons/home.svg",
+  "packages/assets/icons/image.svg",
+  "packages/assets/icons/in-progress.svg",
+  "packages/assets/icons/info.svg",
+  "packages/assets/icons/issues.svg",
+  "packages/assets/icons/key.svg",
+  "packages/assets/icons/library.svg",
+  "packages/assets/icons/light-bulb.svg",
+  "packages/assets/icons/link.svg",
+  "packages/assets/icons/list-end.svg",
+  "packages/assets/icons/list.svg",
+  "packages/assets/icons/loader.svg",
+  "packages/assets/icons/lock.svg",
+  "packages/assets/icons/log-out.svg",
+  "packages/assets/icons/maximize.svg",
+  "packages/assets/icons/message.svg",
+  "packages/assets/icons/microphone.svg",
+  "packages/assets/icons/monitor.svg",
+  "packages/assets/icons/moon.svg",
+  "packages/assets/icons/no-signal.svg",
+  "packages/assets/icons/omorphia.svg",
+  "packages/assets/icons/online-indicator.svg",
+  "packages/assets/icons/paintbrush.svg",
+  "packages/assets/icons/palette.svg",
+  "packages/assets/icons/plus.svg",
+  "packages/assets/icons/radio-button-checked.svg",
+  "packages/assets/icons/radio-button.svg",
+  "packages/assets/icons/receipt-text.svg",
+  "packages/assets/icons/reply.svg",
+  "packages/assets/icons/report.svg",
+  "packages/assets/icons/restore.svg",
+  "packages/assets/icons/save.svg",
+  "packages/assets/icons/scale.svg",
+  "packages/assets/icons/search.svg",
+  "packages/assets/icons/send.svg",
+  "packages/assets/icons/server-plus.svg",
+  "packages/assets/icons/settings.svg",
+  "packages/assets/icons/shield.svg",
+  "packages/assets/icons/slash.svg",
+  "packages/assets/icons/sort-asc.svg",
+  "packages/assets/icons/sort-desc.svg",
+  "packages/assets/icons/spinner.svg",
+  "packages/assets/icons/star.svg",
+  "packages/assets/icons/sun.svg",
+  "packages/assets/icons/sunrise.svg",
+  "packages/assets/icons/tag.svg",
+  "packages/assets/icons/tags.svg",
+  "packages/assets/icons/tags/categories/adventure.svg",
+  "packages/assets/icons/tags/categories/atmosphere.svg",
+  "packages/assets/icons/tags/categories/audio.svg",
+  "packages/assets/icons/tags/categories/blocks.svg",
+  "packages/assets/icons/tags/categories/bloom.svg",
+  "packages/assets/icons/tags/categories/cartoon.svg",
+  "packages/assets/icons/tags/categories/challenging.svg",
+  "packages/assets/icons/tags/categories/colored-lighting.svg",
+  "packages/assets/icons/tags/categories/combat.svg",
+  "packages/assets/icons/tags/categories/core-shaders.svg",
+  "packages/assets/icons/tags/categories/cursed.svg",
+  "packages/assets/icons/tags/categories/decoration.svg",
+  "packages/assets/icons/tags/categories/economy.svg",
+  "packages/assets/icons/tags/categories/entities.svg",
+  "packages/assets/icons/tags/categories/environment.svg",
+  "packages/assets/icons/tags/categories/equipment.svg",
+  "packages/assets/icons/tags/categories/fantasy.svg",
+  "packages/assets/icons/tags/categories/foliage.svg",
+  "packages/assets/icons/tags/categories/fonts.svg",
+  "packages/assets/icons/tags/categories/food.svg",
+  "packages/assets/icons/tags/categories/game-mechanics.svg",
+  "packages/assets/icons/tags/categories/gui.svg",
+  "packages/assets/icons/tags/categories/high.svg",
+  "packages/assets/icons/tags/categories/items.svg",
+  "packages/assets/icons/tags/categories/kitchen-sink.svg",
+  "packages/assets/icons/tags/categories/library.svg",
+  "packages/assets/icons/tags/categories/lightweight.svg",
+  "packages/assets/icons/tags/categories/locale.svg",
+  "packages/assets/icons/tags/categories/low.svg",
+  "packages/assets/icons/tags/categories/magic.svg",
+  "packages/assets/icons/tags/categories/management.svg",
+  "packages/assets/icons/tags/categories/medium.svg",
+  "packages/assets/icons/tags/categories/minigame.svg",
+  "packages/assets/icons/tags/categories/mobs.svg",
+  "packages/assets/icons/tags/categories/modded.svg",
+  "packages/assets/icons/tags/categories/models.svg",
+  "packages/assets/icons/tags/categories/multiplayer.svg",
+  "packages/assets/icons/tags/categories/optimization.svg",
+  "packages/assets/icons/tags/categories/path-tracing.svg",
+  "packages/assets/icons/tags/categories/pbr.svg",
+  "packages/assets/icons/tags/categories/potato.svg",
+  "packages/assets/icons/tags/categories/quests.svg",
+  "packages/assets/icons/tags/categories/realistic.svg",
+  "packages/assets/icons/tags/categories/reflections.svg",
+  "packages/assets/icons/tags/categories/screenshot.svg",
+  "packages/assets/icons/tags/categories/semi-realistic.svg",
+  "packages/assets/icons/tags/categories/shadows.svg",
+  "packages/assets/icons/tags/categories/simplistic.svg",
+  "packages/assets/icons/tags/categories/social.svg",
+  "packages/assets/icons/tags/categories/storage.svg",
+  "packages/assets/icons/tags/categories/technology.svg",
+  "packages/assets/icons/tags/categories/themed.svg",
+  "packages/assets/icons/tags/categories/transportation.svg",
+  "packages/assets/icons/tags/categories/tweaks.svg",
+  "packages/assets/icons/tags/categories/utility.svg",
+  "packages/assets/icons/tags/categories/vanilla-like.svg",
+  "packages/assets/icons/tags/categories/worldgen.svg",
+  "packages/assets/icons/test.svg",
+  "packages/assets/icons/timer.svg",
+  "packages/assets/icons/transfer.svg",
+  "packages/assets/icons/trash-exclamation.svg",
+  "packages/assets/icons/trash.svg",
+  "packages/assets/icons/undo.svg",
+  "packages/assets/icons/unknown-donation.svg",
+  "packages/assets/icons/unknown.svg",
+  "packages/assets/icons/updated.svg",
+  "packages/assets/icons/upload.svg",
+  "packages/assets/icons/user-plus.svg",
+  "packages/assets/icons/user-x.svg",
+  "packages/assets/icons/user.svg",
+  "packages/assets/icons/users.svg",
+  "packages/assets/icons/version.svg",
+  "packages/assets/icons/wiki.svg",
+  "packages/assets/icons/x-circle.svg",
+  "packages/assets/icons/x.svg",
+  "packages/assets/models/classic-player.fbx",
+  "packages/assets/models/slim-player.fbx",
+]
+SPDX-FileCopyrightText = "Rinth, Inc. and Modrinth contributors"
+SPDX-License-Identifier = "GPL-3.0-only"
+
+[[annotations]]
+path = "packages/api-client/.prettierignore"
+SPDX-FileCopyrightText = "Rinth, Inc. and Modrinth contributors"
+SPDX-License-Identifier = "LGPL-3.0-only"
+
+[[annotations]]
+path = "packages/daedalus/.prettierignore"
+SPDX-FileCopyrightText = "Rinth, Inc. and Modrinth contributors"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = [
+  ".editorconfig",
+  ".gitignore",
+  ".prettierignore",
+  ".vscode/settings.json",
+  "Cargo.lock",
+  "apps/app-frontend/.prettierignore",
+  "apps/app-frontend/package.json",
+  "apps/app-frontend/src/assets/icons/add-project.svg",
+  "apps/app-frontend/src/assets/icons/new-instance.svg",
+  "apps/app-frontend/tsconfig.app.json",
+  "apps/app-frontend/tsconfig.json",
+  "apps/app-frontend/tsconfig.node.json",
+  "apps/app/.gitignore",
+  "apps/app/.prettierignore",
+  "apps/app/Info.plist",
+  "apps/app/capabilities/core.json",
+  "apps/app/capabilities/plugins.json",
+  "apps/app/capabilities/updater.json",
+  "apps/app/package.json",
+  "apps/app/tauri-release.conf.json",
+  "apps/app/tauri.conf.json",
+  "apps/app/tauri.linux.conf.json",
+  "apps/app/tauri.macos.conf.json",
+  "flake.lock",
+  "package.json",
+  "packages/app-lib/.env.local",
+  "packages/app-lib/.env.prod",
+  "packages/app-lib/.env.staging",
+  "packages/app-lib/.prettierignore",
+  "packages/app-lib/java/.gitignore",
+  "packages/app-lib/java/gradle.properties",
+  "packages/app-lib/package.json",
+  "packages/assets/generated-icons.ts",
+  "packages/assets/icons/play.svg",
+  "packages/assets/illustrations/**/*.svg",
+  "packages/assets/models/classic-player.gltf",
+  "packages/assets/models/slim-player.gltf",
+  "packages/assets/package.json",
+  "packages/assets/tsconfig.json",
+  "packages/tooling-config/package.json",
+  "packages/tooling-config/typescript/base.json",
+  "packages/tooling-config/typescript/vue.json",
+  "packages/ui/.prettierignore",
+  "packages/ui/package.json",
+  "packages/ui/tsconfig.json",
+  "packages/utils/package.json",
+  "packages/utils/tsconfig.json",
+  "pnpm-lock.yaml",
+  "web-types.json",
+]
+SPDX-FileCopyrightText = ["Rinth, Inc. and Modrinth contributors", "2026 Axolotl Team"]
+SPDX-License-Identifier = "GPL-3.0-only"
+
+[[annotations]]
+path = [
+  "packages/api-client/package.json",
+  "packages/api-client/tsconfig.build.json",
+  "packages/api-client/tsconfig.json",
+]
+SPDX-FileCopyrightText = ["Rinth, Inc. and Modrinth contributors", "2026 Axolotl Team"]
+SPDX-License-Identifier = "LGPL-3.0-only"
+
+[[annotations]]
+path = "packages/daedalus/package.json"
+SPDX-FileCopyrightText = ["Rinth, Inc. and Modrinth contributors", "2026 Axolotl Team"]
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "patches/markdown-it@13.0.1.patch"
+SPDX-FileCopyrightText = ["markdown-it contributors", "2026 Axolotl Team"]
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "patches/readable-stream@2.3.8.patch"
+SPDX-FileCopyrightText = ["readable-stream contributors", "2026 Axolotl Team"]
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "apps/app-frontend/src/assets/instance-icons/modrinth-3d/*.webp"
+SPDX-FileCopyrightText = "Rinth, Inc."
+SPDX-License-Identifier = "LicenseRef-Third-Party-Assets"
+
+[[annotations]]
+path = [
+  "apps/app-frontend/src/assets/instance-icons/Cleanroom.webp",
+  "apps/app-frontend/src/assets/instance-icons/Fabric.png",
+  "apps/app-frontend/src/assets/instance-icons/Forge.jpeg",
+  "apps/app-frontend/src/assets/instance-icons/LiteLoader.png",
+  "apps/app-frontend/src/assets/instance-icons/LiteLoader.svg",
+  "apps/app-frontend/src/assets/instance-icons/NeoForge.png",
+  "apps/app-frontend/src/assets/instance-icons/OptiFine.webp",
+  "apps/app-frontend/src/assets/instance-icons/Paper.svg",
+  "apps/app-frontend/src/assets/instance-icons/Quilt.png",
+]
+SPDX-FileCopyrightText = "Respective loader copyright holders"
+SPDX-License-Identifier = "LicenseRef-Third-Party-Assets"
+
+[[annotations]]
+path = "apps/app-frontend/src/assets/instance-icons/Mojang.svg"
+SPDX-FileCopyrightText = "Mojang Studios / Microsoft"
+SPDX-License-Identifier = "LicenseRef-Third-Party-Assets"
+
+[[annotations]]
+path = [
+  "apps/app-frontend/src/assets/instance-icons/anvil.png",
+  "apps/app-frontend/src/assets/instance-icons/bread.png",
+  "apps/app-frontend/src/assets/instance-icons/carrot.png",
+  "apps/app-frontend/src/assets/instance-icons/command-block.png",
+  "apps/app-frontend/src/assets/instance-icons/cooked-chicken.png",
+  "apps/app-frontend/src/assets/instance-icons/crafting-table.webp",
+  "apps/app-frontend/src/assets/instance-icons/diamond-axe.png",
+  "apps/app-frontend/src/assets/instance-icons/diamond-block.webp",
+  "apps/app-frontend/src/assets/instance-icons/diamond-sword.png",
+  "apps/app-frontend/src/assets/instance-icons/end-stone.webp",
+  "apps/app-frontend/src/assets/instance-icons/furnace.webp",
+  "apps/app-frontend/src/assets/instance-icons/glass-bottle.png",
+  "apps/app-frontend/src/assets/instance-icons/gold-block.webp",
+  "apps/app-frontend/src/assets/instance-icons/golden-apple.png",
+  "apps/app-frontend/src/assets/instance-icons/grass-block.webp",
+  "apps/app-frontend/src/assets/instance-icons/iron-block.webp",
+  "apps/app-frontend/src/assets/instance-icons/item-frame.png",
+  "apps/app-frontend/src/assets/instance-icons/netherrack.webp",
+  "apps/app-frontend/src/assets/instance-icons/oak-sapling.png",
+  "apps/app-frontend/src/assets/instance-icons/stone.webp",
+  "apps/app-frontend/src/assets/instance-icons/totem-of-undying.png",
+  "apps/app-frontend/src/assets/instance-icons/water-bucket.png",
+]
+SPDX-FileCopyrightText = "Mojang Studios / Microsoft"
+SPDX-License-Identifier = "LicenseRef-Minecraft-Resources"
+
+[[annotations]]
+path = [
+  "apps/app-frontend/src/data/about/avatars/*.jpg",
+  "apps/app-frontend/src/data/about/avatars/*.png",
+]
+SPDX-FileCopyrightText = "Respective profile image authors"
+SPDX-License-Identifier = "LicenseRef-Third-Party-Assets"
+
+[[annotations]]
+path = [
+  "apps/app-frontend/src/assets/multiplayer/hongshi.png",
+  "apps/app-frontend/src/assets/multiplayer/terracotta.webp",
+]
+SPDX-FileCopyrightText = "Respective provider copyright holders"
+SPDX-License-Identifier = "LicenseRef-Third-Party-Assets"
+
+[[annotations]]
+path = [
+  "apps/app-frontend/src/assets/lab/minecraft-preview.webp",
+  "apps/app-frontend/src/components/lab/recipe-generator/bg/*.png",
+]
+SPDX-FileCopyrightText = "Mojang Studios / Microsoft"
+SPDX-License-Identifier = "LicenseRef-Minecraft-Resources"
+
+[[annotations]]
+path = [
+  "packages/assets/icons/HMCL.ico",
+  "packages/assets/icons/PCL2.ico",
+  "packages/assets/icons/PCL2_CE.ico",
+]
+SPDX-FileCopyrightText = "Respective launcher artwork creators"
+SPDX-License-Identifier = "LicenseRef-Third-Party-Assets"
+
+[[annotations]]
+path = "packages/assets/icons/tags/loaders/*.svg"
+SPDX-FileCopyrightText = "Respective loader copyright holders"
+SPDX-License-Identifier = "LicenseRef-Third-Party-Assets"
+
+[[annotations]]
+path = [
+  "packages/app-lib/src/api/minecraft_skins/assets/test/notch.png",
+  "packages/app-lib/src/api/minecraft_skins/assets/test/notch_normalized.png",
+]
+SPDX-FileCopyrightText = "Mojang Studios / Microsoft"
+SPDX-License-Identifier = "LicenseRef-Minecraft-Resources"

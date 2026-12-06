@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { fixupPluginRules } from '@eslint/compat'
 import { createConfigForNuxt } from '@nuxt/eslint-config/flat'
 import turboPlugin from 'eslint-plugin-turbo'

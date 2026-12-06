@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Bridge from the transport-free telemetry contract to OpenTelemetry.
 //!
 //! The sink never performs I/O on the caller's thread: log records go into the

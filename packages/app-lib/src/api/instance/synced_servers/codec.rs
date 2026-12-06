@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::super::synced_options::{nbt_from_bytes, nbt_to_bytes};
 use super::limits::{MAX_SERVER_BYTES, validate_size};
 use crate::ErrorKind;

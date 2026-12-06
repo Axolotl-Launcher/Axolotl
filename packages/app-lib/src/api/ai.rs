@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! AI provider catalog, credentials, and text-generation adapters.
 
 pub mod chat;

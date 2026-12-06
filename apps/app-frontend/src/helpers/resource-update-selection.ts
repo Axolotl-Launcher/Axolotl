@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { confirmedContentGroupKey, type ContentItem, type useVIntl } from '@modrinth/ui'
 
 import { type InstallJobSnapshot, wait_for_install_job } from './install'

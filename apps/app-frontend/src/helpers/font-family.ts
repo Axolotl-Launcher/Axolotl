@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 /**
  * Font family plumbing shared by the appearance settings pickers and the theme
  * store. Kept free of imports so `node --test` can load it directly.

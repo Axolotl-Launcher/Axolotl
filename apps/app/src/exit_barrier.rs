@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The exit barrier (spec §8.6). An ordinary close starts the barrier on a
 //! worker before requesting the native exit. Tauri's restart and direct Exit
 //! events use the event handlers when native shutdown has already begun:

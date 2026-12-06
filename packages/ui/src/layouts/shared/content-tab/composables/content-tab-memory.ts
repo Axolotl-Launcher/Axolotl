@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 export type ContentTabMemory = Record<string, Map<string, unknown>>
 
 // The browser keeps one store for the lifetime of the page, so moving between

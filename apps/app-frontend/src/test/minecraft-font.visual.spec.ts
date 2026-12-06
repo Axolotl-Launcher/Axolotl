@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import '@/assets/stylesheets/global.scss'
 
 import { expect, it } from 'vitest'

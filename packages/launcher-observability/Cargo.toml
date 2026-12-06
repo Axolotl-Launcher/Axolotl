@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Axolotl Team
+# SPDX-License-Identifier: GPL-3.0-only
+
 [package]
 name = "launcher-observability"
 version = "0.1.0"

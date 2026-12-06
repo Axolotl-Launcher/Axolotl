@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Critical sections keep an install future alive through file publication
 //! and rollback after its job is canceled.
 //!

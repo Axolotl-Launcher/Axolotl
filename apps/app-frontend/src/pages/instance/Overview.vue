@@ -1,3 +1,7 @@
+<!-- SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors -->
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 <template>{{ instance.name }} overview</template>
 <script setup lang="ts">
 import type ContextMenu from '@/components/ui/ContextMenu.vue'

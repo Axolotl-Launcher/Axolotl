@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Service order for queued units (T4.6, M5): pick the band by aging first,
 //! then rotate between instances inside that band, so one busy instance
 //! cannot keep another waiting. For L0–L2 the wait is bounded by

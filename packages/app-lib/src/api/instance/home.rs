@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use crate::event::InstancePayloadType;
 use crate::event::emit::emit_instance;
 use crate::state::{

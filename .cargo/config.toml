@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+# SPDX-FileCopyrightText: 2026 Axolotl Team
+# SPDX-License-Identifier: GPL-3.0-only
+
 [build]
 # Shared by dev, CI and release builds. The Tauri entry point and CI setup
 # lower this to two jobs on macOS ARM64 hosts.

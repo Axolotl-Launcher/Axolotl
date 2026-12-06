@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use rmcp::transport::streamable_http_server::session::{
     SessionManager, local::LocalSessionManager,
 };

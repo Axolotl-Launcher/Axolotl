@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Process-wide observability wiring for the launcher runtime.
 //!
 //! The contract crate is transport-free; this module reads the OTLP

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The launcher's own settings live in eight documents rather than one: the
 //! keys of `Settings` are split by `DOMAINS`, so `appearance.json` carries the
 //! look of the launcher while `download.json` carries how it fetches.

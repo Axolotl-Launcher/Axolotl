@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! What the telemetry collections promise: the installation the launcher
 //! reports as, and the events waiting to be uploaded.
 

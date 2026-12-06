@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { describe, expect, it } from 'vitest'
 import { type Component, defineComponent, h } from 'vue'
 

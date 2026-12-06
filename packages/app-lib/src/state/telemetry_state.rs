@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Installation identity, heartbeat day and bounded queue in one independent
 //! document. Each update is one serialized publication; uploads hold no writer.
 

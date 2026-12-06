@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 /**
  * Shared Tailwind token class maps for reka-ui primitives.
  * Only existing theme tokens are used (surface-*, text-[var(--color-text-primary)]|primary|secondary,

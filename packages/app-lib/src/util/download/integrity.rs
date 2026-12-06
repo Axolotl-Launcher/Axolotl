@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Integrity hashing and content validation for downloaded files.
 
 use super::super::io::IOError;

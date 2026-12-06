@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import type { MessageDescriptor } from '@modrinth/ui'
 
 import type { InstanceLoader } from '@/helpers/types'

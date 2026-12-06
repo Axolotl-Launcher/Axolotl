@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-License-Identifier: GPL-3.0-only
+
 use async_trait::async_trait;
 
 use crate::model::{Error, Version};

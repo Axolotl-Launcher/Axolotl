@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 /**
  * The Warden's keyframe animations, transcribed from Minecraft 26.2
  * (`net.minecraft.client.animation.definitions.WardenAnimation`). Each channel

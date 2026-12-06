@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import atlasLayoutData from './assets/texture-atlas.json'
 import atlasUrl from './assets/texture-atlas.webp?url'
 import type { JavaVersionId } from './types.ts'

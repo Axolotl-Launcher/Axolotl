@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { useGLTF } from '@tresjs/cientos'
 import { useTexture } from '@tresjs/core'
 import * as THREE from 'three'

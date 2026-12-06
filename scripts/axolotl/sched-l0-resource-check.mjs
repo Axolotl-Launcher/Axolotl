@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Fourth invariant of the L0 supervisor (spec §5.1, §6.3.3): code in the L0
 // module holds no resource of the total order. Leaf primitives are the only
 // locks L0 may take; everything else must be dispatched to another level.

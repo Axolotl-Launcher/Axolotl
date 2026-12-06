@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! User-created groups for saved resources. Membership is keyed by
 //! `source:project_id`, so a favorite can be grouped without resolving the
 //! resource it maps to.

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import type { GameInstance } from './types'
 
 export const MANAGED_GAME_DIRECTORY_KEY = 'managed'

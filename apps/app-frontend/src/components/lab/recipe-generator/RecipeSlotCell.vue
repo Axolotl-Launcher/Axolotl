@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 <!-- 由 S4 集成到 LabRecipeGenerator.vue -->
 <script setup lang="ts">
 import { defineMessages, useVIntl } from '@modrinth/ui'

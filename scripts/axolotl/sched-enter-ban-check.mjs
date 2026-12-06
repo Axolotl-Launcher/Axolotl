@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Text rules ⑦ and ⑧ of design v8 §6.2.3. These are auxiliary: the guarantee
 // comes from the API shape (`with_critical_section` takes three closures, so a
 // missing branch is E0061, and the guard cannot be built outside it). The text

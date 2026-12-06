@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import type { ResourceText, SourceReleaseRef } from './resources'
 import type { TranslationRequest, TranslationSegment } from './translation-batching'
 

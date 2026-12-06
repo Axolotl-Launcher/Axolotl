@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! What the Google Translate IP cache promises: the addresses a scan probed
 //! are read back fastest first.
 

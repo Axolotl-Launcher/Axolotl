@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Murmur2 fingerprinting shared by every content provider.
 
 /// Bytes that Murmur2 skips so a file hashes the same regardless of how its

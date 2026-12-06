@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Screenshot identities are user relationships, not a persisted file index.
 
 use super::{Media, collection};

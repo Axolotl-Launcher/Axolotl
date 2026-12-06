@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import itemNameIndexData from './assets/vanilla/item-name-index.json' with { type: 'json' }
 
 type RecipeItemNameIndex = {

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 export { default as BrowsePageSizeSelector } from './components/BrowsePageSizeSelector.vue'
 export { default as BrowseResultControls } from './components/BrowseResultControls.vue'
 export { default as BrowseSourceSelector } from './components/BrowseSourceSelector.vue'

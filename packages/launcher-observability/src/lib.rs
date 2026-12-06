@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Stable, transport-free telemetry contract for Axolotl extensions.
 //!
 //! The launcher installs one or more [`TelemetrySink`] implementations at

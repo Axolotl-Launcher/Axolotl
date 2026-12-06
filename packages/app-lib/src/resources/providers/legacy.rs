@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Offline projection of compatible legacy payloads through the source adapters.
 
 use serde_json::Value;

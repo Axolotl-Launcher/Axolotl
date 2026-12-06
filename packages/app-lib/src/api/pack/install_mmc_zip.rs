@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Installer for MultiMC/Prism export zips.
 //!
 //! Export zips carry the same `mmc-pack.json` + `instance.cfg` layout as an

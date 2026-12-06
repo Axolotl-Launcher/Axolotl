@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The probed addresses of the Google Translate server.
 //!
 //! A row is one address and the latency it answered with. The cache is

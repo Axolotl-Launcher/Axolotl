@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use crate::ErrorKind;
 use crate::state::store::Handle;
 use crate::state::store::minecraft_device_tokens::MinecraftDeviceTokenRecord;

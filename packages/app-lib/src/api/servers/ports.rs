@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Platform utilities for inspecting and terminating processes that hold a
 //! TCP port, used to resolve "port already in use" conflicts.
 

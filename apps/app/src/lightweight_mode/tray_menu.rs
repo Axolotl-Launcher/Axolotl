@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::{
     LAUNCH_INSTANCE_PREFIX, LightweightMode, TRAY_ID, TrayLabels, tray_labels,
 };

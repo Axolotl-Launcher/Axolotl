@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Shared scanning for the scheduler gates (`sched-*.mjs`). The scans are
 // lexical: they read Rust source with comments and literals blanked out, so
 // every result is a lower bound of what the code really contains.

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::*;
 use std::io::{Cursor, Write};
 fn command(name: &str, args: Value) -> Command {

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The read-only scheduler view (M6): one snapshot of what the inversion
 //! guards see, so they can be verified. Building a view only reads; it holds
 //! nothing past its own return and changes nothing.

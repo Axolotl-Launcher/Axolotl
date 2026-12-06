@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Fixtures F1–F7 of design v8 §4.7: declarations the inventory generator must
 // parse from the real sources (cross-line statics, same-name statics in two
 // modules, bare newtype fields that a type-shaped pattern cannot see).

@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 <script setup lang="ts">
 import { DownloadIcon, SearchIcon, SpinnerIcon } from '@modrinth/assets'
 import { Button, defineMessages, NewModal, SkinPreviewRenderer, useVIntl } from '@modrinth/ui'

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-License-Identifier: MIT
+
 //! # Daedalus
 //!
 //! Daedalus is a library which provides models and methods to fetch metadata about games

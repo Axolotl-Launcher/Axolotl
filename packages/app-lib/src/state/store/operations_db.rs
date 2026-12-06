@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Optional task history. No connection to this service is attached to the core.
 use sqlx::{
     Executor, SqlitePool,

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::{Initialization, InitializationUnavailable};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;

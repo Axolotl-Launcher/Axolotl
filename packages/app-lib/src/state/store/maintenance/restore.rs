@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Explicit offline restore, with a durable roll-forward receipt before replacing
 //! the first authority. Prior files remain in the restore workspace.
 use super::super::{records_db, resource_identity_db};

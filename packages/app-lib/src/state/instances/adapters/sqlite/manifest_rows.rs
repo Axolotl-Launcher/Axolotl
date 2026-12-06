@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Stable publication revisions and a complete raw relationship snapshot.
 use futures::TryStreamExt;
 use serde_json::{Map, Value, json};

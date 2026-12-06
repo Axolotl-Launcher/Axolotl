@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { canEditImage } from '@/components/instance/studio/image-encoding'
 
 /** Formats offered by the background picker and recognized by the launcher. */

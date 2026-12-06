@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The skin an offline account shows locally.
 //!
 //! The variant column is constrained the same way a saved skin's is, so the two

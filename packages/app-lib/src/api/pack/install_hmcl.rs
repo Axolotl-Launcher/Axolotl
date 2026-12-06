@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Installer for HMCL modpacks.
 //!
 //! HMCL packs are zips carrying a `modpack.json` with the pack name and game

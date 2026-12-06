@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 <template>
     <NavIconSvg :motion="motion">
         <circle class="settings-hub" cx="12" cy="12" r="3" />

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Prepare the unattended Fabric launcher's files with the shared download engine.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 /*
     tracing is set based on the environment variable RUST_LOG=xxx, depending on the amount of logs to show
         ERROR > WARN > INFO > DEBUG > TRACE

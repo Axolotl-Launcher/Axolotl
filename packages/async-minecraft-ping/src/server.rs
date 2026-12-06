@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: Jay Vana and async-minecraft-ping contributors
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
 //! This module defines a wrapper around Minecraft's
 //! [ServerListPing](https://wiki.vg/Server_List_Ping)
 

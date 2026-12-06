@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Typed IPC payloads. Commands are registered only when their services exist.
 
 use chrono::{DateTime, Utc};

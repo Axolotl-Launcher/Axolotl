@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import fs from 'node:fs/promises'
 
 const MINECRAFT_ASSETS_VERSION = '13f6f6ec4fae33d9724b16ed1e332657a6c125c8'

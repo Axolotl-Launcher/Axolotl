@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Which generation of the resource cache is current.
 //!
 //! Clearing the cache bumps the generation, which is what a write started

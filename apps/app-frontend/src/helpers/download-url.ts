@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { normalizeModrinthCdnUrl } from './modrinth-cdn.ts'
 
 /** Recover known public mirror paths; unknown retired URLs must not be opened. */

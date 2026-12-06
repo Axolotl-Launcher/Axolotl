@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { type QueryClient, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { watch } from 'vue'
 

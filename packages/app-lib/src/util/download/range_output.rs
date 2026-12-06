@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Positional output for native HTTP/1.1 and HTTP/2 range downloads.
 
 use crate::util::download::constants::{

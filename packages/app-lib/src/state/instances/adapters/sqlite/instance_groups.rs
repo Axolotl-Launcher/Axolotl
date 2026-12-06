@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! What an earlier launcher build left in the grouping tables.
 //!
 //! Groups live in a settings file now; these tables are only read once, when

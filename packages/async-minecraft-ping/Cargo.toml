@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Jay Vana and async-minecraft-ping contributors
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
 [package]
 name = "async-minecraft-ping"
 version = "0.8.0"

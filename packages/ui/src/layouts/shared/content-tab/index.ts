@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 export { default as ContentCardItem } from './components/ContentCardItem.vue'
 export { default as ContentCard } from './components/ContentCardItem.vue'
 export { default as ContentCardTable } from './components/ContentCardTable.vue'

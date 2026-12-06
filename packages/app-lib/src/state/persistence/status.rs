@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Availability belongs to one document; callers decide how its service degrades.
 
 #[derive(Clone, Debug, Eq, PartialEq)]

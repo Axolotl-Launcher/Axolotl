@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Local MCP surface over the telemetry the launcher keeps in memory.
 //!
 //! This is a sibling of `launcher-mcp`, not a replacement: the launcher tools

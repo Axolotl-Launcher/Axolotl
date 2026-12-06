@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Size-bounded OAuth records stored entirely in the OS credential store.
 
 use serde::{Deserialize, Serialize};

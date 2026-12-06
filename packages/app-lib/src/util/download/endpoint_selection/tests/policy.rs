@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::super::model::{Protocol, ThroughputSample};
 use super::super::policy::*;
 use std::time::{Duration, Instant};

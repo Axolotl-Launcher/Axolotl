@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Axolotl Team
+# SPDX-License-Identifier: GPL-3.0-only
+
 # Recompute the `pnpmDeps` fixed-output hash in nix/axolotl.nix from the current
 # pnpm lockfile. Run it from the repository root, e.g.
 # `nix develop . --command update-pnpm-deps`.

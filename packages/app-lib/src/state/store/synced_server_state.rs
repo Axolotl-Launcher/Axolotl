@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! How far the canonical multiplayer server list has been revised.
 
 use sqlx::SqliteConnection;

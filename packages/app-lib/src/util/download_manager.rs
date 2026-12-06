@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use crate::util::download::constants::DOWNLOAD_INITIAL_SPEED_FLOOR as INITIAL_SPEED_FLOOR;
 use crate::util::download::constants::DOWNLOAD_SPEED_SAMPLE_HISTORY as SAMPLE_HISTORY;
 use crate::util::download::constants::DOWNLOAD_SPEED_SAMPLE_INTERVAL_MS as SAMPLE_INTERVAL_MS;

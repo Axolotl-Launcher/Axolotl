@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::super::business_error;
 use launcher_tools::ToolError;
 use std::path::{Path, PathBuf};

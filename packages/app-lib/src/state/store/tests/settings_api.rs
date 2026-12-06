@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! What the settings patch promises: field-level merges, the privacy fields it
 //! must not touch, and the one write it performs at a time.
 

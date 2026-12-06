@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Keeps the tools an AppImage carries from shadowing the host's own.
 //!
 //! The AppImage's `AppRun` puts `$APPDIR/usr/bin` first on `PATH`, and the

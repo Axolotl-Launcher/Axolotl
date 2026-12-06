@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::{Observation, Origin};
 use crate::state::store::game_option_locale_origins::{
     GameOptionLocaleOrigins, LocaleOriginKey, LocaleOriginRecord,

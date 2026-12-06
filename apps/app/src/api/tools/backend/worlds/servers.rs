@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::super::{business_error, page, serialize};
 use super::{paths, stopped, summary};
 use launcher_tools::{Command, PackPolicy, ToolError};

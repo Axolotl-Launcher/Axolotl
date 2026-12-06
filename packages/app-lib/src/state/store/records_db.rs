@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Optional, release-independent daily history. Never attached to the core.
 use crate::state::persistence::{
     Persistence,

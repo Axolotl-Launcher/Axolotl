@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Publication of portable versions after internal loader installation completes.
 
 use std::collections::{HashMap, HashSet};

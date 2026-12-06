@@ -1,4 +1,9 @@
 /*
+ * SPDX-FileCopyrightText: 2026 Axolotl Team
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
+/*
  * The content pane's rounded top-left corner leaves a concave quarter-circle
  * notch over the launcher background. A transparent circle with a spread
  * shadow fills the area outside its edge; clipping to the top-left quadrant

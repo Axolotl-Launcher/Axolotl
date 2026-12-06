@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 #[cfg(test)]
 use crate::util::download::constants::DOWNLOAD_DNS_TEST_DNS_LOOKUP_FAILED;
 use crate::util::download::constants::{

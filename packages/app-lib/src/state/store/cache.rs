@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The responses fetched for the launcher, kept between runs.
 //!
 //! A row is the payload fetched for one type and id, the alias it answers to as

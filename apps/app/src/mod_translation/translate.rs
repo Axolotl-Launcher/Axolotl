@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! 翻译编排：双通道调度、质量回修、class 处置、模组名、硬验收、打包、进度上报。
 
 use std::collections::{BTreeMap, BTreeSet};

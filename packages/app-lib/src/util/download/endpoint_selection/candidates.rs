@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::fastly_rules;
 use super::model::{CandidateSource, EndpointCandidate};
 use super::policy::MAX_CANDIDATES;

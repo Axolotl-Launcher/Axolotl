@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Provider-neutral resource queries with independent, rebuildable caching.
 
 pub use content_management::resources::*;

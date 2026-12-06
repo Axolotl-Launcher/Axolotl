@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The `manifest.json` contract every theme pack has to satisfy.
 //!
 //! The manifest is the only thing the launcher trusts before it reads any other

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { defineMessage, type useVIntl } from '@modrinth/ui'
 
 import { errorMessage } from './error-text'

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The run-time half of the order check, for instrumented test runs only:
 //! debug builds with `SCHED_ORDER_GUARD=1`. Annotated acquisition sites call
 //! [`hold`] for a guard they keep and [`touch`] for one dropped within its

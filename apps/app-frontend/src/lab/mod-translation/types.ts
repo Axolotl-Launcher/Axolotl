@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 export type ModTranslationPhase =
     'prepare' | 'research' | 'language' | 'repair' | 'class' | 'validation' | 'packaging'
 

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::*;
 use crate::state::instances::adapters::sqlite::test_support::test_pool;
 use crate::state::{ContentOwnershipKind, ContentProvider, ProjectType};

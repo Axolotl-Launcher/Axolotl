@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-License-Identifier: GPL-3.0-only
+
 use std::sync::Arc;
 use tauri::{Manager, Runtime};
 use tokio::sync::Mutex;

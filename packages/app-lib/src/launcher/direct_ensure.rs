@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Dependency completion for directly linked installations (HMCL/PCL parity).
 //!
 //! HMCL and PCL auto-download missing libraries, assets, and logging configs

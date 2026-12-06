@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::*;
 use crate::state::DirectoryInfo;
 use crate::state::instances::adapters::sqlite::instance_rows;

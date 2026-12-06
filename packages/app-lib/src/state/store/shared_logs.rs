@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The logs the user has shared, newest first.
 //!
 //! A shared log keeps the token its upload answered with, which is what deletes

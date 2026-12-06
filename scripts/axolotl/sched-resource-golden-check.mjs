@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Golden-set regression for the managed-resource generator (spec §6.3.2
 // criterion 3): every historical item must appear in the generated set G, so a
 // generator that silently captures less fails instead of passing quietly.

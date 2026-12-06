@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! What the launcher has recorded about a world it found in an instance.
 //!
 //! One row per world an instance holds: how it should be displayed, and — for a

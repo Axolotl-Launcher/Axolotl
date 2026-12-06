@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::create_direct_link_instance::create_direct_link_instance_at_root;
 use crate::api::pack::import::{
     ImportLauncherType,

@@ -1,3 +1,7 @@
+<!-- SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors -->
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 # @modrinth/api-client
 
 Platform-agnostic client used by Axolotl for public content-service APIs. It supports Nuxt, Tauri and generic Node/browser environments. Modrinth account login, friends and commercial hosting integrations have been removed from this fork; do not reintroduce their modules, node authentication or socket clients during upstream synchronization.

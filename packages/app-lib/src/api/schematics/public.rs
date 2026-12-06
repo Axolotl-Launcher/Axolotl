@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Public source adapters. Reference: Axolotl PR #1016's acquisition protocols.
 
 mod covers;

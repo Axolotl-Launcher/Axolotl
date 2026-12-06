@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import type { mount } from '@vue/test-utils'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, expect, it } from 'vitest'

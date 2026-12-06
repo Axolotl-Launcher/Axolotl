@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 # Desktop Update Announcements
 
 Launcher release announcements are bundled with `apps/app-frontend` and shown after a completed app update and in Settings > Updates.

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Generates the managed-resource inventory of the scheduler design (spec §6.3.1):
 // the generated set G, the registry R with ranks, the exclusions E, the
 // acquisition points and the recall gap C \ G. Output is deterministic and

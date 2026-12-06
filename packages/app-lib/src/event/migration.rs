@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! First storage takeover is awaited before the runtime becomes available.
 use super::{LoadingBarId, LoadingBarType};
 

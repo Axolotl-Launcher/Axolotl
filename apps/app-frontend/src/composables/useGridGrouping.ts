@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { useStorage } from '@vueuse/core'
 import dayjs from 'dayjs'
 import type { Ref } from 'vue'

@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 <template>
     <section :data-instance-id="flow.instanceId.value" class="flex flex-col gap-2 py-2">
         <h2 class="m-0 text-xl font-semibold text-[var(--color-text-primary)]">{{ title }}</h2>

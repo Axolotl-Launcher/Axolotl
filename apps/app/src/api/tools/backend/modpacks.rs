@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::{LauncherBackend, business_error, jobs, resources, reviewed};
 use launcher_tools::{BackendContext, Command, Source, ToolError};
 use serde_json::{Value, json};

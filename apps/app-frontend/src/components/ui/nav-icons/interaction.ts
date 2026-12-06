@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { inject, type InjectionKey, provide, readonly, type Ref, ref } from 'vue'
 
 /** What a nav button tells the icon in its slot. */

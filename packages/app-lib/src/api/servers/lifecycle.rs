@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Server process control: starting, stopping, and monitoring the JVM.
 
 use std::path::{Path, PathBuf};

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! A minimal OAuth 2.0 authorization code grant flow redirection/reply loopback URI HTTP
 //! server implementation, compliant with [RFC 6749]'s authorization code grant flow and
 //! [RFC 8252]'s best current practices for OAuth 2.0 in native apps.

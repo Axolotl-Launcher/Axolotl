@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 const SHIFTS = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21]
 const CONSTANTS = Array.from({ length: 64 }, (_, i) =>
     Math.floor(Math.abs(Math.sin(i + 1)) * 2 ** 32),

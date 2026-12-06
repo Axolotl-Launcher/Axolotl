@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The five priority bands (M3). Bands do not overlap and never preempt
 //! within themselves. Preemption is decided only by the base band, which is
 //! the tag's level; aging moves the effective band, which decides service

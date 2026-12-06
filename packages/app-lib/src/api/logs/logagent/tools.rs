@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-FileCopyrightText: 2018-2024 Aternos GmbH & ZeinkLab
+// SPDX-License-Identifier: GPL-3.0-only AND MIT
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;

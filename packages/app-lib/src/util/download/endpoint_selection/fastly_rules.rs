@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::model::{CandidateSource, EndpointCandidate};
 use crate::util::download::constants::ENDPOINT_HINT_LIFETIME;
 use crate::util::download::modrinth_cdn;

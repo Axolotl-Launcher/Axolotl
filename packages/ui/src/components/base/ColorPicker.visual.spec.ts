@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { userEvent } from '@vitest/browser/context'
 import type { mount, VueWrapper } from '@vue/test-utils'
 import { flushPromises } from '@vue/test-utils'

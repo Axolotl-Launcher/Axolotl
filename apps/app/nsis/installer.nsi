@@ -1,3 +1,7 @@
+; SPDX-FileCopyrightText: The Tauri Programme in the Commons Conservancy
+; SPDX-FileCopyrightText: 2026 Axolotl Team
+; SPDX-License-Identifier: (Apache-2.0 OR MIT) AND GPL-3.0-only
+
 Unicode true
 ManifestDPIAware true
 ; Add in `dpiAwareness` `PerMonitorV2` to manifest for Windows 10 1607+ (note this should not affect lower versions since they should be able to ignore this and pick up `dpiAware` `true` set by `ManifestDPIAware true`)

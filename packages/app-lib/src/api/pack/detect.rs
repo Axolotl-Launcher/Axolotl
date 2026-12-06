@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Local modpack file format detection.
 //!
 //! Detects the modpack format of a local archive by inspecting its contents

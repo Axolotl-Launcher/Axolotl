@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 <template>
     <!-- QQ 频道官方图标（pd.qq.com favicon.svg，与官网一致） -->
     <svg

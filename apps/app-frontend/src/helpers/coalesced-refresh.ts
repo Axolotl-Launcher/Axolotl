@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 /** Coalesces bursts and permits one trailing refresh while a read is in flight. */
 export function createCoalescedRefresh(read: () => Promise<void>, disposed: () => boolean) {
     let pending: Promise<void> | undefined

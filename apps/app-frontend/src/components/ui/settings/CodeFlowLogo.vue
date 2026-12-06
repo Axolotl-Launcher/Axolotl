@@ -1,3 +1,7 @@
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-FileCopyrightText: CodeFlow -->
+<!-- SPDX-License-Identifier: GPL-3.0-only AND LicenseRef-Third-Party-Assets -->
+
 <script setup lang="ts">
 import { useId } from 'vue'
 

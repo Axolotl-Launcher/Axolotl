@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! JSON account identities and OS credentials; SQL is only a legacy importer.
 
 pub(crate) mod document;

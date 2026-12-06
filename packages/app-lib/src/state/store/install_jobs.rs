@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! An install job: what it was asked to do, how far it got, and its state.
 
 use sqlx::SqliteConnection;

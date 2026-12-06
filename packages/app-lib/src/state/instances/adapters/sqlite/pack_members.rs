@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::values::{project_type_from_str, timestamp, unsigned};
 
 use super::content_sets::bump_content_set_revision_in_transaction;

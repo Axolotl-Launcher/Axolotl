@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 /*
     Event listeners for interacting with the Rust api
     These are all async functions that return a promise that resolves to the payload object (whatever Rust is trying to deliver)

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! What the Minecraft account collections promise, and the records the
 //! launcher credentials leave in them.
 

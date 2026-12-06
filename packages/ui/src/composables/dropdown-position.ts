@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { autoUpdate, computePosition, flip, offset, shift, size } from '@floating-ui/vue'
 import { computed, nextTick, onScopeDispose, type Ref, ref, watch } from 'vue'
 

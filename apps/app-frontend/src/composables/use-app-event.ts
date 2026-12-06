@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { instance_listener } from '@/helpers/events.js'
 
 import { useScopedEventListeners } from './use-scoped-event-listeners'

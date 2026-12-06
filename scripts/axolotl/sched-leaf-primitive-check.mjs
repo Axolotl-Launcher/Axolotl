@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Leaf primitives (spec §5.2): the six registered leaves, with the worst-case
 // critical section of the two that are not bounded, and the rule that L0 code
 // locks nothing outside the leaf table unless it is a recorded pending access

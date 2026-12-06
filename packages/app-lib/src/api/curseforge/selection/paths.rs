@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Install target folders and manual download materialization.
 
 use super::downloads::curseforge_file_page_url;

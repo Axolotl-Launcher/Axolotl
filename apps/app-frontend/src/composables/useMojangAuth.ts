@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { listen } from '@tauri-apps/api/event'
 import { computed, onScopeDispose, readonly, type Ref, shallowRef, watch } from 'vue'

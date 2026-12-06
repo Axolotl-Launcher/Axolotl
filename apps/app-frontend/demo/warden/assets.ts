@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 /**
  * The egg's files in `assets/warden/`, as the build serves them. Only their URLs are
  * bundled; each file is fetched when the capture's world first needs it.

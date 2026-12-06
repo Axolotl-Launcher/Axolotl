@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::sync_content_files::{
     installed_modrinth_version_id, instance_content_root, join_content_path,
     project_type_for_file, sync_instance_content_files,

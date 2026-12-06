@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Range downloads with independent retries, HTTP/1 fallback, and durable checkpoints.
 
 use super::h2_download::{H2DownloadFailure, H2DownloadOutcome};

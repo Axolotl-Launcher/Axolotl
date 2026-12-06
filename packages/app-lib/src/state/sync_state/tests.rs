@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::{journal::Transaction, manifest, *};
 use serde_json::{Map, Value, json};
 

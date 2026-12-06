@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 /**
  * Vanilla Java Edition dye colors, in the order used by the game's dye color
  * index (0 = white … 15 = black). The hex values are the diffuse colors the

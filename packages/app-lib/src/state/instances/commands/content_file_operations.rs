@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::sync_content_files::instance_content_root;
 use crate::resources::ArtifactIntegrity;
 use crate::resources::execution::{checked_path, matches_file};

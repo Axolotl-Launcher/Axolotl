@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The journal an interrupted legacy content replacement is recovered from.
 
 use crate::state::store::recovery_documents;

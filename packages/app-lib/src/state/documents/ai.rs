@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! `ai.json`: the AI feature switch, the per-provider configuration and the
 //! model overrides. Keys are columns of `ai_settings`, `ai_provider_configs`
 //! and `ai_provider_models`; credentials never appear here, they are keyring

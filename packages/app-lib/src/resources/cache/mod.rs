@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! An independently versioned SQLx pool. No joins or transactions use app.db.
 
 #[cfg(test)]

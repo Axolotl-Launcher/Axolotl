@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The packs the launcher keeps a single copy of and shares with instances.
 //!
 //! A pack is stored once per content hash, so a second upload of the same file

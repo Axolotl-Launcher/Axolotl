@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 /**
  * Extensions the backend routes to the modpack installer. Keep in sync with
  * `parse_command` in `packages/app-lib/src/api/handler.rs`, which also sniffs

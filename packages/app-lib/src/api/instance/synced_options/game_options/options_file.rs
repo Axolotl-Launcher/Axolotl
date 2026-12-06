@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Reads and edits `options.txt` without changing unrelated lines or file formatting.
 
 use super::catalog::{LEGACY_DATA_VERSIONS, release_version};

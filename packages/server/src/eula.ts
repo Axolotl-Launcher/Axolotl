@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { parseProperties, serializeProperties, type PropertiesEntry } from './properties.ts'
 
 const EULA_KEY = 'eula'

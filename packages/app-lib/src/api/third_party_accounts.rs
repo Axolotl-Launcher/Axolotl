@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Third-party grants stay in the native runtime; webviews receive only account summaries.
 
 use std::sync::{LazyLock, Mutex};

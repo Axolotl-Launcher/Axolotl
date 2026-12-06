@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Remaining-byte shares for explicitly forced independent downloads.
 
 use crate::util::download::constants::{

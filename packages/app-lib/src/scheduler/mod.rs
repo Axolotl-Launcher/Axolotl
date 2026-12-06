@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The five-level task scheduler: leaf locking, the per-family resource order
 //! and its instrumented guard, the L0 supervisor and executor, scheduling
 //! tags, the bands with aging, admission quotas, per-instance fairness, the

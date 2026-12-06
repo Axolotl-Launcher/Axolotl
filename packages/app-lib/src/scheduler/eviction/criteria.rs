@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Which services may be swapped out (spec §7.2, T5.1). A service is
 //! swappable only when all seven criteria hold:
 //!

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: MIT
+
 use crate::modded::{Processor, SidedDataEntry};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};

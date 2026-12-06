@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Theseus state management system
 use crate::util::download::constants::MAX_CONCURRENT_INSTALL_JOBS;
 use crate::util::download::constants::{

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::super::options_file::{input_error, sha1_bytes};
 use super::archive::{self, ArchiveIndex};
 use crate::state::ModrinthProjectId;

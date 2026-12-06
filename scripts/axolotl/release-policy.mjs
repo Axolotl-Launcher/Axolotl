@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 // This tag was published only for temporary testing and is not a release baseline.
 export function isExcludedRelease(tag) {
     return tag === 'v1.9.9'

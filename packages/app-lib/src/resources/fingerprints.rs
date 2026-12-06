@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Attribute-validated byte evidence shared by scans and recognition.
 
 use std::collections::HashMap;

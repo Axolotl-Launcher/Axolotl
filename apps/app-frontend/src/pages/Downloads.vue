@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 <template>
     <div class="box-border flex min-h-full w-full flex-col gap-3 p-6">
         <div class="flex flex-wrap items-center justify-between gap-3">

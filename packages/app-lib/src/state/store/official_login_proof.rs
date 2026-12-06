@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Proof that the official Minecraft login succeeded on this installation.
 
 use sqlx::SqliteConnection;

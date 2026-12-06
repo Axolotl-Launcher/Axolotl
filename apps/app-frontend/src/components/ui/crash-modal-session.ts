@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 /** Coalesce duplicate notifications for one visible game run, regardless of delivery delay. */
 export function createCrashModalSession() {
     let visible: { instanceId: string; runId?: string } | null = null

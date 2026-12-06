@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { Client as CrowdinClient, type Credentials } from '@crowdin/crowdin-api-client'
 import { parse, TYPE } from '@formatjs/icu-messageformat-parser'
 import { execFileSync } from 'node:child_process'

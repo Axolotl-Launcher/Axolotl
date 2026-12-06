@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 /**
  * Reads the `message` a rejected `invoke` carries, or `null` when the value has
  * no string message.

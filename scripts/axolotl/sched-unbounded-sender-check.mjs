@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 // L0 posts without waiting (spec T3.3): inside the L0 module the event
 // delivery path has no unbounded channel and no `.send(..).await`; delivery
 // goes through the bounded `L0Queue` with `try_send`. (The executor's one-shot

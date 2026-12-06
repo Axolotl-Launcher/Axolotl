@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 export const FALLEN_AUTH_PROXY_BLOG_URL =
     'https://blog.fallenbreath.me/zh-CN/2025/minecraft-service-proxy'
 

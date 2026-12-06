@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import type { SymlinkMethodChoice, SymlinkMethodInstance } from '@modrinth/ui'
 
 import { import_instance } from '@/helpers/import.js'

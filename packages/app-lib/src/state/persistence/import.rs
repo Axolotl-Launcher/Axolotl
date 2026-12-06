@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! A document is published and verified before its durable handover marker.
 //! Neither an interrupted import nor a damaged new authority revives old rows.
 

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The named groups the screenshots of an instance can be filed under.
 
 use sqlx::{Executor, Sqlite, Transaction};

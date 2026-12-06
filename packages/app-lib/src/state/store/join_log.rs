@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! When each server of an instance was last joined.
 
 use chrono::{DateTime, TimeZone, Utc};

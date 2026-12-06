@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Admission quotas (spec §8.3). Quotas belong to admission, not to
 //! scheduling: each class reserves a minimum and is capped at a maximum of
 //! concurrent units, and the minimums together must fit inside the global

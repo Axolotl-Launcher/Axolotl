@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! "Abort, then rebuild at once" must never leave two instances alive: the
 //! rebuild waits on the rebuild lock until the old instance's tasks have
 //! drained to zero. Counted with a live-instance gauge.

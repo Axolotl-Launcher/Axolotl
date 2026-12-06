@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 <template>
     <DialogRoot :open="open" @update:open="emit('update:open', $event)">
         <DialogTrigger v-if="$slots.default" as-child>

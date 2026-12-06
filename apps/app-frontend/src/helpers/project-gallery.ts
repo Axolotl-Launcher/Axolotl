@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 export const MC_SERVER_BANNER_NAME = '__mc_server_banner__'
 
 export interface ProjectGalleryImage {

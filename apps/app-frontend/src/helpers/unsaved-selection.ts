@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 /**
  * Routes whose content selection is shared across the discover experience.
  * Moving between these keeps the selection, so navigation never prompts.

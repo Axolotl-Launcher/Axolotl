@@ -1,3 +1,7 @@
+; SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+; SPDX-FileCopyrightText: 2026 Axolotl Team
+; SPDX-License-Identifier: GPL-3.0-only
+
 ; https://nsis.sourceforge.io/ShellExecWait
 !ifndef AXL_INSTALLER_UI_PATH
   !if /FileExists "$%AXOLOTL_INSTALLER_UI_PATH%"

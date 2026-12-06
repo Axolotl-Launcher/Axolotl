@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! What the saved favorites promise: one row per provider project, a save
 //! that keeps the time the favorite was first saved, and a removal that
 //! leaves the other projects of the same resource alone.

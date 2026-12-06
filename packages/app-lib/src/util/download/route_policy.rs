@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Pure route classification helpers used by the download coordinator.
 
 use crate::util::download::constants::{

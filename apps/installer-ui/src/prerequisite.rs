@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 #[cfg(test)]
 use std::cell::Cell;
 use std::{cell::RefCell, ffi::OsString, mem::size_of};

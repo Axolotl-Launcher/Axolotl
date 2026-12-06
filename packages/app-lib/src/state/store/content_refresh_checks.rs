@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Successful update results survive failed attempts and page lifetimes.
 
 use crate::resources::{SourceId, SourceReleaseRef, ipc::ResourceTarget};

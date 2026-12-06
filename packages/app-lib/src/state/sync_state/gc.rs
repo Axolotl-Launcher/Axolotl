@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Cleanup of superseded, journaled sync generations.
 
 use super::{ensure_supported_generation, journal, manifest};

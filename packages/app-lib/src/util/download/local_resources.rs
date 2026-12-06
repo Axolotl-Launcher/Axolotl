@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Disk admission and local pressure measurements for download scheduling.
 
 use crate::util::download::constants::{

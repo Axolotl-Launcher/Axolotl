@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::support;
 use crate::resources::{ContentHash, HashAlgorithm};
 use crate::state::store::content_file_fingerprints::{

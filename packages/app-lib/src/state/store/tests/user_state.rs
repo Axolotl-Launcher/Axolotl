@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Domain handover and failure isolation using disposable databases only.
 use crate::state::{
     persistence::Persistence,

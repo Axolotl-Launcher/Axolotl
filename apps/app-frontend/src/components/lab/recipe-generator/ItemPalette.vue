@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 <script setup lang="ts">
 import { defineMessages, StyledInput, useVIntl, useVirtualScroll } from '@modrinth/ui'
 import Fuse from 'fuse.js'

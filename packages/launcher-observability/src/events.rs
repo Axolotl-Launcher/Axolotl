@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Stable first-party event names. Extensions should use names of the form
 //! `ext.<extension-id>.<event>`.
 

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use crate::ErrorKind;
 
 // These limits bound automatic capture and projection, including embedded icons.

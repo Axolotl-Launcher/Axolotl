@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import vue from '@vitejs/plugin-vue'
 import { existsSync, readFileSync, statSync } from 'fs'
 import { extname, resolve, sep } from 'path'

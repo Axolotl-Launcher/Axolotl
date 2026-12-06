@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Defines the Minecraft settings Modrinth knows how to read and write.
 //!
 //! File keys and version conversions live here. The frontend supplies the labels

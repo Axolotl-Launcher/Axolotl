@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Shared receive-side accounting for native HTTP/2 streams.
 
 use crate::util::download::constants::{

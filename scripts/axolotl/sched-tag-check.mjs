@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 // A scheduling tag must not be forgeable (spec §4.1, checklist K2.1/K2.3):
 // `Tag` keeps every field private, derives neither `Deserialize` nor `Clone`,
 // has no `From`/`TryFrom`/`Deserialize` impl, and is only built in tag.rs.

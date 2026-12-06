@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! How far the import of the legacy cache got.
 
 use sqlx::SqliteConnection;

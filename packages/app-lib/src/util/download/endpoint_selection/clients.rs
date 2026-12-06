@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::EndpointSelector;
 use super::model::{EndpointLease, PoolKey, Protocol};
 use crate::util::fetch::{DownloadClients, ProxyPolicy};

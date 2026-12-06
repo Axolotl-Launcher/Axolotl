@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 /**
  * Fixture coverage for the parts the inline contract cannot reach: the walk, the
  * allowlist, the reporting and the missing-root notice. Every root is a fresh

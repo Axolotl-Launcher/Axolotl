@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! How far the shared game settings have been revised.
 
 use sqlx::SqliteConnection;

@@ -1,3 +1,7 @@
+<!-- SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors -->
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 <template>
     <!-- Tres* tags are resolved by the TresJS Vite plugin, not package exports. -->
     <!-- eslint-disable-next-line vue/no-undef-components -->

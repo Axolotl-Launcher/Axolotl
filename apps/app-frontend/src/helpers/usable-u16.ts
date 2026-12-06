@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 /**
  * `game_resolution` is a `WindowSize(u16, u16)` on the Rust side, so the only values
  * that survive a settings patch are integers in `1..=65535`. A cleared or half-typed

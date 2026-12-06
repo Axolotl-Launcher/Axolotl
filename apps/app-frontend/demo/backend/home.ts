@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import type { DailyPlaytime, DailyPlaytimeEntry } from '@/helpers/instance'
 
 import news from '../data/news.json'

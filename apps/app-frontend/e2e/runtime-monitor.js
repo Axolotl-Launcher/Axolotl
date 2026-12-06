@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Runs before module loading, including startup failures and subsequent reloads.
 ;(() => {
     const key = 'axolotl-e2e-errors'

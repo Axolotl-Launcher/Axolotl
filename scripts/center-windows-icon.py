@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Axolotl Team
+# SPDX-License-Identifier: GPL-3.0-only
+
 """Optically center the RGBA images stored in a Windows ICO file."""
 
 from __future__ import annotations

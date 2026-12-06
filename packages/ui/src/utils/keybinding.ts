@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 /**
  * The device a binding was recorded from. Keyboard bindings are matched against
  * `KeyboardEvent`, mouse bindings against `MouseEvent` and `WheelEvent`.

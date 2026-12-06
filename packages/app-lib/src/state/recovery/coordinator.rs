@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Record interpretation has a separate budget from file recovery execution.
 use crate::install::recovery::recover_published_jobs;
 use crate::state::State;

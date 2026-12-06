@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Evidence is disposable; identity and ownership remain in the core.
 use crate::state::store::{
     self, Handle,

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { installDemoBackend } from '../demo/backend'
 import { installDemoNetwork, showAnnouncements } from '../demo/backend/network'
 import { settingsHandlers, useDemoSettings } from '../demo/backend/settings'

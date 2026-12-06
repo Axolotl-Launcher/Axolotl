@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Persistence for the CurseForge API key set in the launcher.
 //!
 //! An empty value means the launcher does not override the key it was built

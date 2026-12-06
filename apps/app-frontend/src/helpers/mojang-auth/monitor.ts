@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 export type MojangAuthSource = 'auto' | 'official_only' | 'mirror_preferred' | 'official_preferred'
 
 export const mojangAuthKeys = { status: ['mojang', 'auth', 'reachability'] as const }

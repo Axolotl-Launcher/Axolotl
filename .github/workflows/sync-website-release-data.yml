@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Axolotl Team
+# SPDX-License-Identifier: GPL-3.0-only
+
 name: Sync website release data
 
 # Publishes the launcher's release data to the website repository, whose push-triggered

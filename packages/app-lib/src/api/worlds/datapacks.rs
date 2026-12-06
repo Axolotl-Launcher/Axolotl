@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use base64::Engine;
 use chrono::{DateTime, Utc};
 use either::Either;

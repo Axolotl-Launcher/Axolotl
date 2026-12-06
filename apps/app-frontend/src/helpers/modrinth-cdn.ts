@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 /** Accept saved alternate-CDN links without changing their path or query encoding. */
 export function normalizeModrinthCdnUrl(input: string): string {
     let url: URL

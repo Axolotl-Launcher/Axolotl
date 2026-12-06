@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 <script setup lang="ts">
 import MultiplayerSettings from './MultiplayerSettings.vue'
 import ResourceManagementSettings from './ResourceManagementSettings.vue'

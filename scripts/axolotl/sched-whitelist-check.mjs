@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Critical-section whitelist (spec §8.2 and §11.7 J1). Writes outside any
 // critical section are allowed only at a named `WhitelistSite`, and each one
 // must meet all six admission criteria. Every guarded write API must also ask

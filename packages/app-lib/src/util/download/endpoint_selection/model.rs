@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use crate::util::download::constants::{
     DIAGNOSTICS_DNS, MODEL_FASTLY_RULE, MODEL_HISTORY, MODEL_VERIFIED,
 };

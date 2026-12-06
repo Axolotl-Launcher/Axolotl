@@ -1,3 +1,7 @@
+<!-- SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors -->
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 - [Internationalization (i18n)](#internationalization-i18n)
   - [Translatable Strings](#translatable-strings)
   - [Message Definitions](#message-definitions)

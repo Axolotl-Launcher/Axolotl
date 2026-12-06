@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Span retention for the in-process capture.
 //!
 //! The capture sink only sees events and metrics, because spans never reach the

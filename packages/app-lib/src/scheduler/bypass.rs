@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The explicit reclaim bypass (M4). A unit waiting on a resource whose
 //! holder has stopped making progress may be let past that holder for a short
 //! lease, into any band including L0. The grant is decided from observable

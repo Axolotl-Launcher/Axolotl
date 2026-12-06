@@ -1,3 +1,7 @@
+<!-- SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors -->
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 <template>
     <div
         class="empty-state mx-auto flex w-full max-w-lg flex-col items-center justify-center gap-[var(--gap-md)] px-[var(--gap-xl)] py-[var(--gap-xl)] text-center"

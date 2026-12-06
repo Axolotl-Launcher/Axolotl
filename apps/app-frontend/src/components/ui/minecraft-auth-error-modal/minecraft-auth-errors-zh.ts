@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 const translations: Record<string, string> = {
     'Your saved Microsoft sign-in token has expired or was revoked, so Axolotl Launcher cannot refresh your Minecraft session.':
         '已保存的 Microsoft 登录令牌已过期或被撤销，因此 Axolotl Launcher 无法刷新你的 Minecraft 会话。',

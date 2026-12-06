@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Links between saved multiplayer entries and managed local servers.
 //!
 //! A saved multiplayer entry can point back at this machine (localhost,

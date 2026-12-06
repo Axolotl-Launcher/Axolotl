@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! What the settings columns their own modules own promise: a change through
 //! them leaves the settings record as it was, and a change through the record
 //! leaves them alone.

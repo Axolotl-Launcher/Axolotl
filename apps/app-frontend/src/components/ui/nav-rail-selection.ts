@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { inject, type InjectionKey, provide, ref, type ShallowRef } from 'vue'
 
 export interface NavRailOptimisticSelection {

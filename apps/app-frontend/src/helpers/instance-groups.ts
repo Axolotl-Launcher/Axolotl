@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { invoke } from '@/helpers/invoke'
 
 export const MAX_INSTANCE_GROUP_NAME_LENGTH = 256

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Scheduling tags kept across a restart, as data. Reading one back grants
 //! nothing. Startup only deletes the rows whose owner is gone or finished;
 //! re-minting a

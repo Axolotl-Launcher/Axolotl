@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use dashmap::DashMap;
 use std::sync::{Arc, LazyLock};
 use theseus::resources::favorite_groups::{

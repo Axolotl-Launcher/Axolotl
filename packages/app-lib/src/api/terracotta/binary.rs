@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use eyre::{Context, bail};
 use std::io::Read;
 use std::path::{Path, PathBuf};

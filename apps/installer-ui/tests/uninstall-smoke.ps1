@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Axolotl Team
+# SPDX-License-Identifier: GPL-3.0-only
+
 param([string]$TestRoot = (Join-Path $PSScriptRoot '../../../target/uninstall-verification'))
 
 $ErrorActionPreference = 'Stop'

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The mods an instance had when a crash analysis last succeeded.
 //!
 //! A snapshot is taken so a later crash can say which mods changed since. It is

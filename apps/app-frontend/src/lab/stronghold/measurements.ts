@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 export type Measurement = { x: number; z: number; angle: number }
 export type MeasurementError = 'format' | 'dimension' | 'range' | 'duplicate' | 'limit'
 

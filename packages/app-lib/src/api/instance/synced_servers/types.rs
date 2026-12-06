@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-License-Identifier: GPL-3.0-only
+
 use quartz_nbt::NbtCompound;
 use serde::{Deserialize, Serialize};
 

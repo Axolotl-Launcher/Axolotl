@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import type { FileItem } from '@modrinth/ui'
 import { sep } from '@tauri-apps/api/path'
 import { readDir, stat } from '@tauri-apps/plugin-fs'

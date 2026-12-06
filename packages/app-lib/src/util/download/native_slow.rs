@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Slow-transfer and optimal-stop policy for the native download engine.
 
 use crate::util::download::constants::NATIVE_SLOW_ABSOLUTE_SPEED_FLOOR as ABSOLUTE_SPEED_FLOOR;

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use crate::launcher::instance_runtime::InstanceRuntimeAdapter;
 use crate::state::{DirectoryInfo, Instance, State};
 use crate::util::io;

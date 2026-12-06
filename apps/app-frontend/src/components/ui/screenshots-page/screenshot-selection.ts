@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { ref } from 'vue'
 
 export type SelectionModifiers = { shiftKey?: boolean; ctrlKey?: boolean; metaKey?: boolean }

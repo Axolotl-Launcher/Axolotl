@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The telemetry events waiting to be uploaded.
 //!
 //! A dedupe key names one event across the queue: writing an event whose dedupe

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { computed, ref, watch } from 'vue'
 
 export const INSTANCE_NAME_MAX_LENGTH = 80

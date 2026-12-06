@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 <script setup lang="ts">
 import { ChevronDownIcon, XIcon } from '@modrinth/assets'
 import { Avatar, Button, Checkbox, defineMessages, NewModal, useVIntl } from '@modrinth/ui'

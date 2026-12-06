@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { reactive } from 'vue'
 
 const startedAt = reactive(new Map<string, number>())

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! 翻译工作图、任务记忆与 class 处置账本。
 
 use std::collections::{BTreeMap, HashMap};

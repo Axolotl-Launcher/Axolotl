@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import type { ComboboxOption } from '@modrinth/ui'
 
 /** Java Edition language names and regions from https://github.com/misode/mcmeta/blob/assets/pack.mcmeta. */

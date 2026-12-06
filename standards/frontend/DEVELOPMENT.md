@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 # Frontend Development
 
 Applies to frontend work in `apps/` and `packages/`. Package scripts are the executable source of truth; run commands from the repository root.

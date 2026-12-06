@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Independent user choices. Native files remain the authority for file facts.
 pub(crate) mod favorites;
 pub(crate) mod joins;

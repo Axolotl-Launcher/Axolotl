@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-License-Identifier: GPL-3.0-only
+
 use phf::phf_map;
 
 /// https://minecraft.wiki/w/Module:Protocol_version/Versions

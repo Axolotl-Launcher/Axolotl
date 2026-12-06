@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Where a mod setting's label was found, per scope and option.
 
 use sqlx::SqliteConnection;

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-License-Identifier: GPL-3.0-only
+
 package com.modrinth.theseus.agent;
 
 import com.modrinth.theseus.agent.transformers.ClassTransformer;

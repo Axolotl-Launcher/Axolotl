@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! CurseForge modpack update managed.
 
 use crate::api::curseforge::archive::{loader_type, looks_like_game_version};

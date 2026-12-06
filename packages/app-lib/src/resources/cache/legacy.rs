@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use chrono::Utc;
 use serde_json::Value;
 use sqlx::{Row, SqlitePool};

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Which content-store bytes each instance path is made of.
 
 use sqlx::{Executor, Sqlite, Transaction};

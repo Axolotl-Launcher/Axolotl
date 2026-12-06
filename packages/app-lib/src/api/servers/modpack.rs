@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Modpack server installation: materializing an `.mrpack` (files, overrides,
 //! and the server launcher) into a managed server directory.
 //!

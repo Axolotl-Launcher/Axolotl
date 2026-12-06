@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Bounded in-process capture of the telemetry the launcher already records.
 //!
 //! OTLP export is one consumer of the contract; local diagnostics are another.

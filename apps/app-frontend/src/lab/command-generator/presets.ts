@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import type { CommandDefinition } from './commands/types.ts'
 
 /** execute 链的结构化状态（与组件里的 ExecuteChainState 保持一致） */

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::*;
 use crate::util::download::constants::{
     TEST_SLOW_MIN_FLOW as SLOW_MIN_FLOW, TEST_SLOW_WINDOW as SLOW_WINDOW,

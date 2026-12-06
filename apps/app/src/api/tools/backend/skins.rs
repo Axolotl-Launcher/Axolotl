@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::{LauncherBackend, page};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use launcher_tools::{BackendContext, Command, ToolError};

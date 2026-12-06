@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Explicit, public-network-free download comparisons. Full slow baselines can
 //! take hours; environment sizes below 64 MiB are labelled scaled experiments.
 

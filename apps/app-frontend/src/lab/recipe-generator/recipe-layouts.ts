@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import brewingImage from '@/components/lab/recipe-generator/bg/brewing.svg?url'
 import stonecutterImage from '@/components/lab/recipe-generator/bg/切石机.png?url'
 import craftingImage from '@/components/lab/recipe-generator/bg/合成.png?url'

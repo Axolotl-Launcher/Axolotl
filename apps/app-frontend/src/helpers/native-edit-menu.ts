@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 /** The native edit menu belongs to the field, even inside an object with a business context menu. */
 export function installNativeEditMenuBoundary(suppressPageMenu: boolean) {
     function onContextMenu(event: MouseEvent) {

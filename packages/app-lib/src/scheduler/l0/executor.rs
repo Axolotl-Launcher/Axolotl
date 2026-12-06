@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! L0's own executor: a `current_thread` runtime driven by one long-lived OS
 //! thread, with its own small blocking pool. L0 work therefore neither waits
 //! for the shared blocking pool nor competes with the main runtime's workers.

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! CurseForge API key capability detection.
 
 use super::constants::MINECRAFT_GAME_ID;

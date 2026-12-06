@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::{Access, Entry, entry};
 use serde_json::json;
 pub(super) fn entries() -> Vec<Entry> {

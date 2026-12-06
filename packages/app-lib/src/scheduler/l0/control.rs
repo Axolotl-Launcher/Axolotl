@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The cross-runtime control table between the main runtime and the L0
 //! executor. Only atomics cross the boundary: the main runtime asks for a
 //! quiesce or an abort by setting a flag, and reads L0's liveness and last

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! A signed portable package is staged before exit and activated by a headless worker.
 //! The main executable is the commit point; startup rolls back an interrupted resource move.
 

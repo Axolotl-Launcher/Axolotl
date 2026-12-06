@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 export const SKIN_EDITOR_PREFERENCES_KEY = 'axolotl-skin-editor-settings'
 
 export const DEFAULT_SKIN_EDITOR_PREFERENCES: SkinEditorPreferences = {

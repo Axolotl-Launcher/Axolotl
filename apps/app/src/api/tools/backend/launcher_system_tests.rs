@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::*;
 #[test]
 fn browser_urls_do_not_accept_credentials_local_targets_or_executable_schemes()

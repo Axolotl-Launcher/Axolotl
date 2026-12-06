@@ -1,3 +1,7 @@
+<!-- SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors -->
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 <template>
     <NewModal ref="modal" :header="formatMessage(messages.title)" :closable="true">
         <div class="flex flex-col gap-4 max-w-[500px]">

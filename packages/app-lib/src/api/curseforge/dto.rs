@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! CurseForge API wire types and modpack manifest shapes.
 
 use super::constants::{

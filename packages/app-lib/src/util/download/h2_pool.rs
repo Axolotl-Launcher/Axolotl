@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Shared per-authority HTTP/2 connections for file downloads.
 //!
 //! `reqwest`'s connection pool opens a fresh TCP+TLS connection for every

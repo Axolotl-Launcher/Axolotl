@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Content version changes.
 
 use super::catalog::{get_file, get_modpack_files, get_modpack_projects};

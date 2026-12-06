@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import type { BrewingState, RecipeGeneratorStore, RecipeState } from './types.ts'
 import {
     ALL_RECIPE_TYPES,

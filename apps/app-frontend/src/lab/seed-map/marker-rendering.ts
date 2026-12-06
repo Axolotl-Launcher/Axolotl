@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import type { SeedMapMarker } from './workspace.ts'
 
 type Rect = { x: number; y: number; width: number; height: number }

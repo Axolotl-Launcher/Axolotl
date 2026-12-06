@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { inject, type InjectionKey } from 'vue'
 
 /** What a step may ask of the OOBE shell. Steps never navigate on their own. */

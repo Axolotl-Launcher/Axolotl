@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Read-only CurseForge API queries.
 
 use super::constants::{MAX_PAGE_SIZE, MINECRAFT_GAME_ID};

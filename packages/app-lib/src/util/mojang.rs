@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Routing helpers for Mojang services that can be reached through the
 //! Fallen-Breath HTTP forwarding proxy.
 

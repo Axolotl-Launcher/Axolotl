@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The files a resource plan was between, while it publishes them.
 //!
 //! A journal names every file an interrupted execution had already moved, so a

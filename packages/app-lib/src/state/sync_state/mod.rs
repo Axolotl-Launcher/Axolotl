@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Independent shared-source publication and per-instance projection state.
 pub(crate) mod collection;
 pub(crate) mod gc;

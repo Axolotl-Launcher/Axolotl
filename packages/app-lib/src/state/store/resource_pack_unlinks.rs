@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The content set an instance's pack-managed content was last unlinked from.
 //!
 //! The marker is written by the half that owns the instance's content sets;

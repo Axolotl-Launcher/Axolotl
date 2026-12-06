@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Fetch throttle tests.
 
 use crate::util::download::constants::H2_FALLBACK_TTL;

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Quiesce, the only stop signal L0 obeys. Cancel drops work on the spot;
 //! quiesce lets an L0 task finish its current unit and return at the next
 //! safety point. L0 never takes a cancellation token.

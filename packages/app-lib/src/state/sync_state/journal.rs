@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Durable prepare/decision/publish. Only a committed coordinator token decides.
 use super::manifest::{self, Collections, Head};
 use crate::state::persistence::document;

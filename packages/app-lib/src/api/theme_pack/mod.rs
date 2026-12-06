@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Theme packs: the launcher's built-in palettes, extended by a signed-off
 //! folder of tokens, stylesheets, assets and (optionally) sandboxed pages.
 //!

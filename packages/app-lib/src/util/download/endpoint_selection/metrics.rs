@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Per-file payload and non-overlapping accepted interval accounting.
 
 use parking_lot::Mutex;

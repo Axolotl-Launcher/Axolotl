@@ -3,6 +3,9 @@ name: launcher-settings
 description: Use when adding, changing, removing or versioning a launcher setting, when editing the settings documents (default / row / deployment / local layers), or when a `settings` column or `DOMAINS` entry has to change. Activates for "改默认值", "新增设置", "删除设置", "schema_version", "settings.json", "部署配置", "settings 列". Not for reading a setting at runtime (that is ordinary business code calling `Settings::get`).
 ---
 
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 # Launcher Settings
 
 A setting is composed per document domain, and per key inside that domain:

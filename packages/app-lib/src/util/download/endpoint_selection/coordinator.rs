@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::candidates::{collect_candidates, eligible_target};
 use super::model::{
     EndpointCandidate, EndpointLease, NetworkContext, PoolKey, ProbeFailure,

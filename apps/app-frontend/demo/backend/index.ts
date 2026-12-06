@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks'
 
 import { appHandlers } from './app'

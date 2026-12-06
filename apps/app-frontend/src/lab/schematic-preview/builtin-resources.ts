@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import blockModelsData from './assets/vanilla/block-model-index.json'
 import blockNameData from './assets/vanilla/block-name-index.json'
 import blockDefaultPropertiesData from './assets/vanilla/block-property-defaults.json'

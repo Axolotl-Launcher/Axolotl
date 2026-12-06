@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Failed scans include paths that do not yet have a tracked file or entry.
 use super::Collection;
 use crate::resources::cache::ResourceCache;

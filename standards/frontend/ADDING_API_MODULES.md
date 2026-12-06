@@ -1,3 +1,7 @@
+<!-- SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors -->
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 - [Adding a New API Module](#adding-a-new-api-module)
   - [Steps](#steps)
     - [1. Define types in the module's `types.ts`](#1-define-types-in-the-modules-typests)

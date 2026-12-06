@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Byte-preserving terminal history. Events wake readers; cursors recover missed events.
 
 use std::collections::VecDeque;

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import type { TextureAtlas } from '../shared/minecraft/resources.ts'
 import { getSlotDisplay } from './display.ts'
 import { getCraftingGridValues } from './recipe-engine.ts'

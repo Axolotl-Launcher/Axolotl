@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! What the instance file steps promise: which files survive a rollback, and
 //! which stored metadata answers for the bytes a file carries.
 

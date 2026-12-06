@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import type { BrowseInstallPreferences, BrowseSelectedProject } from '@modrinth/ui'
 import { createContext, defineMessages } from '@modrinth/ui'
 import type { ComputedRef, Ref } from 'vue'

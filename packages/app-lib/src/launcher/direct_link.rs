@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Launcher-dialect resolution and launch glue for directly linked Minecraft
 //! installations. Linked folders are read in place; native archives are the
 //! only data copied, and they are extracted into Axolotl's own cache.

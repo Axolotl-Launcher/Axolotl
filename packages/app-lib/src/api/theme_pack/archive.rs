@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Unpacking a theme pack zip without trusting anything inside it.
 //!
 //! A pack arrives as a file the user downloaded or a friend sent them, so the

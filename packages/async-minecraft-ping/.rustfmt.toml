@@ -1,1 +1,4 @@
+# SPDX-FileCopyrightText: Jay Vana and async-minecraft-ping contributors
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
 edition = "2018"

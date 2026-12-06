@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Typed collection operations participate in the explicit file transaction.
 use super::manifest::Collections;
 use super::{key, supported};

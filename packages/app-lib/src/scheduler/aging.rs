@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Aging (M5). A waiting unit's effective band rises one step per
 //! `AGING_INTERVAL` of waiting, up to `MAX_AGING_STEPS` steps, and never above
 //! its base band's privilege ceiling for service order (aging never grants

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! What the content store's instance rows promise: which object a path is made
 //! of now, and which paths an instance currently holds.
 

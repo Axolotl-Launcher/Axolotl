@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Attribute names and values used by first-party instrumentation.
 
 /// Result of an operation: `ok`, `error`, `cancelled`, `timeout`, `skipped`.

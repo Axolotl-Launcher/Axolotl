@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! A provider answer kept until it expires or the cache is cleared.
 
 use sqlx::SqliteConnection;

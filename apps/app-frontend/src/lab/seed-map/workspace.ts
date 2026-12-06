@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { SEED_MAP_DEFAULT_VERSION, type SeedMapEdition } from './backend.ts'
 import { SEED_MAP_BIOMES, type SeedMapDimension } from './biomes.ts'
 import { SEED_MAP_FEATURES, type SeedMapFeatureKind } from './features.ts'

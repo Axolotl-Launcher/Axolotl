@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::paths::*;
 use cap_std::fs::Dir;
 use launcher_tools::{Command, ToolError};

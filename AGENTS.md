@@ -1,3 +1,7 @@
+<!-- SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors -->
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 # Axolotl Launcher Monorepo
 
 Axolotl contains a Vue 3 desktop frontend and a Rust / Tauri shell. Turborepo (`turbo.jsonc`) and pnpm workspaces (`pnpm-workspace.yaml`) coordinate the packages. Frontend styling uses Tailwind CSS v3. The official website lives in the separate `Axolotl-Launcher/Axolotl-Website` repository.
@@ -32,6 +36,20 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for environment setup and application da
 ## Settings
 
 A setting is composed from the build default, a deployment's documents and the machine's own documents, per domain and per key. Historical database rows participate only in one-time import. Adding, changing, removing or versioning one — which `DOMAINS` entry it needs, which frontend surfaces name it, and which tests prove it — belongs to the `launcher-settings` skill; read it before changing a settings document or its import mapping. Do not add a runtime SQL configuration projection.
+
+## SPDX and Copyright
+
+- Give new first-party source files these SPDX fields, using their native comment syntax and keeping any required shebang or frontmatter first.
+
+  ```text
+  // SPDX-FileCopyrightText: 2026 Axolotl Team
+  // SPDX-License-Identifier: GPL-3.0-only
+  ```
+
+- Keep existing upstream copyright holders, notices and license terms on imported and derived work. Attribute Axolotl contributions alongside the upstream copyright when both apply. Follow the existing license of packages with separate terms.
+- Use [REUSE.toml](REUSE.toml) or an adjacent `.license` file for strict JSON, generated files and other files that cannot carry a stable header. Keep annotations narrow enough that missing headers on new source files still fail CI. Use external metadata for historical migrations to preserve their checksums.
+- Add the corresponding license text under [`LICENSES/`](LICENSES/) when introducing a new SPDX identifier or `LicenseRef`. Check third-party provenance before recording the owner and terms.
+- Run `python scripts/axolotl/check-spdx.py` after adding files or changing licensing metadata. Install the CI version with `python -m pip install reuse==6.3.0`. The [Repository checks workflow](.github/workflows/repo-check.yml) uses the same REUSE check on pull requests and pushes to `main`.
 
 ## Verification and Commits
 

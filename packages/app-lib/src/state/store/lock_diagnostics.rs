@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Diagnostic scopes, not an assertion about SQLite's operating-system locks.
 use sqlx::{Sqlite, SqlitePool, Transaction};
 use std::collections::HashMap;

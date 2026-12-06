@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Projections for shared callers that still expose platform protocol types.
 //! All online metadata uses the resource service and its independent cache.
 

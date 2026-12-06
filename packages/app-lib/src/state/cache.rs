@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use crate::api::curseforge::CurseForgeProject;
 use crate::state::store::cache::{Cache, CacheKey};
 use crate::state::store::{Collection as _, Handle};

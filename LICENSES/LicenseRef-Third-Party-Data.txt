@@ -1,0 +1,3 @@
+The repository grants no additional rights to the third-party data identified
+by this reference. Refer to the data provider's published terms. The source of
+the bundled model metadata is documented in packages/app-lib/COPYING.md.

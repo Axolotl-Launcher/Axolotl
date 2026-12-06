@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Read-only handover of user choices, independently per authority.
 use super::legacy_documents::{columns, read_source_for};
 use crate::state::persistence::{Persistence, import::Import};

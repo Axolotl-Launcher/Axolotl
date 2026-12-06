@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! User media organization is independent of SQL; picture bodies stay files.
 
 pub(crate) mod manifest;

@@ -1,3 +1,7 @@
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-FileCopyrightText: Contributor Covenant contributors -->
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
+
 # Axolotl Launcher 行为准则
 
 ## 我们的承诺

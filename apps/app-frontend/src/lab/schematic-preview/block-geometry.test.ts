@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { Cull, type Identifier } from 'deepslate'
 import { expect, it } from 'vitest'
 

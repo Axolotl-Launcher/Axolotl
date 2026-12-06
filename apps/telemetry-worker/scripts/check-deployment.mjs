@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import assert from 'node:assert/strict'
 import { setTimeout } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'

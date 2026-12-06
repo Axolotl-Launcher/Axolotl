@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 /**
  * The app loads the design tokens through its own entry stylesheet
  * (`omorphia.scss`), which a component-only mount bypasses. Without these

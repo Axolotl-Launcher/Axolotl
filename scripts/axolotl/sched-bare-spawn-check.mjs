@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Bare spawn and blocking forms (spec D17/D25): every production site in the
 // workspace crates must be on the allowlist with a reason, so a new spawn or
 // blocking call fails until it is either routed through the scheduler or

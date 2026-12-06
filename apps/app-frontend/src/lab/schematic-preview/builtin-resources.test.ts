@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { fileURLToPath } from 'node:url'
 
 import { BlockDefinition, BlockModel, Cull, Identifier } from 'deepslate'

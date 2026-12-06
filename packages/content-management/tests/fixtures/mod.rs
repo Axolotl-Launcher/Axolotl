@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Public API projections captured on 2026-10-11 from official MR v2 and CF v1.
 //! Only public metadata is retained; headers, credentials, authors, and prose are omitted.
 

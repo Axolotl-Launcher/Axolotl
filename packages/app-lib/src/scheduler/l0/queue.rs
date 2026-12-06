@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! L0's outbound queue. L0 may never wait on delivery, so it only posts with
 //! `try_send` into bounded channels; there is no unbounded or `.send().await`
 //! path. Events that may be lost go to the lossy segment; events that must not

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! What the favorites the resource layer saves promise: one row per saved
 //! favorite, and a removal that touches only the project it names.
 

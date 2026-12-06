@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! MCIM, the Modrinth and CurseForge mirror at <https://www.mcimirror.top>.
 //!
 //! The integration follows <https://www.mcimirror.top/guide/>: only the

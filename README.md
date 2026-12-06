@@ -1,3 +1,7 @@
+<!-- SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors -->
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 <div align="center">
   <!-- <img src="./apps/app/icons/128x128.png" width="128" height="128" alt="Axolotl Launcher Logo" /> -->
   <img src="./.github/assets/axolotl_cover.png" height="512" alt="Axolotl Launcher" />

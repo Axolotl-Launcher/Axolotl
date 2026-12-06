@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Exercises the downgrade script against throwaway databases.
 //
 // The script rewrites a real installation's database, so every guard it has -

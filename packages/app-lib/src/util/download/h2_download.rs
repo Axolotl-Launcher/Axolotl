@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! HTTP/2 multiplexed file downloads over shared per-authority connections.
 //!
 //! General downloads to the same authority reuse one long-lived HTTP/2

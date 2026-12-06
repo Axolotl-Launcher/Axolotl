@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Absolute paths the instance rows keep into the launcher directory.
 
 use sqlx::SqliteConnection;

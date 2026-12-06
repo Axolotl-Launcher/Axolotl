@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The managed-resource order. Ranks come from the generated resource
 //! inventory and are never written in code. The recall-gap gate has moved the
 //! design to per-family orders (spec §6.3.4, accepted as R5): a task may only

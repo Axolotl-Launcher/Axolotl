@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::client::{DownloadClients, is_h2_protocol_failure};
 use super::file::{
     ResourceValidator, parse_content_range, remove_if_exists,

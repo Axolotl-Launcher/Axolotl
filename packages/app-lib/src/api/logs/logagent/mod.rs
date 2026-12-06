@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-FileCopyrightText: 2018-2024 Aternos GmbH & ZeinkLab
+// SPDX-License-Identifier: GPL-3.0-only AND MIT
+
 //! Bounded diagnostic sessions with immutable, sanitized log snapshots.
 
 mod tools;

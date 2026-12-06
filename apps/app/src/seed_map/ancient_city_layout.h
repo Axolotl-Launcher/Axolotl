@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 #ifndef AXOLOTL_ANCIENT_CITY_LAYOUT_H
 #define AXOLOTL_ANCIENT_CITY_LAYOUT_H
 

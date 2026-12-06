@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! HTTP request construction and redirect handling for downloads.
 
 use super::modrinth_redirect::repair_official_redirect as repair_official_cdn_redirect;

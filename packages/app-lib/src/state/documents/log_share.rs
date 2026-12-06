@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! `log_share.json`: the log-sharing preferences and the crash-analysis AI
 //! choice. The two tables are one document because every reader reaches them
 //! together and the AI source they share is one value: `log_share_settings`

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Bounded views of already censored log documents. Offsets index the censored
 //! UTF-8 document and must never be reused as offsets into raw log files.
 use serde_json::{Value, json};

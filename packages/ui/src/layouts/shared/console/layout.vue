@@ -1,3 +1,8 @@
+<!-- SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors -->
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-FileCopyrightText: 2024 LogShare.CN Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only AND MIT -->
+
 <template>
     <!--
         Fullscreen must teleport to body: .app-contents uses isolation:isolate

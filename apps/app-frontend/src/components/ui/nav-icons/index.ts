@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 /**
  * Sidebar icons that react to the `NavButton` around them: a pop and an entry
  * motion when the pointer arrives, a loop while it stays, and a squash plus a

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! IPC command duration histogram.
 //!
 //! Tauri command handlers are instrumented with spans whose target starts with

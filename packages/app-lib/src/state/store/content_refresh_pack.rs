@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Saved pack metadata is independent from per-file refresh progress.
 use super::Collection;
 use crate::resources::cache::ResourceCache;

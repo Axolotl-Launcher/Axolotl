@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { dyeColorDefinition, hexToRgb } from './colors.ts'
 import { BANNER_FACE_HEIGHT, BANNER_FACE_WIDTH, patternMask } from './masks.ts'
 import type { BannerDesign } from './types.ts'

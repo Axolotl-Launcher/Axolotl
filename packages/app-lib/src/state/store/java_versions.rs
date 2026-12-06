@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The Java runtimes the launcher has installed, one per executable path.
 //!
 //! A runtime's path identifies it, and the major version it answers for groups

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Frontend telemetry bridge.
 //!
 //! The launcher webview sends a small, bounded vocabulary of events through

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { getVisibleSettingsCategoryDefinitions } from '@/components/ui/settings/settings-category-definitions'
 
 const SAFE_QUERY = /^[A-Za-z0-9\-_.~%&=+]*$/

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Loopback HTTP transport for the observability MCP.
 //!
 //! The shape mirrors `launcher-mcp`: a streamable HTTP service behind one gate

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The Java runtimes a scan of the disk has already recognised.
 
 use sqlx::SqliteConnection;

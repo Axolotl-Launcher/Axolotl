@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::business_error;
 use launcher_tools::{Command, LaunchField, ToolError};
 use serde_json::{Value, json};

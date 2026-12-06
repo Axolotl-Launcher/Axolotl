@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 /**
  * Which OOBE steps an install still has to see. A step counts as seen once the
  * user moves past it (Next, Skip or finishing), so a release that adds a step

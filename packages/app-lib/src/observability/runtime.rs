@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Construction and lifetime of the OpenTelemetry providers.
 //!
 //! All three signals use the SDK's thread-based batch processors and periodic

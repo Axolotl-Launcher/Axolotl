@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! What the resource operation records promise: a plan that remembers whether
 //! it completed, the journal of an executing plan, and the cleanup plans that
 //! remove old backups.

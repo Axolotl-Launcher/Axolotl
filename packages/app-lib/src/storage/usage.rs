@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Shared leases protect metadata users against concurrent storage cleanup.
 
 use fs4::tokio::AsyncFileExt;

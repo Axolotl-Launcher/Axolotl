@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 <template>
     <Admonition v-if="symlinkTarget" type="warning" :header="formatMessage(messages.header)">
         {{ formatMessage(messages.body, { path: symlinkTarget }) }}

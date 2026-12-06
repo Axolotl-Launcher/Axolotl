@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Failed restarts or rebuilds per scope since its last success, so the
 //! cumulative limits of the rebuild protocol survive a launcher restart.
 // Eviction slots write this once they serve a real L1 service; until then

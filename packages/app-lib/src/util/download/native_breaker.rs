@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Short-lived route circuit breaker for native transfers.
 
 use crate::util::download::constants::{

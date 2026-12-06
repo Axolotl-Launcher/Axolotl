@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Identity and resolver selection for download network configurations.
 
 use crate::util::download_dns::DownloadDnsResolver;

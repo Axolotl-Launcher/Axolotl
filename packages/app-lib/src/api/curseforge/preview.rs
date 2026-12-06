@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Install preview derived from a dependency plan.
 
 use super::catalog::{get_file, get_project};

@@ -1,0 +1,7 @@
+Minecraft game resources remain subject to the applicable terms of their rights
+holders. See the Minecraft End User License Agreement and Usage Guidelines:
+
+https://www.minecraft.net/en-us/eula
+https://www.minecraft.net/en-us/usage-guidelines
+
+The repository grants no additional rights to these resources.

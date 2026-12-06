@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Restore official origins for saved URLs from retired download services.
 
 use crate::util::download::constants::TIANPAO_RETIRED_HOST as TIANPAO_HOST;

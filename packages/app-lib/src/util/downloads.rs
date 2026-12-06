@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use std::path::Path;
 
 pub(crate) fn is_incomplete_browser_download(file_name: &str) -> bool {

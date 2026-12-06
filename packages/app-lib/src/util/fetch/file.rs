@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::model::{DownloadRoute, IN_FLIGHT_DOWNLOADS, Integrity};
 use super::policy::range_splitting_allowed;
 #[cfg(test)]

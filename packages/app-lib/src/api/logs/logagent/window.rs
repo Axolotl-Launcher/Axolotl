@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-FileCopyrightText: 2018-2024 Aternos GmbH & ZeinkLab
+// SPDX-License-Identifier: GPL-3.0-only AND MIT
+
 use super::tools::{LogFile, ToolRequest, execute};
 
 /// Focus the first window on the cause and nearby stack; tools can expand it.

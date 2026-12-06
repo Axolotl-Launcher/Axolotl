@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Instance grouping backed by a standalone JSON file in the app's settings
 //! directory, next to `settings.json`.
 //!

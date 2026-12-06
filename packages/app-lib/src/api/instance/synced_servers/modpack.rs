@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::super::synced_options::instance_game_dir;
 use super::SERVERS_FILE;
 use super::codec::{read_servers, servers_from_bytes};

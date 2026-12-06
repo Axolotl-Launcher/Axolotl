@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use std::sync::atomic::{AtomicBool, Ordering};
 
 const PORTABLE_DIR_NAME: &str = ".Axolotl";

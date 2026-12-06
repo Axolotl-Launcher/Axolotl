@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The skins an account saved, and where each one sits in its list.
 //!
 //! A saved skin names its texture, so the texture it points at has to be

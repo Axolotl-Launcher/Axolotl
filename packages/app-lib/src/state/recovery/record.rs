@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Bounded immutable recovery records and exact backup reconstruction.
 use crate::state::persistence::document;
 use serde::{Deserialize, Serialize};

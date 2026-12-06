@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Downgrade the launcher app database so an older build can open it again.
 //
 // sqlx refuses to open a database whose applied migrations include a version the

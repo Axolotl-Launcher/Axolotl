@@ -1,0 +1,4 @@
+The upstream rights and terms for the recorded content in the web demo are
+described in apps/app-frontend/demo/COPYING.md. Project-specific terms are
+available on the respective project pages. The repository grants no additional
+rights to the recorded content.

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Detect processes that hold a file lock on a given path.
 //!
 //! Uses platform-specific lock inspection:

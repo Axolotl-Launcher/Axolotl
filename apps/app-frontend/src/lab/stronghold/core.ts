@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-FileCopyrightText: Ninjabrain Bot contributors
 // SPDX-License-Identifier: GPL-3.0-only
 // Derived from Ninjabrain1/Ninjabrain-Bot, commit 44cc82c89ece79fcfad2b9ffb1c8ede5ec8dae16.
 // Ordinary eye throws only: no divine, boat, blind or all-advancements modes.

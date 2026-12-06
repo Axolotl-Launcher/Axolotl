@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { parseEula, setEulaAccepted } from '@modrinth/server'
 import { injectNotificationManager } from '@modrinth/ui'
 import { onScopeDispose, ref, useTemplateRef } from 'vue'

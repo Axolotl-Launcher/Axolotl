@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Configuration publication decisions. Legacy SQL adapters remain import-only.
 //! A staged document is synced before its commit token enters the durable SQL
 //! transaction. Startup finishes a committed stage before reading preferences.

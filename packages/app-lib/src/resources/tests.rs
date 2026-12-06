@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::{cache::*, identity::*, providers::*, *};
 use async_trait::async_trait;
 use serde_json::{Value, json};

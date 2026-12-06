@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The checkpoint a synced option leaves while its write is in flight.
 
 use sqlx::SqliteConnection;

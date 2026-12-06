@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 pub const PRODUCT_NAME: &str = "Axolotl Launcher";
 pub const SHORT_PRODUCT_NAME: &str = "Axolotl";
 pub const WEBSITE: &str = "https://www.ghs.red";

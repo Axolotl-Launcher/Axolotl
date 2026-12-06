@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Before Minecraft 1.13, options.txt stored key bindings as numbers. This table
 // converts those numbers to the key names used by current versions.
 pub(in crate::api::instance) const LEGACY_KEY_BINDINGS: &[(i32, &str)] = &[

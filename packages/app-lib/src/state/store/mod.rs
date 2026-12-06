@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The records the launcher keeps between runs.
 //!
 //! Callers name a collection and the fields they look a record up by; which

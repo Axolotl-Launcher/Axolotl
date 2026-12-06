@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Immutable filesystem recovery payloads selected by compact core decisions.
 use futures::TryStreamExt;
 use serde::{Serialize, de::DeserializeOwned};

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Database maintenance statements stay behind the storage boundary.
 mod restore;
 use super::Handle;

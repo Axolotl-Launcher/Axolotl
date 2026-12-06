@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::refresh::ExportDraft;
 use crate::api::curseforge::curseforge_candidate_urls;
 use crate::resources::{identity::exact_integrity, providers::public_url, *};

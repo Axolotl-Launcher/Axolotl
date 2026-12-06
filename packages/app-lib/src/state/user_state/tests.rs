@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::*;
 #[test]
 fn tuple_keys_do_not_confuse_delimiters_and_future_protocols_are_opaque() {

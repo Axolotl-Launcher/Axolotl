@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use crate::api::search_cancellation::SearchCancellation;
 use crate::api::{Result, TheseusSerializableError};
 use theseus::curseforge::{

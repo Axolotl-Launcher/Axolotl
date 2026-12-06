@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 export const ARMOR_SLOTS = ['helmet', 'chestplate', 'leggings', 'boots'] as const
 export type ArmorSlot = (typeof ARMOR_SLOTS)[number]
 

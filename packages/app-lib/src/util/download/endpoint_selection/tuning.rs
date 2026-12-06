@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Serialize throughput experiments so one trial does not change another's baseline.
 
 use parking_lot::Mutex;

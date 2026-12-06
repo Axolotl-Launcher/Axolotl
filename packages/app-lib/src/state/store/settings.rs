@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The launcher's own settings, kept as one row.
 //!
 //! A few columns of the row belong to other readers: the proxy, the DNS server,

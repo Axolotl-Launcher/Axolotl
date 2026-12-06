@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! SQL is only the read-only old sync importer and coordinator decision record.
 use super::Collection;
 use crate::state::{

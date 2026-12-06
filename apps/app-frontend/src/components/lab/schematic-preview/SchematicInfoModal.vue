@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 <script setup lang="ts">
 import { ScanEyeIcon, TriangleAlertIcon } from '@modrinth/assets'
 import { Button, Checkbox, defineMessages, NewModal, useFormatNumber, useVIntl } from '@modrinth/ui'

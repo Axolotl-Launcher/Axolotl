@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Never treat these Minecraft keys as settings added by mods. NEVER_SYNC_KEYS are
 // not safe or useful to share; KNOWN_VANILLA_KEYS covers the vanilla catalog,
 // including entries that have a dedicated editor.

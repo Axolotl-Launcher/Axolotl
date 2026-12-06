@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The exact artifact each content entry installed.
 //!
 //! An entry whose installed file still matches the payload here is known to be

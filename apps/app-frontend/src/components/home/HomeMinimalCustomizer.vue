@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 <script setup lang="ts">
 import { CheckIcon, ListIcon, XIcon } from '@modrinth/assets'
 import { defineMessages, type MessageDescriptor, Toggle, useVIntl } from '@modrinth/ui'

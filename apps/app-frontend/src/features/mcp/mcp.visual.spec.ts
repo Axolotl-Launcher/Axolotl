@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { provideI18n } from '@modrinth/ui'
 import { afterEach, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'

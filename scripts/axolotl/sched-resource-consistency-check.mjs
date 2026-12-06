@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Consistency criteria of spec §6.3.2 over the generated inventory files:
 // 1 R ⊆ G and E ⊆ G at the same file:line; 2 |G| - |R| - |E| == 0;
 // 4 every recall-gap entry carries a reason; 5 the scope equals the

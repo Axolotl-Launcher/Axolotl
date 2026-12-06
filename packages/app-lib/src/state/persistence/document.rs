@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Bounded JSON documents with serialized, cancellation-safe publication.
 
 use super::status::Availability;

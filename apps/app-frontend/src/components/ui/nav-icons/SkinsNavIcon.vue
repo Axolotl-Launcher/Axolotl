@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 <template>
     <NavIconSvg :motion="motion" view-box="0 0 49.915 52.72">
         <g class="skins-hanger">

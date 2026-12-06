@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! What the shared logs collection promises: the history the settings page
 //! shows, newest first, and the moment each log was first shared.
 

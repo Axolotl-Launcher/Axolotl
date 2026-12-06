@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { beforeEach, expect, it, vi } from 'vitest'
 
 import { get_project, get_project_versions, purgeLauncherCache } from './cache.js'

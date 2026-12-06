@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Which content-store objects are kept because something still refers to them.
 //!
 //! A hold names the reason that keeps the object and the moment it was taken.

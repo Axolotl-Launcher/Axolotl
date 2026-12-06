@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Complete, bounded recovery copies. Healthy SQL always remains authoritative.
 use crate::state::{
     DirectoryInfo,

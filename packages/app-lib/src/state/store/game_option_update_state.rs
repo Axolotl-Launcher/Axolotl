@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The `options.txt` an instance had before a modpack update replaced it.
 
 use sqlx::SqliteConnection;

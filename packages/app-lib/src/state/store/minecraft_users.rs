@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Legacy account row models and regression-only SQL adapters.
 //! Production imports select metadata through `legacy_documents` only.
 

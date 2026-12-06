@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The settings documents: one JSON file per domain, under
 //! `<settings dir>/settings/`.
 //!

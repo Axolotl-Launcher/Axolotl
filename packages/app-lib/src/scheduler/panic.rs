@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Process-wide panic hook. Every panic, on any thread or task, is appended to
 //! `panic.log` in the launcher log folder before the previous hook runs. The
 //! record bypasses the tracing writer: a panic raised while that writer holds

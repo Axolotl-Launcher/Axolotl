@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Proxy selection and tunneling for the shared HTTP/2 pool.
 
 use super::{CONNECT_TIMEOUT, TLS_HANDSHAKE_TIMEOUT, connect_tcp, tls_config};

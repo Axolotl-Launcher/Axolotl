@@ -1,3 +1,7 @@
+<!-- SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors -->
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 <template>
     <div class="flex flex-col gap-2 border-0 border-b border-solid border-divider pb-4">
         <div class="flex flex-wrap items-start gap-4 max-md:flex-col">

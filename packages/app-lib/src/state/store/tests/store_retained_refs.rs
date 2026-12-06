@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! What the retained references promise: a reason holds an object once, and
 //! dropping that reason drops only its own holds.
 

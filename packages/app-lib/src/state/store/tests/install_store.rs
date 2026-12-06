@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! What `install::store` promises on top of the install jobs collection: the
 //! completion paths that also touch instances, and the one resume that two
 //! callers race for.

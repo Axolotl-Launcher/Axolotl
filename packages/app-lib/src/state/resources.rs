@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Durable identities and business associations in the launcher database.
 //!
 //! Search and metadata reads never call `ensure_project`. Only a selected

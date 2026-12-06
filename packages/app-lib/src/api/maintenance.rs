@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Launcher maintenance entry points; callers do not name a database backend.
 pub use crate::state::store::maintenance::IntegrityReport;
 pub async fn check_database_integrity() -> crate::Result<IntegrityReport> {

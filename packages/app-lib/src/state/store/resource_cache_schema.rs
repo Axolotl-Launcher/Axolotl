@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The schema of the resource cache database.
 //!
 //! The migrations are written here rather than read from a directory: these

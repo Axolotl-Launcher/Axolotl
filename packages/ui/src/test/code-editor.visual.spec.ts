@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { flushPromises } from '@vue/test-utils'
 import type * as Monaco from 'monaco-editor/editor/editor.api.js'
 import { afterEach, expect, it, vi } from 'vitest'

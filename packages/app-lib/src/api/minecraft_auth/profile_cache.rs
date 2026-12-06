@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Rebuildable public profile metadata; login tokens remain in the account DB.
 
 use std::path::{Path, PathBuf};

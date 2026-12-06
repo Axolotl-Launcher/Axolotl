@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! What the crash analysis snapshots promise: one instance's mods are replaced
 //! as a whole, and another instance's are left alone.
 

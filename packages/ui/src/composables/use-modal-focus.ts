@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import type { Ref } from 'vue'
 
 /** Controls inside a modal that can receive keyboard focus, in document order. */

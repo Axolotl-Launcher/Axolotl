@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Validation and redaction for telemetry names and attributes.
 //!
 //! The contract accepts only bounded, low-cardinality values. It rejects keys

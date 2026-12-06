@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::*;
 #[tokio::test]
 async fn native_spawn_biome_and_render_dispatch_work_with_negative_coordinates()

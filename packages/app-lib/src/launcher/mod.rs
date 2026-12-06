@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Logic for launching Minecraft
 use crate::data::ModLoader;
 use crate::event::emit::{emit_instance, emit_loading, init_loading};

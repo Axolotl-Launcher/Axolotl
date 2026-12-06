@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Modpack archive helpers shared by installation and updates.
 
 use crate::api::curseforge::dto::{

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Share metadata is a document; deletion credentials never enter that file.
 use super::{Domain, ensure_supported, entries, supported, validate};
 use crate::state::persistence::Persistence;

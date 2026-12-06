@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! What a content object the launcher published promises: it reads back, and
 //! publishing it again refreshes the row it has instead of adding a second one.
 

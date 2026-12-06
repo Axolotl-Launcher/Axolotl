@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! OptiFine loader support.
 //!
 //! OptiFine has no official metadata API, so available versions and installer

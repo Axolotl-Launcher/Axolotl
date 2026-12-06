@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Stable, attached database domains. Application release numbers never decide
 //! whether these files may be opened. The runtime core contract is additive;
 //! the frozen historical baseline and SQLx migrations are import-only inputs.

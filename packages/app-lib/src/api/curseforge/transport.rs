@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Credential resolution, mirror routing, and request plumbing.
 
 use super::auth::{api_key_generation, record_key_response};

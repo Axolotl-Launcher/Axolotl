@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Rebuildable evidence. The core owns identities; cache rows only describe
 //! the exact file and content-set revision recorded by their guard.
 use super::Handle;

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Leaf primitives: the only locks L0 tasks may take. A leaf section runs as a
 //! synchronous closure, so its guard cannot be held across an `.await`.
 

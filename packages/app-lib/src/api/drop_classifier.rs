@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Unified content-type classifier for dropped / imported files.
 //!
 //! Determines what kind of Minecraft content a file or folder represents,

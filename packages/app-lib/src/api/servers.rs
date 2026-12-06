@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Managed dedicated Minecraft servers: manifests, downloads, and process control.
 //! Each server lives in its own directory under the launcher's `servers` folder
 //! and is described by an `axolotl-server.json` manifest.

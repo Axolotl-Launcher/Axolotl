@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! 模组名分层解析：内嵌 → 已知表 → 生成 → 直译 → 文件名 → 显示名 → modId。
 
 use std::collections::HashMap;

@@ -1,3 +1,7 @@
+<!-- SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors -->
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 - [Dependency Injection](#dependency-injection)
   - [The `createContext` Factory](#the-createcontext-factory)
   - [When to Use DI](#when-to-use-di)

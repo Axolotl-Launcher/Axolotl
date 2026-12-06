@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Extract icon artwork from inside mod JARs and resource pack ZIPs so
 //! unmatched content files can display real icons.
 

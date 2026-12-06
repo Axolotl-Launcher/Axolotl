@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Compile the real NSIS template with an isolated product, registry key and data directory.
 // After a Tauri Windows build:
 // npm install --prefix target/uninstall-verification --no-save handlebars@4.7.8

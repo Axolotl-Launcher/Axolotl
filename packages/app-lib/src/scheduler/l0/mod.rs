@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The L0 level: resident detection work (process and server monitoring, log
 //! and crash collection, database session maintenance, the supervisor). L0
 //! detects and dispatches; every reaction that needs a lock, a database write,

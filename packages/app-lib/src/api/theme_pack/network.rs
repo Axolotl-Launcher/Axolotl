@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The only network path a theme pack gets.
 //!
 //! A pack page runs in a sandboxed frame whose CSP forbids `connect-src`, so it

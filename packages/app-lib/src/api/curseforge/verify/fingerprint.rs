@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Murmur2 fingerprinting and sha1 hashing of CurseForge files.
 
 use crate::ErrorKind;

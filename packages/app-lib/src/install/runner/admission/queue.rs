@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The admission queue. A queued job waits for its slot in bounded steps: the
 //! acquisition future is kept across steps, so the job keeps its place in
 //! line, and between steps the job's stored status decides whether it still

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 /**
  * The ids the install's OOBE record is written in, in flow order. They are a
  * persisted contract: never rename, reorder into a reused id, or recycle one

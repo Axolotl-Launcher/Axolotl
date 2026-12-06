@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Discardable, bounded endpoint hints. Persisted hints never become leases.
 
 use super::candidates::is_public_ip;

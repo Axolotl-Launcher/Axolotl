@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Reading, writing, and downloading files inside a server's directory.
 
 use std::path::{Path, PathBuf};

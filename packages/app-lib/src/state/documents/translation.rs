@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! `translation.json`: what the translation page remembers — the provider, the
 //! language and style it renders in, the AI provider and model it sends through
 //! and the DeepL endpoint and key.

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::model::{Protocol, ThroughputSample};
 use crate::util::download::constants::{
     ENDPOINT_MAX_RATE_SPREAD, ENDPOINT_MIN_SAMPLE_TIME,

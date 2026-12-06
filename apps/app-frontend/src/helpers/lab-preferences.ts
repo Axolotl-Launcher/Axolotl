@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 export type LabCategoryFilter = 'all' | 'creation' | 'maintenance' | 'world'
 export type LabFavoriteFilter = 'all' | 'favorite' | 'unfavorite'
 

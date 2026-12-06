@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! `login_proof.json`: the record that an official Minecraft login succeeded
 //! once on this installation. The key it is checked against is a keyring entry
 //! (`api/anti_piracy.rs`), so the document only carries the MAC.

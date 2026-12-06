@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Cache of dependency resolution plans exchanged between preview and install.
 
 use crate::state::DependencyResolutionPlan;

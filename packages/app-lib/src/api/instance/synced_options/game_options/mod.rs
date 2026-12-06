@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Syncs selected values from Minecraft's `options.txt` between instances.
 //!
 //! When sync is first enabled, the user chooses an instance to supply the initial

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import type { PendingUpdateFailure } from './settings'
 
 /** Queue feedback before clearing its durable marker; failed clears can retry without a duplicate toast. */

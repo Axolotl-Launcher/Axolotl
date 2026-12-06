@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! What the MCP can read, independent of where the launcher keeps it.
 //!
 //! Every method returns already-bounded, already-redacted values: the capture

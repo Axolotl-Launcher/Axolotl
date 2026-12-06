@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Cheap native facts are observations, never durable ownership records.
 use super::Instance;
 use crate::state::instances::InstanceFile;

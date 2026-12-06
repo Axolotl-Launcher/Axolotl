@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import {
     HOME_GREETING_DEFAULT_FONT,
     HOME_GREETING_DEFAULT_FONT_SIZE,

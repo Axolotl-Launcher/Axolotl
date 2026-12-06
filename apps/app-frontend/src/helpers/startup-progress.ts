@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import type { UnlistenFn } from '@tauri-apps/api/event'
 import { shallowRef } from 'vue'
 

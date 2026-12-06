@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 export type CardSlot = 'front' | 'left' | 'right' | 'hidden'
 
 /** Which account's card sits in each slot; an empty slot shows a placeholder card. */

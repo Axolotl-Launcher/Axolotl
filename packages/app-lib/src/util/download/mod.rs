@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Native adaptive download support.
 //!
 //! Downloads use shared HTTP/2 connections when eligible and fall back to

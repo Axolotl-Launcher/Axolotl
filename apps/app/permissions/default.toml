@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Axolotl Team
+# SPDX-License-Identifier: GPL-3.0-only
+
 # The launcher frontend owns the main webview and needs every application
 # command. Child webviews such as theme pack pages must never receive this
 # permission set; they only get the `theme-pages` capability.

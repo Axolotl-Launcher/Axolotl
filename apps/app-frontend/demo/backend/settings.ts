@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import type { AppSettings } from '@/helpers/settings'
 import type { TranslationSettings } from '@/helpers/translation'
 import { type ColorTheme, DEFAULT_FEATURE_FLAGS, THEME_OPTIONS } from '@/store/theme'

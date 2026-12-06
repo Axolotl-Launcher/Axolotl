@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Server manifests and per-server metadata: the `axolotl-server.json`
 //! document, derived display info, and path helpers shared by the other
 //! `servers` submodules.

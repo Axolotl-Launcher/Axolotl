@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 /** Counts cached image payloads without creating or upgrading a database. */
 export async function previewCacheUsage(): Promise<number | null> {
     if (!indexedDB.databases) return null

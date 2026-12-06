@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 function nonEmptyLines(content: string): string[] {
     return content.split(/\r\n|\r|\n/).filter(Boolean)
 }

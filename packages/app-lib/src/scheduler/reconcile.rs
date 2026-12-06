@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The startup reconciliation entry for telemetry's independent document state.
 //! Historical scheduling tags are import-only data; startup does not mutate
 //! their retired SQL tables. The shutdown loss list points here too.

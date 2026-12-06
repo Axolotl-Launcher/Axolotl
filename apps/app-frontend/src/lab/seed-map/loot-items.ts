@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import type { SeedMapLoot } from './advanced.ts'
 
 export function mergeSeedMapLootItems(items: NonNullable<SeedMapLoot['items']>) {

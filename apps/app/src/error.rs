@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-License-Identifier: GPL-3.0-only
+
 use tracing_error::ExtractSpanTrace;
 
 pub fn display_tracing_error(err: &theseus::Error) {

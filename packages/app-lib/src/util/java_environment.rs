@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Keep launcher rendering workarounds out of Java and game launch hooks.
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};

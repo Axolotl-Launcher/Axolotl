@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Resource-order check (spec §6.3, design v8 §4.9). The recall-gap gate has
 // switched the design to per-family orders (spec §6.3.4, accepted as R5), so
 // ranks are compared only within one scope family. `// sched-order:`

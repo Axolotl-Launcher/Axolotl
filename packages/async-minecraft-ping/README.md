@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: Jay Vana and async-minecraft-ping contributors -->
+<!-- SPDX-License-Identifier: Apache-2.0 OR MIT -->
+
 > [!NOTE]
 >
 > This is a vendored version of [`async-minecraft-ping`](https://github.com/jsvana/async-minecraft-ping) with modifications for our own purposes.

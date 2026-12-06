@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! T4.7: the run-time order check against the generated ranks. The checker
 //! tests run on a small table of their own; the replay of the annotated
 //! nesting paths needs the generated registry and skips when it is absent

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::{
     BOOL, SettingEditor, SupportedSetting, ValueEncoding, ranged_setting,
     setting, version_changes, versioned_setting,

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import recorded from '../data/account.json'
 import { offlineUuid } from './offline-uuid'
 import { recordedCape, recordedSkin, useAccountAppearance } from './skins'

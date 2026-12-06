@@ -1,3 +1,7 @@
+<!-- SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors -->
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 <template>
     <button
         class="group flex w-full hover:cursor-pointer gap-3 rounded-[var(--radius-xl)] p-3 text-left transition-all hover:brightness-110 active:scale-[0.98] border-none"

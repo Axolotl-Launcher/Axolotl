@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The launcher's rebuildable records, in a database of their own.
 //!
 //! Nothing here is user data: every record can be recomputed, so a database

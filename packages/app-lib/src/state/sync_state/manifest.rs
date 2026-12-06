@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! A small head publishes immutable, individually bounded collection shards.
 use crate::state::persistence::{Persistence, document, status::Availability};
 use serde::{Deserialize, Serialize};

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Provenance, exclusions and projection memberships adjacent to native NBT.
 use super::collection::Collection;
 use crate::state::store::{Atom, Handle};

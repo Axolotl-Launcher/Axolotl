@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Scheduling tags. What a task may do is decided by the tag the supervisor
 //! minted for it, so a tag cannot be forged: its fields are private, it has
 //! no `Deserialize`, `From` or `TryFrom`, and the only constructor is

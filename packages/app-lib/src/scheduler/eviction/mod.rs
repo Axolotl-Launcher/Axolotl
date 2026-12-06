@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Destructive swap-out for L1 (spec §7). tokio cannot suspend or page out a
 //! task — it can only let one finish, panic or abort, and `spawn_blocking`
 //! cannot be aborted at all — so swap-out is evict-and-rebuild: the data is

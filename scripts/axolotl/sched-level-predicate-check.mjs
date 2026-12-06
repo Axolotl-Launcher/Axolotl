@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Level backfill of the 28 governed resident tasks (spec §5.6): every item has
 // a level and a basis, and the lock predicate holds — a task holding a §8.1
 // business lock or the single-writer permit is L3 (L0 members excepted, their

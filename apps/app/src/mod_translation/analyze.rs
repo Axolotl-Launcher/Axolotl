@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! JAR 分析：解包、加载器探测、语言源发现、class 常量池提取、报价。
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};

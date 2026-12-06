@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use crate::state::{
     CacheBehaviour, CacheValueType, CachedEntry, ModrinthProjectId,
     ModrinthVersionId, Organization, Project, ProjectV3, SearchResults,

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The PNG bytes the saved skins of an account are drawn from.
 
 use sqlx::SqliteConnection;

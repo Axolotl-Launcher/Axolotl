@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import maskData from './assets/banner-pattern-masks.json' with { type: 'json' }
 import type { BannerPatternId } from './patterns.ts'
 

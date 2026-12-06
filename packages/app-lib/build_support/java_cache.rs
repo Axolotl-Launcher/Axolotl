@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::io::{self, Read};

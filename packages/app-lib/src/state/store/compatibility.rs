@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Unsupported persistent data is opaque, not absent. Reads may omit it, but
 //! mutation and collection cleanup must not consume its recovery information.
 

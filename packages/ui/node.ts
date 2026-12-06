@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Node test entrypoint. Keep this independent from the browser component tree
 // and from extensionless TypeScript imports that Node cannot resolve directly.
 export function defineMessage(descriptor) {

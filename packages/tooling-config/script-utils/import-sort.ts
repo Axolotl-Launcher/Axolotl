@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 /**
  * Import sorting utility that matches eslint-plugin-simple-import-sort's algorithm.
  * Use this to pre-sort generated imports so ESLint doesn't need to reformat them - which can cause it to have different diffs

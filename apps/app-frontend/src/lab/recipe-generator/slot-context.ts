@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import type { LoadedVersionResources } from '../shared/minecraft/resources.ts'
 import type { CustomItem, CustomTag, RecipeSlotContext } from './types.ts'
 

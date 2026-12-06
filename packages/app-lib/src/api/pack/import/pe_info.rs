@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 #[cfg(target_os = "windows")]
 mod imp {
     use std::ffi::OsStr;

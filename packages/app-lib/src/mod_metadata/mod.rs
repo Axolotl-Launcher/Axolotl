@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Parse mod metadata files from inside JAR archives to extract mod identity
 //! information (mod ID, name, version, authors, etc.) when Modrinth API
 //! lookups fail or have no match.

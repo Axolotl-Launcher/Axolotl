@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 <template>
     <div class="relative w-full">
         <SelectRoot :id="id" :name="name" :model-value="modelValue" @update:model-value="onUpdate">

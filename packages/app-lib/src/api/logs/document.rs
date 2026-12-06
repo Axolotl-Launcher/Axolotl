@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Bounded, noncompacting log reads for external inspection clients.
 use super::{
     CensoredString, LogType, log_directories_for_type, resolve_instance_path,

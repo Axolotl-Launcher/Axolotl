@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { isDyeColor } from './colors.ts'
 import { isBannerPatternId, MAX_BANNER_LAYERS } from './patterns.ts'
 import type { BannerGameVersion } from './serialization.ts'

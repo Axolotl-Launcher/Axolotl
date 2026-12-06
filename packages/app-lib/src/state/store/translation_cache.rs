@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The translations the launcher has already fetched.
 //!
 //! A translation is kept until it is older than the cache allows; the entry

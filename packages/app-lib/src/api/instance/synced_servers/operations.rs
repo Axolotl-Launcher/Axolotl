@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::super::synced_options::{
     CheckpointStatus, checkpoint, existing_game_dir, finish_checkpoint,
     instance_game_dir, instance_is_running, instance_option_enabled,

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Applies the default game language to the game's `options.txt`.
 //!
 //! Minecraft language codes are version-dependent:

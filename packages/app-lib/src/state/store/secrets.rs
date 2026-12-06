@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! The OS credential store boundary. New account writes have no SQL or file
 //! fallback: their service retains refused credentials only in session memory.
 //! Historical row adapters below are compiled only for legacy regression tests.

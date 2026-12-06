@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use sqlx::SqlitePool;
 
 #[derive(Clone, Debug, sqlx::FromRow)]

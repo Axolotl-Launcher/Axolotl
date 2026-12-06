@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 use super::client::{
     DIRECT_REQWEST_CLIENT, DownloadClients, HTTP1_DIRECT_REQWEST_CLIENT,
     HTTP1_NO_REDIRECT_REQWEST_CLIENT, NO_REDIRECT_REQWEST_CLIENT,

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Size gate for the recall gap C \ G (spec §11.6 N13, checklist K0.27). The
 // total order only constrains registered resources, so a large gap, or any
 // unregistered quota/permit or throttle (S5/S9) resource, switches the design

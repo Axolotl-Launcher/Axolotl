@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Axolotl Team -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 <script setup lang="ts">
 import { Button, NewModal, useVIntl } from '@modrinth/ui'
 import { nextTick, ref, watch } from 'vue'

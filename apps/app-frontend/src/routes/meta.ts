@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import type { RouteMeta as VueRouterRouteMeta } from 'vue-router'
 
 export type UpgradeRouteRequirement = 'plan' | 'customize' | 'selection' | 'job' | 'result'

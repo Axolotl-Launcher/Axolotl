@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Negative cases of the scheduler gates: each gate must fail on the input it
 // exists to reject.
 

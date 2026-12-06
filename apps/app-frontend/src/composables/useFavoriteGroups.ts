@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import { injectNotificationManager } from '@modrinth/ui'
 import { computed, onScopeDispose, ref } from 'vue'
 

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 /**
  * Entry of the web demo: the real launcher frontend, with the Tauri bridge replaced
  * by an in-browser backend before any app module loads.

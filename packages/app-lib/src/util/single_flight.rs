@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Coalesce concurrent downloads for the same destination and integrity.
 //!
 //! This module is intentionally independent from the downloader engines. It

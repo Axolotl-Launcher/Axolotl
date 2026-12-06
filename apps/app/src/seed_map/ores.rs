@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 //! Versioned ore candidates computed exclusively by xpple/cubiomes.
 
 use super::{Dimension, Edition, parse_seed, resolve_java_version};

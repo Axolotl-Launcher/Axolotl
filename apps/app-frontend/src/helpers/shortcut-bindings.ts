@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
 import type { BindingConflict, KeyBinding } from '@modrinth/ui'
 
 import { SHORTCUT_ACTIONS, shortcutAction } from '@/helpers/shortcut-actions'

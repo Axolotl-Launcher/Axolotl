@@ -1,4 +1,8 @@
 #![cfg_attr(
+// SPDX-FileCopyrightText: Rinth, Inc. and Modrinth contributors
+// SPDX-FileCopyrightText: 2026 Axolotl Team
+// SPDX-License-Identifier: GPL-3.0-only
+
     all(not(debug_assertions), target_os = "windows"),
     windows_subsystem = "windows"
 )]

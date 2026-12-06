@@ -30,6 +30,56 @@ export const ANNOUNCEMENT_CHANGE_TYPES: readonly AnnouncementChangeType[] = [
 
 export const launcherAnnouncements: readonly LauncherAnnouncement[] = [
     {
+        id: 'launcher-1.11.4',
+        version: '1.11.4',
+        publishedAt: '2026-12-06',
+        title: {
+            'en-US': 'Axolotl Launcher 1.11.4',
+            'zh-CN': 'Axolotl Launcher 1.11.4',
+        },
+        changes: {
+            changed: [
+                {
+                    'en-US':
+                        'Improved content toggles by updating the content list without triggering a full rescan.',
+                    'zh-CN': '优化内容启用与禁用操作，无需重新扫描整个内容列表即可更新状态。',
+                },
+                {
+                    'en-US':
+                        'Improved metadata downloads by allowing eligible fallback sources to respond in parallel.',
+                    'zh-CN': '优化元数据下载，允许符合条件的备用来源并行响应。',
+                },
+            ],
+            fixed: [
+                {
+                    'en-US':
+                        'Fixed CurseForge modpack updates publishing the target version before its content and loader installation had completed.',
+                    'zh-CN':
+                        '修复 CurseForge 整合包更新时，目标版本的内容和加载器尚未安装完成就提前显示为已更新的问题。',
+                },
+                {
+                    'en-US': 'Fixed installation reviews being blocked while the game was running.',
+                    'zh-CN': '修复游戏运行期间无法查看内容安装预览的问题。',
+                },
+                {
+                    'en-US':
+                        'Fixed hiding installed projects on Discover when the same project was available from another content source.',
+                    'zh-CN': '修复发现页面隐藏已安装项目时，未正确排除其他内容源中同一项目的问题。',
+                },
+                {
+                    'en-US':
+                        'Fixed the server launch split button not appearing on the instance page.',
+                    'zh-CN': '修复实例页面未显示服务器启动分栏按钮的问题。',
+                },
+                {
+                    'en-US':
+                        'Fixed launcher message catalog inconsistencies in English and Chinese.',
+                    'zh-CN': '修复启动器英文和中文语言目录中的文案不一致问题。',
+                },
+            ],
+        },
+    },
+    {
         id: 'launcher-1.11.3',
         version: '1.11.3',
         publishedAt: '2026-12-02',

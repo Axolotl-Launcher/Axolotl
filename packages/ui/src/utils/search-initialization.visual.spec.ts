@@ -19,6 +19,36 @@ vi.mock('../composables/i18n', async () => {
     }
 })
 
+it('keeps the source qualifier in an installed project exclusion', () => {
+    let state!: ReturnType<typeof useSearch>
+    const wrapper = mount(
+        defineComponent({
+            setup() {
+                state = useSearch(
+                    ref(['mod']),
+                    ref({ gameVersions: [], loaders: [], categories: [] }),
+                    ref([
+                        {
+                            type: 'project_id',
+                            option: 'project_id:curseforge:238222',
+                            negative: true,
+                        },
+                    ]),
+                    undefined,
+                    undefined,
+                    true,
+                )
+                return () => null
+            },
+        }),
+    )
+    try {
+        expect(state.newFilters.value).toContain('curseforge:238222')
+    } finally {
+        wrapper.unmount()
+    }
+})
+
 it('restores metadata-dependent URL filters exactly once after metadata arrives', () => {
     const tags = ref({ gameVersions: [], loaders: [], categories: [] })
     let state!: ReturnType<typeof useSearch>

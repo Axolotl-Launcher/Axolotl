@@ -739,8 +739,10 @@ export function useSearch(
             }
 
             if (option.method === 'or' || option.method === 'and') {
-                const [field, val] = option.value.split(':')
-                if (!field || !val) continue
+                const separator = option.value.indexOf(':')
+                if (separator <= 0 || separator === option.value.length - 1) continue
+                const field = option.value.slice(0, separator)
+                const val = option.value.slice(separator + 1)
 
                 if (filterValue.negative) {
                     if (!negativeByType[field]) {

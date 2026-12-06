@@ -221,9 +221,23 @@ impl ResourceService {
                 failures.push(source_failure(requested.clone(), ResourceError::Unsupported("source is unavailable or cannot search the requested content type".into())));
             }
         }
-        // Each source gets one initial fetch and at most one refill per page.
+        // Project exclusions are applied to provider pages before buffering.
+        // Give large installed sets enough refill rounds to pass hidden pages.
+        let excluded_projects = state
+            .query
+            .filter
+            .as_ref()
+            .map_or(0, project_exclusion_count);
+        let use_local_modrinth_exclusions = excluded_projects > 100;
+        let rounds = if use_local_modrinth_exclusions {
+            2 + excluded_projects
+                .div_ceil(query.page_size.min(50) as usize)
+                .min(16)
+        } else {
+            2
+        };
         let mut failed_this_page = HashSet::new();
-        for _ in 0..2 {
+        for _ in 0..rounds {
             let requests = state
                 .sources
                 .iter()
@@ -234,8 +248,16 @@ impl ResourceService {
                         && source.entries.len() < query.page_size as usize
                 })
                 .map(|(index, source)| {
+                    let mut provider_query = source.query.clone();
+                    if use_local_modrinth_exclusions
+                        && source.source == SourceId::modrinth()
+                    {
+                        provider_query.filter = provider_query
+                            .filter
+                            .and_then(without_project_exclusions);
+                    }
                     let query = ProviderQuery::Search {
-                        query: source.query.clone(),
+                        query: provider_query,
                         cursor: source.cursor.clone(),
                     };
                     let id = source.source.clone();
@@ -252,7 +274,11 @@ impl ResourceService {
                         )
                     }
                 });
-            for (index, result) in join_all(requests).await {
+            let responses = join_all(requests).await;
+            if responses.is_empty() {
+                break;
+            }
+            for (index, result) in responses {
                 let source = &mut state.sources[index];
                 match result {
                     Ok(QueryOutcome {
@@ -563,6 +589,43 @@ impl ResourceService {
             source_failures: failures,
             exhausted_sources,
         })
+    }
+}
+
+// The merged search still applies these exclusions to every provider page
+// before buffering results. Keep nested OR expressions intact upstream.
+fn without_project_exclusions(
+    expression: ResourceSearchExpression,
+) -> Option<ResourceSearchExpression> {
+    match expression {
+        ResourceSearchExpression::All { terms } => {
+            let terms = terms
+                .into_iter()
+                .filter_map(without_project_exclusions)
+                .collect::<Vec<_>>();
+            (!terms.is_empty())
+                .then_some(ResourceSearchExpression::All { terms })
+        }
+        ResourceSearchExpression::Predicate {
+            ref field,
+            excluded: true,
+            ..
+        } if field == "projectId" => None,
+        _ => Some(expression),
+    }
+}
+
+fn project_exclusion_count(expression: &ResourceSearchExpression) -> usize {
+    match expression {
+        ResourceSearchExpression::All { terms } => {
+            terms.iter().map(project_exclusion_count).sum()
+        }
+        ResourceSearchExpression::Predicate {
+            field,
+            values,
+            excluded: true,
+        } if field == "projectId" => values.len(),
+        _ => 0,
     }
 }
 

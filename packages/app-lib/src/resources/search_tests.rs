@@ -3,6 +3,42 @@ use crate::resources::ipc::*;
 use std::collections::HashSet;
 
 #[tokio::test]
+async fn hidden_modrinth_projects_are_filtered_across_provider_pages() {
+    let (_temp, cache) = cache().await;
+    let mr = SearchProvider::new(
+        SourceId::modrinth(),
+        &(0..105)
+            .map(|index| format!("Project {index}"))
+            .collect::<Vec<_>>(),
+    );
+    let service =
+        ResourceService::new(cache.clone(), vec![mr.clone()]).unwrap();
+    let mut search = query(20);
+    search.filter = Some(ResourceSearchExpression::Predicate {
+        field: "projectId".into(),
+        values: (0..101)
+            .map(|index| format!("modrinth:{index:08}"))
+            .collect(),
+        excluded: true,
+    });
+    let page = service
+        .search(
+            search,
+            None,
+            RequestId::new("large-hidden-set").unwrap(),
+            &CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(page.entries.len(), 4);
+    assert!(page.source_failures.is_empty());
+    assert!(mr.calls.lock().unwrap().iter().all(|call| matches!(
+        call, ProviderQuery::Search { query, .. } if query.filter.is_none()
+    )));
+    cache.close().await;
+}
+
+#[tokio::test]
 async fn provider_qualified_hidden_entries_do_not_disable_a_source_or_hide_another_provider()
  {
     let (_temp, cache) = cache().await;

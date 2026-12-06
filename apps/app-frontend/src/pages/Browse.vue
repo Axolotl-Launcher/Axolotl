@@ -668,11 +668,22 @@ const instanceFilters = computed(() => {
     return filters
 })
 
-function shouldHideInstalledProject(projectId: string): boolean {
+function isProjectInstalled(project: {
+    project_id: string
+    provider?: string
+    provider_project_id?: string
+    slug?: string | null
+}): boolean {
+    const provider = project.provider
     return (
         !!activeInstance.value &&
-        instanceHideInstalled.value &&
-        allInstalledIds.value.has(projectId)
+        (allInstalledIds.value.has(project.project_id) ||
+            ((provider === 'modrinth' || provider === 'curseforge') &&
+                contentSelection.isInstalledIdentity(
+                    provider,
+                    project.provider_project_id ?? project.project_id.replace(/^curseforge:/, ''),
+                    project.slug,
+                )))
     )
 }
 
@@ -1421,14 +1432,7 @@ function getPrimaryCardActions(
         installingProjectIds.value.has(projectInstallingKey(projectResult.project_id)) ||
         contentSelection.isInstalling(selectionKey)
     const isSelected = contentSelection.isSelected(selectionKey)
-    const isInstalled =
-        !!activeInstance.value &&
-        (allInstalledIds.value.has(projectResult.project_id || '') ||
-            contentSelection.isInstalledIdentity(
-                projectResult.provider,
-                providerProjectId,
-                projectResult.slug,
-            ))
+    const isInstalled = isProjectInstalled(projectResult)
     const favoriteAction = isFavoriteContentType(currentProjectType)
         ? createFavoriteCardAction(projectResult, providerProjectId, currentProjectType)
         : null
@@ -1836,14 +1840,19 @@ async function search(requestParams: string, signal: AbortSignal) {
                     slug: project.slug,
                     confirmed: entry.status === 'confirmed',
                 })),
-                installed: allInstalledIds.value.has(projectId),
+                installed: isProjectInstalled({
+                    project_id: projectId,
+                    provider,
+                    provider_project_id: id,
+                    slug: metadata.slug,
+                }),
             } as Labrinth.Search.v2.ResultSearchProject & {
                 provider: SourceId
                 provider_project_id: string
                 installed: boolean
             }
         })
-        .filter((hit) => !shouldHideInstalledProject(hit.project_id))
+        .filter((hit) => !instanceHideInstalled.value || !hit.installed)
     signal.throwIfAborted()
     return {
         projectHits: hits,

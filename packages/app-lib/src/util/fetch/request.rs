@@ -42,7 +42,8 @@ use crate::util::download::constants::{
     MODRINTH_CDN_ATTEMPT_TIMEOUT, MODRINTH_CDN_ATTEMPTS, RESOURCE_WAIT_TIMEOUT,
 };
 use crate::util::download::diagnostics::{
-    attach_download_attempt_history, record_download_attempt_failure,
+    attach_download_attempt_history, download_error_category,
+    download_error_detail, record_download_attempt_failure,
 };
 use crate::util::download::modrinth_redirect::is_official_redirect as is_official_modrinth_cdn_redirect;
 use crate::util::download::retired_sources;
@@ -50,6 +51,7 @@ use crate::{ErrorKind, LabrinthError};
 use bytes::Bytes;
 use eyre::{Context, eyre};
 use futures::StreamExt;
+use futures::stream::FuturesUnordered;
 #[cfg(test)]
 use reqwest::header;
 use reqwest::{Method, StatusCode};
@@ -103,6 +105,11 @@ async fn fetch_validated_metadata_route(
     if let Some((name, value)) = header {
         request = request.header(name, value);
     }
+    tracing::debug!(
+        source = route.source.as_str(),
+        url = %sanitize_url_for_log(&route.url),
+        "Waiting for hedged metadata route permit"
+    );
     let _permit = semaphore.0.acquire().await?;
     tracing::debug!(
         source = route.source.as_str(),
@@ -210,9 +217,9 @@ pub(crate) async fn fetch_hedged_metadata_with_hedge_delay(
     response_validator: &(dyn Fn(&Bytes) -> crate::Result<()> + Send + Sync),
     hedge_delay: Duration,
 ) -> Result<Bytes, Vec<(usize, crate::Error)>> {
-    let primary = async {
+    let request = |index| async move {
         fetch_validated_metadata_route(
-            &routes[0],
+            &routes[index],
             resource,
             sha1,
             header,
@@ -221,62 +228,48 @@ pub(crate) async fn fetch_hedged_metadata_with_hedge_delay(
             response_validator,
         )
         .await
-        .map_err(|error| (0, error))
+        .map_err(|error| (index, error))
     };
-    tokio::pin!(primary);
+    let mut remaining = (0..routes.len()).peekable();
+    let mut pending = FuturesUnordered::new();
+    let mut errors = Vec::new();
     let delay = tokio::time::sleep(hedge_delay);
     tokio::pin!(delay);
-
-    let first_error = tokio::select! {
-        result = &mut primary => match result {
-            Ok(bytes) => return Ok(bytes),
-            Err(error) => error,
-        },
-        _ = &mut delay => {
-            let secondary = async {
-                fetch_validated_metadata_route(
-                    &routes[1],
-                    resource,
-                    sha1,
-                    header,
-                    semaphore,
-                    client,
-                    response_validator,
-                )
-                .await
-                .map_err(|error| (1, error))
+    loop {
+        if pending.is_empty() {
+            let Some(route) = remaining.next() else {
+                return Err(errors);
             };
-            tokio::pin!(secondary);
-            return tokio::select! {
-                result = &mut primary => match result {
-                    Ok(bytes) => Ok(bytes),
-                    Err(primary_error) => secondary.await
-                        .map_err(|secondary_error| {
-                            vec![primary_error, secondary_error]
-                        }),
-                },
-                result = &mut secondary => match result {
-                    Ok(bytes) => Ok(bytes),
-                    Err(secondary_error) => primary.await
-                        .map_err(|primary_error| {
-                            vec![secondary_error, primary_error]
-                        }),
-                },
-            };
-        },
-    };
-
-    fetch_validated_metadata_route(
-        &routes[1],
-        resource,
-        sha1,
-        header,
-        semaphore,
-        client,
-        response_validator,
-    )
-    .await
-    .map_err(|secondary_error| vec![first_error, (1, secondary_error)])
+            pending.push(request(route));
+            delay
+                .as_mut()
+                .reset(tokio::time::Instant::now() + hedge_delay);
+        }
+        tokio::select! {
+            biased;
+            result = pending.next() => match result {
+                Some(Ok(bytes)) => return Ok(bytes),
+                Some(Err((index, error))) => {
+                    let route = &routes[index];
+                    tracing::debug!(
+                        source = route.source.as_str(),
+                        url = %sanitize_url_for_log(&route.url),
+                        category = download_error_category(&error),
+                        detail = %download_error_detail(&error),
+                        "Hedged metadata route failed"
+                    );
+                    errors.push((index, error));
+                }
+                None => return Err(errors),
+            },
+            _ = &mut delay, if remaining.peek().is_some() => {
+                if let Some(route) = remaining.next() {
+                    pending.push(request(route));
+                }
+                delay.as_mut().reset(tokio::time::Instant::now() + hedge_delay);
+            }
+        }
+    }
 }
 
 #[tracing::instrument(skip_all, level = "info")]
@@ -624,7 +617,7 @@ async fn fetch_advanced_inner(
         && let Some(validate_response) = response_validator
     {
         match fetch_hedged_metadata(
-            &request_routes,
+            &request_routes[..request_routes.len().min(attempt_budget)],
             resource,
             sha1,
             header,

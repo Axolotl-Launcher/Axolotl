@@ -102,6 +102,58 @@ async fn metadata_hedging_rejects_a_fast_invalid_primary() {
 }
 
 #[tokio::test]
+async fn metadata_hedging_starts_the_third_route_while_two_are_waiting() {
+    let (official, official_requests, official_server) = spawn_http_fixture(
+        HttpFixture::new("200 OK", b"slow official")
+            .with_delay(Duration::from_secs(3)),
+    )
+    .await;
+    let (mirror, mirror_requests, mirror_server) = spawn_http_fixture(
+        HttpFixture::new("200 OK", b"slow mirror")
+            .with_delay(Duration::from_secs(3)),
+    )
+    .await;
+    let (alternate, alternate_requests, alternate_server) =
+        spawn_http_fixture(HttpFixture::new("200 OK", b"valid NeoForge index"))
+            .await;
+    let routes = [
+        direct_test_route(official, DownloadRouteSource::Official),
+        direct_test_route(mirror, DownloadRouteSource::Bmclapi),
+        direct_test_route(alternate, DownloadRouteSource::Alternate),
+    ];
+    let payload = tokio::time::timeout(
+        Duration::from_secs(2),
+        fetch_hedged_metadata_with_hedge_delay(
+            &routes,
+            ResourceClass::Metadata,
+            None,
+            None,
+            &FetchSemaphore(Semaphore::new(3)),
+            &INSECURE_REQWEST_CLIENT,
+            &|bytes| {
+                if bytes == &Bytes::from_static(b"valid NeoForge index") {
+                    Ok(())
+                } else {
+                    Err(ErrorKind::OtherError("invalid index".into())
+                        .as_error())
+                }
+            },
+            Duration::from_millis(100),
+        ),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(payload, Bytes::from_static(b"valid NeoForge index"));
+    assert_eq!(official_requests.load(Ordering::Relaxed), 1);
+    assert_eq!(mirror_requests.load(Ordering::Relaxed), 1);
+    assert_eq!(alternate_requests.load(Ordering::Relaxed), 1);
+    official_server.abort();
+    mirror_server.abort();
+    alternate_server.abort();
+}
+
+#[tokio::test]
 async fn metadata_hedging_does_not_start_a_loser_for_a_fast_primary() {
     // The point of the test is the ordering, not the wall clock: the primary
     // must complete before the hedge fires. Serving it after a fixed short

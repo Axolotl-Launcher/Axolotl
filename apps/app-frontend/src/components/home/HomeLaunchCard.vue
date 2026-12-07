@@ -23,6 +23,7 @@ import {
     commonMessages,
     defineMessages,
     formatLoaderLabel,
+    MinecraftFormattedText,
     useRelativeTime,
     useVIntl,
 } from '@modrinth/ui'
@@ -356,9 +357,20 @@ const iconSize = computed(() => {
                     >
                         <ServerIcon v-if="lastWorld.type === 'server'" aria-hidden="true" />
                         <GameIcon v-else aria-hidden="true" />
-                        <span class="truncate">{{
-                            formatMessage(messages.lastWorld, { name: lastWorld.name })
-                        }}</span>
+                        <span class="truncate">
+                            <MinecraftFormattedText
+                                v-if="lastWorld.type === 'singleplayer'"
+                                :text="
+                                    formatMessage(messages.lastWorld, {
+                                        name: `${lastWorld.name}§r`,
+                                    })
+                                "
+                                legacy
+                            />
+                            <template v-else>
+                                {{ formatMessage(messages.lastWorld, { name: lastWorld.name }) }}
+                            </template>
+                        </span>
                     </span>
                 </div>
 

@@ -38,8 +38,10 @@ import {
     defineMessages,
     injectNotificationManager,
     type MessageDescriptor,
+    MinecraftFormattedText,
     PopoutMenu,
     Slider,
+    stripMinecraftLegacyFormatting,
     StyledInput,
     Toggle,
     useRelativeTime,
@@ -2462,7 +2464,9 @@ function onWorldImported(selection: SeedMapWorldImport) {
     }
     addNotification({
         type: 'success',
-        title: formatMessage(messages.worldSeedLoaded, { world: selection.world.name }),
+        title: formatMessage(messages.worldSeedLoaded, {
+            world: stripMinecraftLegacyFormatting(selection.world.name),
+        }),
     })
 }
 
@@ -2521,8 +2525,8 @@ function clearHistory() {
 
 function historySourceLabel(entry: SeedMapHistoryEntry) {
     if (entry.source === 'instance') {
-        const parts = [entry.instanceName, entry.worldName].filter(Boolean)
-        if (parts.length > 0) return parts.join(' · ')
+        if (entry.instanceName) return entry.instanceName
+        if (entry.worldName) return ''
     }
     if (entry.source === 'random') return formatMessage(messages.historySourceRandom)
     if (entry.source === 'share') return formatMessage(messages.historySourceShare)
@@ -2820,7 +2824,22 @@ function selectDimension(dimension: SeedMapDimension) {
                                                             formatMessage(messages.javaLargeBiomes)
                                                         }}
                                                         · </template
-                                                    >{{ historySourceLabel(entry) }} ·
+                                                    >{{ historySourceLabel(entry) }}
+                                                    <template
+                                                        v-if="
+                                                            entry.source === 'instance' &&
+                                                            entry.worldName
+                                                        "
+                                                    >
+                                                        <template v-if="entry.instanceName">
+                                                            ·
+                                                        </template>
+                                                        <MinecraftFormattedText
+                                                            :text="entry.worldName"
+                                                            legacy
+                                                        />
+                                                    </template>
+                                                    ·
                                                     {{
                                                         formatRelativeTime(
                                                             new Date(

@@ -23,6 +23,8 @@ import {
     defineMessages,
     GAME_MODES,
     injectNotificationManager,
+    MinecraftFormattedText,
+    stripMinecraftLegacyFormatting,
     useRelativeTime,
     useVIntl,
 } from '@modrinth/ui'
@@ -337,7 +339,11 @@ watch(
         <HomeWidgetFrame
             v-else-if="missing"
             class="home-shortcut-missing box-border h-full p-4"
-            :title="placement.target?.fallbackLabel || kindLabel"
+            :title="
+                placement.kind === 'world' && placement.target?.fallbackLabel
+                    ? stripMinecraftLegacyFormatting(placement.target.fallbackLabel)
+                    : placement.target?.fallbackLabel || kindLabel
+            "
             :icon="kindIcon"
             dense
             :empty-text="formatMessage(messages.unavailable)"
@@ -386,9 +392,14 @@ watch(
                 {{ kindLabel }}
             </span>
             <span class="home-shortcut-copy">
-                <router-link class="home-shortcut-title" :to="shortcutRoute">{{
-                    shortcutTitle
-                }}</router-link>
+                <router-link class="home-shortcut-title" :to="shortcutRoute">
+                    <MinecraftFormattedText
+                        v-if="world?.type === 'singleplayer'"
+                        :text="shortcutTitle"
+                        legacy
+                    />
+                    <template v-else>{{ shortcutTitle }}</template>
+                </router-link>
                 <span class="home-shortcut-meta" :data-state="serverOffline ? 'offline' : null">
                     <SpinnerIcon
                         v-if="world?.type === 'server' && serverData?.refreshing"

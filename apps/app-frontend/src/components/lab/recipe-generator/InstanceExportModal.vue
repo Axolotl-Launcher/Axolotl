@@ -10,7 +10,16 @@ import {
     SpinnerIcon,
     WorldIcon,
 } from '@modrinth/assets'
-import { Avatar, Button, defineMessages, NewModal, useRelativeTime, useVIntl } from '@modrinth/ui'
+import {
+    Avatar,
+    Button,
+    defineMessages,
+    MinecraftFormattedText,
+    NewModal,
+    stripMinecraftLegacyFormatting,
+    useRelativeTime,
+    useVIntl,
+} from '@modrinth/ui'
 import dayjs from 'dayjs'
 import { ref, useTemplateRef } from 'vue'
 
@@ -283,7 +292,11 @@ defineExpose({ show })
                             type="button"
                             class="flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-lg border-0 bg-transparent px-3 py-2 text-left text-[var(--color-text-default)] transition-colors hover:bg-surface-4 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-shadow disabled:cursor-not-allowed disabled:opacity-60"
                             :disabled="installingWorldPath !== null"
-                            :aria-label="formatMessage(messages.installWorld, { name: world.name })"
+                            :aria-label="
+                                formatMessage(messages.installWorld, {
+                                    name: stripMinecraftLegacyFormatting(world.name),
+                                })
+                            "
                             @click="installWorld(world)"
                         >
                             <Avatar
@@ -298,9 +311,9 @@ defineExpose({ show })
                                 <WorldIcon class="size-5" aria-hidden="true" />
                             </span>
                             <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                                <strong class="truncate text-[var(--color-text-primary)]">{{
-                                    world.name
-                                }}</strong>
+                                <strong class="truncate text-[var(--color-text-primary)]">
+                                    <MinecraftFormattedText :text="world.name" legacy />
+                                </strong>
                                 <span class="truncate text-sm text-[var(--color-text-tertiary)]">
                                     {{
                                         world.last_played

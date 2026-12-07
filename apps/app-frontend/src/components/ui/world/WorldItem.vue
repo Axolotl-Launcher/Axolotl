@@ -29,6 +29,7 @@ import {
     commonMessages,
     defineMessages,
     injectNotificationManager,
+    MinecraftFormattedText,
     OverflowMenu,
     SmartClickable,
     TagItem,
@@ -310,7 +311,12 @@ const messages = defineMessages({
                             dashboardDensity ? 'break-words [overflow-wrap:anywhere]' : 'truncate'
                         "
                     >
-                        {{ world.name }}
+                        <MinecraftFormattedText
+                            v-if="world.type === 'singleplayer'"
+                            :text="world.name"
+                            legacy
+                        />
+                        <template v-else>{{ world.name }}</template>
                     </div>
                     <TagItem
                         v-if="managed"

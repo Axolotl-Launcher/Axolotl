@@ -8,6 +8,7 @@ import {
     Button,
     defineMessages,
     injectNotificationManager,
+    MinecraftFormattedText,
     NewModal,
     useRelativeTime,
     useVIntl,
@@ -208,7 +209,11 @@ defineExpose({ show })
                             <WorldIcon />
                         </span>
                         <span class="seed-import-row-text">
-                            <span class="seed-import-row-title">{{ world.name }}</span>
+                            <MinecraftFormattedText
+                                class="seed-import-row-title"
+                                :text="world.name"
+                                legacy
+                            />
                             <span class="seed-import-row-subtitle">
                                 {{
                                     world.last_played

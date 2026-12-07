@@ -109,6 +109,9 @@ vi.mock('@/components/multiplayer/servers/ServerIcon.vue', () => ({
 vi.mock('@modrinth/ui', async () => {
     const { defineComponent, h, ref } = await import('vue')
     return {
+        MinecraftFormattedText: (
+            await import('../../../../../packages/ui/src/components/base/MinecraftFormattedText.vue')
+        ).default,
         Avatar: defineComponent({ setup: () => () => h('span') }),
         PopoutMenu: defineComponent({
             setup:

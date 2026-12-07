@@ -10,7 +10,15 @@ import {
     SearchIcon,
     ServerIcon,
 } from '@modrinth/assets'
-import { Button, defineMessages, NewModal, StyledInput, useVIntl } from '@modrinth/ui'
+import {
+    Button,
+    defineMessages,
+    MinecraftFormattedText,
+    NewModal,
+    stripMinecraftLegacyFormatting,
+    StyledInput,
+    useVIntl,
+} from '@modrinth/ui'
 import { computed, nextTick, reactive, ref } from 'vue'
 
 import type {
@@ -279,11 +287,12 @@ const targetInstances = computed(() => {
 const targetWorlds = computed(() => {
     const type = selectedKind.value === 'server' ? 'server' : 'singleplayer'
     const needle = targetQuery.value.trim().toLocaleLowerCase(locale.value)
-    return worlds.value.filter(
-        (world) =>
-            world.type === type &&
-            (!needle || world.name.toLocaleLowerCase(locale.value).includes(needle)),
-    )
+    return worlds.value.filter((world) => {
+        if (world.type !== type) return false
+        const name =
+            world.type === 'singleplayer' ? stripMinecraftLegacyFormatting(world.name) : world.name
+        return name.toLocaleLowerCase(locale.value).includes(needle)
+    })
 })
 
 function resetTarget() {
@@ -344,7 +353,10 @@ function add(kind: HomeWidgetKind) {
     }
     const name =
         homeWidgetNeedsTarget(kind) && target.value ? target.value.fallbackLabel : kindLabel(kind)
-    lastAdded.value = { id: widget.id, name }
+    lastAdded.value = {
+        id: widget.id,
+        name: kind === 'world' ? stripMinecraftLegacyFormatting(name) : name,
+    }
     flashKind.value = kind
     clearTimeout(flashTimer)
     flashTimer = setTimeout(() => (flashKind.value = null), 1400)
@@ -743,7 +755,14 @@ defineExpose({ show, hide })
                                             <GameIcon v-else />
                                         </span>
                                         <span class="home-picker-target-copy">
-                                            <strong>{{ world.name }}</strong>
+                                            <strong>
+                                                <MinecraftFormattedText
+                                                    v-if="world.type === 'singleplayer'"
+                                                    :text="world.name"
+                                                    legacy
+                                                />
+                                                <template v-else>{{ world.name }}</template>
+                                            </strong>
                                             <span>{{
                                                 world.type === 'server'
                                                     ? world.address

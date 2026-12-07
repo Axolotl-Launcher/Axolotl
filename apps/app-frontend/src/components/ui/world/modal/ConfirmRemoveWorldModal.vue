@@ -9,6 +9,7 @@ import {
     Button,
     commonMessages,
     defineMessages,
+    MinecraftFormattedText,
     NewModal,
     useVIntl,
 } from '@modrinth/ui'
@@ -117,10 +118,17 @@ defineExpose({ show, hide })
             >
                 {{ formatMessage(messages.symlinkWarningBody, { path: symlinkTarget }) }}
             </Admonition>
-            <Admonition
-                type="critical"
-                :header="formatMessage(warningHeaderMessage, { name: world?.name })"
-            >
+            <Admonition type="critical">
+                <template #header>
+                    <MinecraftFormattedText
+                        v-if="isSingleplayer"
+                        :text="formatMessage(warningHeaderMessage, { name: `${world?.name}§r` })"
+                        legacy
+                    />
+                    <template v-else>
+                        {{ formatMessage(warningHeaderMessage, { name: world?.name }) }}
+                    </template>
+                </template>
                 {{ formatMessage(warningBodyMessage) }}
             </Admonition>
         </div>

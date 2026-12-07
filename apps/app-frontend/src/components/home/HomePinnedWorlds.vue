@@ -228,6 +228,7 @@ const variant = computed(() => getHomeItemVariant(props.dashboardSize))
             <HomeItemRow
                 :variant="itemVariant"
                 :title="favorite.world.name"
+                :minecraft-formatted-title="favorite.world.type === 'singleplayer'"
                 :to="`/instance/${encodeURIComponent(favorite.instance.id)}/worlds?highlight=${encodeURIComponent(getWorldIdentifier(favorite.world))}`"
                 :meta="worldMeta(favorite.world, favorite.instance)"
                 :instance="

@@ -46,6 +46,12 @@ vi.mock('@/components/ui/InstanceIcon.vue', () => ({ default: { render: () => nu
 vi.mock('@modrinth/ui', async () => {
     const { defineComponent, h } = await import('vue')
     return {
+        MinecraftFormattedText: (
+            await import('../../../../../packages/ui/src/components/base/MinecraftFormattedText.vue')
+        ).default,
+        stripMinecraftLegacyFormatting: (
+            await import('../../../../../packages/ui/src/utils/minecraft-legacy-text')
+        ).stripMinecraftLegacyFormatting,
         Button: defineComponent({
             props: ['disabled'],
             setup:

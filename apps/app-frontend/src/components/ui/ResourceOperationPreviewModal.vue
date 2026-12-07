@@ -8,6 +8,7 @@ import {
     Button,
     Combobox,
     defineMessages,
+    MinecraftFormattedText,
     NewModal,
     useVIntl,
 } from '@modrinth/ui'
@@ -1414,7 +1415,23 @@ defineExpose({ show, showInstall, showInstallSelection, cancel })
                     :options="worldOptions"
                     :disabled="busy"
                     @update:model-value="selectWorld"
-                />
+                >
+                    <template #selected="{ label }">
+                        <MinecraftFormattedText :text="label" legacy />
+                    </template>
+                    <template #option="{ item }">
+                        <MinecraftFormattedText
+                            class="font-semibold leading-tight"
+                            :class="
+                                item.value === targetWorld
+                                    ? 'text-brand'
+                                    : 'text-[var(--color-text-default)]'
+                            "
+                            :text="item.label"
+                            legacy
+                        />
+                    </template>
+                </Combobox>
                 <p v-if="!busy && !worldOptions.length" class="m-0">
                     {{ formatMessage(messages.noWorlds) }}
                 </p>

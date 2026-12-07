@@ -202,6 +202,7 @@ import {
     type GameVersion,
     injectNotificationManager,
     ReadyTransition,
+    stripMinecraftLegacyFormatting,
     StyledInput,
     useReadyState,
     useVIntl,
@@ -753,10 +754,8 @@ watch(filterOptions, (options) => {
 
 const filteredWorlds = computed(() =>
     dedupedWorlds.value.filter((x) => {
-        if (
-            searchFilter.value &&
-            !x.name.toLowerCase().includes(searchFilter.value.toLowerCase())
-        ) {
+        const name = x.type === 'singleplayer' ? stripMinecraftLegacyFormatting(x.name) : x.name
+        if (searchFilter.value && !name.toLowerCase().includes(searchFilter.value.toLowerCase())) {
             return false
         }
 

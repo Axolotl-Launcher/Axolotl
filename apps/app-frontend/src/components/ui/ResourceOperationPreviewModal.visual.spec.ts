@@ -82,7 +82,10 @@ vi.mock('@/helpers/settings', () => ({
 vi.mock('@/store/state', () => ({ useTheming: () => ({ getFeatureFlag: () => true }) }))
 vi.mock('@/helpers/worlds', () => ({ get_instance_worlds: vi.fn().mockResolvedValue([]) }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn().mockResolvedValue(undefined) }) }))
-vi.mock('@modrinth/ui', () => ({
+vi.mock('@modrinth/ui', async () => ({
+    MinecraftFormattedText: (
+        await import('../../../../../packages/ui/src/components/base/MinecraftFormattedText.vue')
+    ).default,
     createContext: () => [vi.fn(), vi.fn()],
     Admonition: defineComponent({
         props: ['header', 'type'],

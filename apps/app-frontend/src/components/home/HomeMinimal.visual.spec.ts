@@ -61,6 +61,9 @@ vi.mock('@/components/ui/InstanceIcon.vue', () => ({ default: { render: () => nu
 vi.mock('@modrinth/ui', async () => {
     const { defineComponent, h } = await import('vue')
     return {
+        MinecraftFormattedText: (
+            await import('../../../../../packages/ui/src/components/base/MinecraftFormattedText.vue')
+        ).default,
         Button: defineComponent({
             setup:
                 (_, { slots }) =>

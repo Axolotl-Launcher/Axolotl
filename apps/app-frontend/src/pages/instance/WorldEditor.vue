@@ -43,7 +43,7 @@
             </div>
             <div class="flex min-w-0 flex-col gap-1.5">
                 <h1 class="m-0 truncate text-2xl font-extrabold text-[var(--color-text-primary)]">
-                    {{ data.name }}
+                    <MinecraftFormattedText :text="data.name" legacy />
                 </h1>
                 <div
                     class="flex flex-wrap items-center gap-2 text-sm text-[var(--color-text-tertiary)]"
@@ -312,6 +312,7 @@ import {
     EmptyState,
     GAME_MODES,
     injectNotificationManager,
+    MinecraftFormattedText,
     NewModal,
     StyledInput,
     useRelativeTime,

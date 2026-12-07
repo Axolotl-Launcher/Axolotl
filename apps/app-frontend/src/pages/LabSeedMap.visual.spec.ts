@@ -105,6 +105,12 @@ vi.mock('@modrinth/ui', async () => {
                 h('div', slots.default?.()),
     })
     return {
+        MinecraftFormattedText: (
+            await import('../../../../packages/ui/src/components/base/MinecraftFormattedText.vue')
+        ).default,
+        stripMinecraftLegacyFormatting: (
+            await import('../../../../packages/ui/src/utils/minecraft-legacy-text')
+        ).stripMinecraftLegacyFormatting,
         Admonition: control,
         Checkbox: control,
         ColorPicker: control,

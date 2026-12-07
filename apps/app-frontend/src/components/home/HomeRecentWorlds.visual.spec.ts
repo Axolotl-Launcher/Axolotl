@@ -26,7 +26,7 @@ vi.mock('@/components/home/home-dashboard-runtime', async () => {
     return {
         useHomeDashboardRuntime: () => ({
             gameVersions: ref([]),
-            recentWorlds: ref([world('first', 'First'), world('second', 'Second')]),
+            recentWorlds: ref([world('first', '§aFirst'), world('second', 'Second')]),
             recentWorldsLoaded: ref(true),
             runningInstanceIds: ref([]),
             getServerData: () => undefined,
@@ -65,6 +65,9 @@ vi.mock('@modrinth/ui', async () => {
     return {
         Avatar: passthrough,
         ButtonLink: passthrough,
+        MinecraftFormattedText: (
+            await import('../../../../../packages/ui/src/components/base/MinecraftFormattedText.vue')
+        ).default,
         OverflowMenu: passthrough,
         PopoutMenu: passthrough,
         GAME_MODES: { survival: 'Survival' },
@@ -116,6 +119,7 @@ it('lays recent worlds out in a grid at every dashboard size', async () => {
         expect(list.display, `${size} should use a grid`).toBe('grid')
         expect(list.text, `${size} should list both worlds`).toContain('First')
         expect(list.text, `${size} should list both worlds`).toContain('Second')
+        expect(list.text).not.toContain('§a')
     }
 })
 

@@ -165,6 +165,78 @@ struct MovePath {
     size: u64,
 }
 
+impl MovePath {
+    fn is_operation_file(&self, content_root: &Path) -> bool {
+        let profiles = content_root.join(INSTANCES_FOLDER_NAME);
+        let Ok(relative) = self.old.strip_prefix(profiles) else {
+            return false;
+        };
+        let mut parts = relative.iter().skip(1);
+        [".axolotl", "operations"].into_iter().all(|name| {
+            parts.next().is_some_and(|part| {
+                part == name
+                    || (cfg!(windows) && part.eq_ignore_ascii_case(name))
+            })
+        })
+    }
+
+    async fn copy_operation_file(
+        &self,
+        destination: &Path,
+        io_semaphore: &IoSemaphore,
+    ) -> crate::Result<()> {
+        let _permit = io_semaphore.0.acquire().await?;
+        let (Some(old_parent), Some(new_parent)) =
+            (self.old.parent(), self.new.parent())
+        else {
+            return Err(crate::ErrorKind::DirectoryMoveError(
+                "Recovery file has no parent directory".into(),
+            )
+            .into());
+        };
+        let parent = super::store::recovery_documents::owned_directory(
+            destination,
+            new_parent,
+        )
+        .await?;
+        if fs::canonicalize(old_parent).await? == parent {
+            return Err(crate::ErrorKind::DirectoryMoveError(format!(
+                "Recovery files share the same source and destination directory: {}",
+                parent.display()
+            )).into());
+        }
+        let metadata = fs::symlink_metadata(&self.old).await?;
+        if !metadata.is_file()
+            || crate::util::io::is_symlink_or_reparse(&metadata)
+        {
+            return Err(crate::ErrorKind::DirectoryMoveError(format!(
+                "Recovery path is not a regular file: {}",
+                self.old.display()
+            ))
+            .into());
+        }
+        let (temporary_file, temporary) =
+            tempfile::NamedTempFile::new_in(&parent)?.into_parts();
+        let mut source_file = fs::File::open(&self.old).await?;
+        let mut target_file = fs::File::from_std(temporary_file);
+        tokio::io::copy(&mut source_file, &mut target_file).await?;
+        target_file.sync_all().await?;
+        drop(target_file);
+        let name = self.new.file_name().ok_or_else(|| {
+            crate::ErrorKind::DirectoryMoveError(
+                "Recovery file has no destination name".into(),
+            )
+        })?;
+        crate::util::io::atomically_replace_file(
+            &temporary,
+            &parent.join(name),
+        )?;
+        #[cfg(unix)]
+        fs::File::open(&parent).await?.sync_all().await?;
+        Ok(())
+    }
+}
+
 async fn collect_directory_move_paths(
     source: &Path,
     destination: &Path,
@@ -497,7 +569,25 @@ impl DirectoryInfo {
             .ok_or(crate::ErrorKind::FSError(
                 "Could not find valid config dir".to_string(),
             ))?;
+        Self::move_launcher_directory_at(
+            settings,
+            handle,
+            pool,
+            io_semaphore,
+            app_dir,
+        )
+        .await
+    }
+
+    pub(super) async fn move_launcher_directory_at(
+        settings: &mut Settings,
+        handle: &Handle,
+        pool: &SqlitePool,
+        io_semaphore: &IoSemaphore,
+        app_dir: PathBuf,
+    ) -> crate::Result<Option<DirectoryMoveWarning>> {
         let mut directory_move_warning = None;
+        let mut copied_paths = Vec::new();
 
         if let Some(ref prev_custom_dir) = settings.prev_custom_dir {
             let prev_dir = PathBuf::from(prev_custom_dir);
@@ -593,16 +683,61 @@ impl DirectoryInfo {
                     )?;
                 }
 
-                let paths_len = paths.len();
-
-                if crate::util::io::is_same_disk(&prev_dir, &move_dir)
-                    .unwrap_or(false)
+                let same_disk =
+                    crate::util::io::is_same_disk(&prev_dir, &move_dir)
+                        .unwrap_or(false);
+                if !same_disk
+                    && let Some(disk_usage) = get_disk_usage(&move_dir)?
+                    && total_size > disk_usage
                 {
+                    return Err(crate::ErrorKind::DirectoryMoveError(format!("Not enough space to move directory to {}: only {} bytes available", move_dir.display(), disk_usage)).into());
+                }
+
+                let paths_len = paths.len();
+                let (rename_paths, copies): (Vec<_>, Vec<_>) =
+                    paths.into_iter().partition(|path| {
+                        same_disk && !path.is_operation_file(&prev_dir)
+                    });
+                copied_paths = copies;
+
+                // Recovery records must remain readable at the source until the new root is committed.
+                futures::future::try_join_all(copied_paths.iter().map(
+                    |path| async {
+                        let result = if path.is_operation_file(&prev_dir) {
+                            path.copy_operation_file(&move_dir, io_semaphore)
+                                .await
+                        } else {
+                            crate::util::fetch::copy(
+                                &path.old,
+                                &path.new,
+                                io_semaphore,
+                            )
+                            .await
+                        };
+                        result.map_err(|error| {
+                            crate::ErrorKind::DirectoryMoveError(format!(
+                                "Failed to copy {} to {}: {error}",
+                                path.old.display(),
+                                path.new.display()
+                            ))
+                        })?;
+                        let progress = if same_disk {
+                            90.0 / paths_len as f64
+                        } else {
+                            path.size as f64 / total_size.max(1) as f64 * 90.0
+                        };
+                        let _ = emit_loading(&loader_bar_id, progress, None);
+                        Ok::<(), crate::Error>(())
+                    },
+                ))
+                .await?;
+
+                if !rename_paths.is_empty() {
                     let success_idxs = Arc::new(DashSet::new());
 
                     let loader_bar_id = Arc::new(&loader_bar_id);
                     let res =
-                        futures::future::try_join_all(paths.iter().enumerate().map(|(idx, x)| {
+                        futures::future::try_join_all(rename_paths.iter().enumerate().map(|(idx, x)| {
                             let loader_bar_id = loader_bar_id.clone();
                             let success_idxs = success_idxs.clone();
 
@@ -651,7 +786,7 @@ impl DirectoryInfo {
 
                     if let Err(e) = res {
                         for idx in success_idxs.iter() {
-                            let path = &paths[*idx.key()];
+                            let path = &rename_paths[*idx.key()];
 
                             let res =
                                 tokio::fs::rename(&path.new, &path.old).await;
@@ -667,69 +802,6 @@ impl DirectoryInfo {
 
                         return Err(e);
                     }
-                } else {
-                    if let Some(disk_usage) = get_disk_usage(&move_dir)?
-                        && total_size > disk_usage
-                    {
-                        return Err(crate::ErrorKind::DirectoryMoveError(format!("Not enough space to move directory to {}: only {} bytes available", app_dir.display(), disk_usage)).into());
-                    }
-
-                    let loader_bar_id = Arc::new(&loader_bar_id);
-                    futures::future::try_join_all(paths.iter().map(|x| {
-                        let loader_bar_id = loader_bar_id.clone();
-
-                        async move {
-                            crate::util::fetch::copy(
-                                &x.old,
-                                &x.new,
-                                io_semaphore,
-                            )
-                            .await.map_err(|e| { crate::Error::from(
-                                crate::ErrorKind::DirectoryMoveError(format!("Failed to move directory from {} to {}: {e:?}", x.old.display(), x.new.display())))
-                            })?;
-
-                            let _ = emit_loading(
-                                &loader_bar_id,
-                                ((x.size as f64) / (total_size as f64)) * 60.0,
-                                None,
-                            );
-
-                            Ok::<(), crate::Error>(())
-                        }
-                    }))
-                    .await?;
-
-                    crate::state::store::recovery_documents::move_authority(
-                        pool, &app_dir, &prev_dir, &move_dir,
-                    )
-                    .await?;
-                    futures::future::join_all(paths.iter().map(|x| {
-                        let loader_bar_id = loader_bar_id.clone();
-
-                        async move {
-                            let res = async {
-                                let _permit = io_semaphore.0.acquire().await?;
-                                crate::util::io::remove_file(&x.old).await?;
-
-                                emit_loading(
-                                    &loader_bar_id,
-                                    30.0 / paths_len as f64,
-                                    None,
-                                )?;
-
-                                Ok::<(), crate::Error>(())
-                            };
-
-                            if let Err(e) = res.await {
-                                tracing::warn!(
-                                    "Failed to remove old file {}: {}",
-                                    x.old.display(),
-                                    e
-                                );
-                            }
-                        }
-                    }))
-                    .await;
                 }
 
                 let new_root =
@@ -837,6 +909,19 @@ impl DirectoryInfo {
 
         settings.update_launcher_directory(handle).await?;
 
+        futures::future::join_all(copied_paths.iter().map(|path| async {
+            let result = async {
+                let _permit = io_semaphore.0.acquire().await?;
+                crate::util::io::remove_file(&path.old).await?;
+                Ok::<(), crate::Error>(())
+            }
+            .await;
+            if let Err(error) = result {
+                tracing::warn!(path = %path.old.display(), %error, "Failed to remove old file after directory migration");
+            }
+        }))
+        .await;
+
         Ok(directory_move_warning)
     }
 }
@@ -865,6 +950,33 @@ mod directory_move_tests {
                 .unwrap()
                 .is_none()
         );
+    }
+
+    #[tokio::test]
+    async fn directory_move_stages_recovery_files_without_consuming_the_source()
+    {
+        let temp = tempfile::tempdir().unwrap();
+        let source = temp.path().join("old");
+        let destination = temp.path().join("new");
+        let relative = "profiles/first/.axolotl/operations/record.json";
+        let path = super::MovePath {
+            old: source.join(relative),
+            new: destination.join(relative),
+            size: 6,
+        };
+        tokio::fs::create_dir_all(path.old.parent().unwrap())
+            .await
+            .unwrap();
+        tokio::fs::create_dir(&destination).await.unwrap();
+        tokio::fs::write(&path.old, b"record").await.unwrap();
+
+        assert!(path.is_operation_file(&source));
+        let io = super::IoSemaphore(tokio::sync::Semaphore::new(1));
+        for _ in 0..2 {
+            path.copy_operation_file(&destination, &io).await.unwrap();
+            assert_eq!(tokio::fs::read(&path.old).await.unwrap(), b"record");
+            assert_eq!(tokio::fs::read(&path.new).await.unwrap(), b"record");
+        }
     }
 
     #[tokio::test]

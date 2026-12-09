@@ -88,6 +88,12 @@ pub enum TheseusSerializableError {
     SearchCancelled(String),
 
     #[error("{0}")]
+    ModFileChanged(String),
+
+    #[error("{0}")]
+    ModSnapshotFailed(String),
+
+    #[error("{0}")]
     Resource(#[from] theseus::resources::ResourceError),
 }
 
@@ -162,6 +168,8 @@ impl_serialize! {
     IO => "io",
     Tauri => "tauri",
     SearchCancelled => "search_cancelled",
+    ModFileChanged => "mod_file_changed",
+    ModSnapshotFailed => "mod_snapshot_failed",
 }
 
 #[cfg(feature = "updater")]
@@ -171,4 +179,6 @@ impl_serialize! {
     Updater => "updater",
     Http => "http",
     SearchCancelled => "search_cancelled",
+    ModFileChanged => "mod_file_changed",
+    ModSnapshotFailed => "mod_snapshot_failed",
 }

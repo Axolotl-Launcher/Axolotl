@@ -2,11 +2,12 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 
 <script setup lang="ts">
-import { ChevronDownIcon, XIcon } from '@modrinth/assets'
+import { ChevronDownIcon } from '@modrinth/assets'
 import { Avatar, Button, Checkbox, defineMessages, NewModal, useVIntl } from '@modrinth/ui'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { computed, ref } from 'vue'
 
+import ContentInstallReviewRow from '@/components/ui/ContentInstallReviewRow.vue'
 import { getActiveDependencyConflictIdentities } from '@/providers/content-selection-logic'
 
 export interface ContentInstallPreviewDependency {
@@ -465,45 +466,32 @@ defineExpose({ show, showBatch, showConflict })
                 <span class="font-semibold text-[var(--color-text-primary)]">{{
                     formatMessage(messages.selectedContentHeader)
                 }}</span>
-                <div
+                <ContentInstallReviewRow
                     v-for="primary in visiblePrimaries"
                     :key="primary.key ?? primary.title"
-                    class="flex items-center gap-3 rounded-lg border border-solid border-surface-4 bg-surface-2 p-3"
+                    :title="primary.title"
+                    :icon-url="primary.iconUrl"
+                    :remove-label="
+                        primary.removable && primary.key
+                            ? formatMessage(messages.removeProject, { project: primary.title })
+                            : undefined
+                    "
+                    @remove="primary.key && removePrimary(primary.key)"
                 >
-                    <Avatar
-                        :src="primary.iconUrl"
-                        :alt="primary.title"
-                        size="2.5rem"
-                        :tint-by="primary.title"
-                        no-shadow
-                    />
-                    <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span class="truncate font-semibold text-[var(--color-text-primary)]">{{
-                            primary.title
-                        }}</span>
-                        <span class="truncate text-sm text-[var(--color-text-tertiary)]">
-                            {{
-                                [primary.versionNumber, primary.provider, primary.contentType]
-                                    .filter(Boolean)
-                                    .join(' · ')
-                            }}
-                        </span>
-                        <span v-if="primaryError(primary)" class="text-sm text-red">
-                            {{ primaryError(primary) }}
-                        </span>
-                    </div>
-                    <Button
-                        v-if="primary.removable && primary.key"
-                        type="quiet"
-                        circular
-                        icon-only
-                        :aria-label="
-                            formatMessage(messages.removeProject, { project: primary.title })
-                        "
-                        @click="removePrimary(primary.key)"
-                        ><XIcon />
-                    </Button>
-                </div>
+                    <span
+                        v-if="primary.versionNumber || primary.provider || primary.contentType"
+                        class="truncate text-sm text-[var(--color-text-tertiary)]"
+                    >
+                        {{
+                            [primary.versionNumber, primary.provider, primary.contentType]
+                                .filter(Boolean)
+                                .join(' · ')
+                        }}
+                    </span>
+                    <span v-if="primaryError(primary)" class="text-sm text-red">
+                        {{ primaryError(primary) }}
+                    </span>
+                </ContentInstallReviewRow>
             </div>
             <div
                 v-else-if="visiblePrimaries[0]"

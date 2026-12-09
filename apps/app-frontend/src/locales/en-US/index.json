@@ -2336,6 +2336,27 @@
   "app.drop.unknown-force-analyzing": {
     "message": "Force analyzing archive..."
   },
+  "app.drop.mod-file-changed": {
+    "message": "The mod file changed after inspection. Drop it again to review the current file."
+  },
+  "app.drop.mod-snapshot-failed": {
+    "message": "The launcher could not prepare the mod file for installation. Check that the file is accessible and try again."
+  },
+  "app.drop.mod-lock-processes": {
+    "message": "Processes using the file"
+  },
+  "app.drop.unknown-mod.body": {
+    "message": "The launcher cannot verify which Minecraft versions or mod loaders these files support."
+  },
+  "app.drop.unknown-mod.continue": {
+    "message": "Continue installation"
+  },
+  "app.drop.unknown-mod.title": {
+    "message": "Review mods without recognizable metadata"
+  },
+  "app.drop.unknown-mod.warning": {
+    "message": "Mods can run code on your computer. Keep only files you downloaded from the author or another source you trust."
+  },
   "app.drop.world-imported-text": {
     "message": "World save has been imported successfully."
   },

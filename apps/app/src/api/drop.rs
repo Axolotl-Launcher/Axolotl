@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::io::Read;
 use std::time::Duration;
 use tauri::Emitter;
@@ -699,29 +700,96 @@ pub async fn drop_detect_file_lock(
     Ok(processes)
 }
 
-/// Extract mod metadata from a JAR file without installing it.
-///
-/// Reads the JAR bytes, extracts embedded mod metadata (fabric.mod.json,
-/// quilt.mod.json, META-INF/mods.toml, etc.), and returns the parsed
-/// `LocalModMetadata` as a JSON string.
+#[derive(Serialize)]
+pub struct DroppedModInspection {
+    metadata: Option<String>,
+    sha256: String,
+}
+
+fn mod_sha256(bytes: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(bytes))
+}
+
+/// Extract metadata and hash the same JAR bytes without installing the file.
 #[tracing::instrument(skip_all, level = "info")]
 #[tauri::command]
-pub async fn drop_extract_mod_metadata(path: String) -> Result<String, String> {
+pub async fn drop_extract_mod_metadata(
+    path: String,
+) -> Result<DroppedModInspection, String> {
     let path = std::path::PathBuf::from(&path);
-
-    let meta = run_cancellable_blocking(
+    run_cancellable_blocking(
         "Metadata extraction",
         DROP_METADATA_TIMEOUT,
         move |cancellation| {
-            let file_bytes = read_file_cancellable(&path, &cancellation)?;
-            let bytes = bytes::Bytes::from(file_bytes);
-            theseus::mod_metadata::extract_mod_metadata(&bytes)
-                .ok_or_else(|| "No mod metadata found in file".to_string())
+            let bytes = bytes::Bytes::from(read_file_cancellable(
+                &path,
+                &cancellation,
+            )?);
+            let metadata = theseus::mod_metadata::extract_mod_metadata(&bytes)
+                .map(|meta| serde_json::to_string(&meta))
+                .transpose()
+                .map_err(|error| {
+                    format!("Failed to serialize metadata: {error}")
+                })?;
+            Ok(DroppedModInspection {
+                metadata,
+                sha256: mod_sha256(&bytes),
+            })
         },
     )
-    .await?;
-    serde_json::to_string(&meta)
-        .map_err(|e| format!("Failed to serialize metadata: {e}"))
+    .await
+}
+
+#[derive(Debug)]
+pub(super) enum ReviewedModSnapshotError {
+    FileChanged,
+    PreparationFailed(String),
+}
+
+impl From<String> for ReviewedModSnapshotError {
+    fn from(message: String) -> Self {
+        Self::PreparationFailed(message)
+    }
+}
+
+fn snapshot_reviewed_mod(
+    path: &std::path::Path,
+    expected_sha256: &str,
+    cancellation: &CancellationToken,
+) -> Result<(tempfile::TempDir, std::path::PathBuf), ReviewedModSnapshotError> {
+    let bytes = read_file_cancellable(path, cancellation)?;
+    if mod_sha256(&bytes) != expected_sha256 {
+        return Err(ReviewedModSnapshotError::FileChanged);
+    }
+    let name = path
+        .file_name()
+        .ok_or_else(|| "The reviewed mod must have a filename".to_string())?;
+    let directory = tempfile::tempdir().map_err(|error| {
+        format!("Failed to create a mod snapshot directory: {error}")
+    })?;
+    let snapshot = directory.path().join(name);
+    std::fs::write(&snapshot, bytes).map_err(|error| {
+        format!("Failed to write the reviewed mod snapshot: {error}")
+    })?;
+    Ok((directory, snapshot))
+}
+
+pub(super) async fn prepare_reviewed_mod(
+    path: std::path::PathBuf,
+    expected_sha256: String,
+) -> Result<(tempfile::TempDir, std::path::PathBuf), ReviewedModSnapshotError> {
+    run_cancellable_blocking(
+        "Reviewing mod contents",
+        DROP_METADATA_TIMEOUT,
+        move |cancellation| {
+            Ok(snapshot_reviewed_mod(
+                &path,
+                &expected_sha256,
+                &cancellation,
+            ))
+        },
+    )
+    .await?
 }
 
 /// Look up a mod file by SHA1 hash to find matching Modrinth project and version.
@@ -739,4 +807,40 @@ pub async fn drop_lookup_mod_hash(
     lookup_mod_hash(&path)
         .await
         .map_err(|e| format!("Failed to lookup mod hash: {e}"))
+}
+
+#[cfg(test)]
+mod reviewed_mod_tests {
+    use super::*;
+
+    #[test]
+    fn reviewed_mod_snapshot_rejects_replaced_contents() {
+        let source = tempfile::tempdir().unwrap();
+        let path = source.path().join("example.jar");
+        std::fs::write(&path, b"reviewed").unwrap();
+        let hash = mod_sha256(b"reviewed");
+
+        std::fs::write(&path, b"replaced").unwrap();
+        let error =
+            snapshot_reviewed_mod(&path, &hash, &CancellationToken::new())
+                .unwrap_err();
+        assert!(matches!(error, ReviewedModSnapshotError::FileChanged));
+    }
+
+    #[test]
+    fn reviewed_mod_snapshot_keeps_verified_bytes_after_original_changes() {
+        let source = tempfile::tempdir().unwrap();
+        let path = source.path().join("example.jar");
+        std::fs::write(&path, b"reviewed").unwrap();
+        let (_directory, snapshot) = snapshot_reviewed_mod(
+            &path,
+            &mod_sha256(b"reviewed"),
+            &CancellationToken::new(),
+        )
+        .unwrap();
+
+        std::fs::write(&path, b"replaced").unwrap();
+        assert_eq!(snapshot.file_name(), path.file_name());
+        assert_eq!(std::fs::read(snapshot).unwrap(), b"reviewed");
+    }
 }

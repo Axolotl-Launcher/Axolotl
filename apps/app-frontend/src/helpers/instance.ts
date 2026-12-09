@@ -757,12 +757,14 @@ export async function add_project_from_path(
     projectPath: string,
     projectType?: ContentFileProjectType,
     innerBase?: string,
+    expectedSha256?: string,
 ): Promise<string> {
     return await invoke('plugin:instance|instance_add_project_from_path', {
         instanceId,
         projectPath,
         projectType,
         innerBase,
+        expectedSha256,
     })
 }
 

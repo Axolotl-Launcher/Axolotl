@@ -1855,7 +1855,35 @@ pub async fn instance_add_project_from_path(
     project_path: &Path,
     project_type: Option<ProjectType>,
     inner_base: Option<String>,
+    expected_sha256: Option<String>,
 ) -> Result<String> {
+    // Install from the verified copy so the original path cannot change after the hash check.
+    let snapshot = if let Some(expected_sha256) = expected_sha256 {
+        Some(
+            super::drop::prepare_reviewed_mod(
+                project_path.to_path_buf(),
+                expected_sha256,
+            )
+            .await
+            .map_err(|error| match error {
+                super::drop::ReviewedModSnapshotError::FileChanged => {
+                    super::TheseusSerializableError::ModFileChanged(
+                        "The mod file changed after inspection".to_string(),
+                    )
+                }
+                super::drop::ReviewedModSnapshotError::PreparationFailed(
+                    message,
+                ) => {
+                    super::TheseusSerializableError::ModSnapshotFailed(message)
+                }
+            })?,
+        )
+    } else {
+        None
+    };
+    let project_path = snapshot
+        .as_ref()
+        .map_or(project_path, |(_, path)| path.as_path());
     Ok(theseus::instance::add_project_from_path(
         instance_id,
         project_path,

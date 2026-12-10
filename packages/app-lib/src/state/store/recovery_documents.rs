@@ -98,15 +98,18 @@ async fn check_portable_path(path: &Path, stored: &str) -> crate::Result<()> {
             .parent()
             .ok_or_else(|| invalid("Operation root is missing"))?;
     }
-    let canonical_root = tokio::fs::canonicalize(root).await?;
+    let canonical_root = tokio::fs::canonicalize(root)
+        .await
+        .map_err(|error| crate::util::io::IOError::with_path(error, root))?;
     let expected =
         crate::util::io::safe_relative_join(&canonical_root, relative)?;
     let parent = path
         .parent()
         .ok_or_else(|| invalid("Operation envelope parent unavailable"))?;
-    if Some(tokio::fs::canonicalize(parent).await?.as_path())
-        != expected.parent()
-    {
+    let canonical_parent = tokio::fs::canonicalize(parent)
+        .await
+        .map_err(|error| crate::util::io::IOError::with_path(error, parent))?;
+    if Some(canonical_parent.as_path()) != expected.parent() {
         return Err(invalid("Operation envelope escaped its storage root"));
     }
     Ok(())
@@ -115,17 +118,23 @@ async fn check_portable_path(path: &Path, stored: &str) -> crate::Result<()> {
 async fn current_path(
     connection: &mut SqliteConnection,
     path: &str,
+    content_root: Option<&Path>,
 ) -> crate::Result<PathBuf> {
     if Path::new(path).is_absolute() {
         return Ok(PathBuf::from(path));
     }
     let settings = root(connection).await?;
-    let content = if path.starts_with(PROFILES_PATH) {
-        super::sync_documents::configured_root(&settings).await?
-    } else {
-        settings.clone()
+    let configured_root;
+    let content = match content_root {
+        Some(content_root) => content_root,
+        None if path.starts_with(PROFILES_PATH) => {
+            configured_root =
+                super::sync_documents::configured_root(&settings).await?;
+            &configured_root
+        }
+        None => &settings,
     };
-    let resolved = resolve_path(path, &settings, &content)?;
+    let resolved = resolve_path(path, &settings, content)?;
     check_portable_path(&resolved, path).await?;
     Ok(resolved)
 }
@@ -336,6 +345,15 @@ pub(crate) async fn read_raw(
     kind: &str,
     key: &str,
 ) -> crate::Result<Option<Value>> {
+    read_raw_at(connection, kind, key, None).await
+}
+
+async fn read_raw_at(
+    connection: &mut SqliteConnection,
+    kind: &str,
+    key: &str,
+    content_root: Option<&Path>,
+) -> crate::Result<Option<Value>> {
     let row:Option<(Option<String>,i64,String,String,bool)>=sqlx::query_as("SELECT instance_id,revision,object_path,sha256,deleted FROM main.operation_publications WHERE kind=? AND id=?").bind(kind).bind(key).fetch_optional(&mut *connection).await?;
     let Some((owner, revision, path, hash, deleted)) = row else {
         return Ok(None);
@@ -344,7 +362,7 @@ pub(crate) async fn read_raw(
         return Ok(None);
     }
     let value = crate::state::recovery::record::read(
-        &current_path(connection, &path).await?,
+        &current_path(connection, &path, content_root).await?,
         &hash,
         kind,
         key,
@@ -360,7 +378,17 @@ pub(crate) async fn read<T: DeserializeOwned>(
     kind: &str,
     key: &str,
 ) -> crate::Result<Option<T>> {
-    let Some(value) = read_raw(connection, kind, key).await? else {
+    read_at(connection, kind, key, None).await
+}
+
+async fn read_at<T: DeserializeOwned>(
+    connection: &mut SqliteConnection,
+    kind: &str,
+    key: &str,
+    content_root: Option<&Path>,
+) -> crate::Result<Option<T>> {
+    let Some(value) = read_raw_at(connection, kind, key, content_root).await?
+    else {
         return Ok(None);
     };
     let source_kind = if kind == "$legacy" {
@@ -471,7 +499,7 @@ async fn write_inner<T: Serialize>(
     let mut value = serde_json::to_value(record)?;
     if let Some((owner, old_revision, path, hash, false)) = &previous {
         let mut old = crate::state::recovery::record::read(
-            &current_path(connection, path).await?,
+            &current_path(connection, path, None).await?,
             hash,
             kind,
             key,
@@ -512,7 +540,7 @@ async fn write_inner<T: Serialize>(
     if !import {
         if let Some((owner, old_revision, path, hash, false)) = &previous {
             let previous = crate::state::recovery::record::read(
-                &current_path(connection, path).await?,
+                &current_path(connection, path, None).await?,
                 hash,
                 kind,
                 key,
@@ -1493,12 +1521,16 @@ pub(crate) async fn move_authority(
     old_content: &Path,
     new_content: &Path,
 ) -> crate::Result<()> {
+    let old_profiles = old_content.join(crate::state::INSTANCES_FOLDER_NAME);
+    let canonical_old_profiles =
+        tokio::fs::canonicalize(&old_profiles).await.ok();
     let mut transaction = pool.begin_with("BEGIN IMMEDIATE").await?;
     let records:Vec<(String,String,Option<String>,i64,String,String)>=sqlx::query_as("SELECT kind,id,instance_id,revision,object_path,sha256 FROM main.operation_publications WHERE deleted=0").fetch_all(&mut *transaction).await?;
     for (kind, key, owner, revision, path, hash) in records {
         if path.starts_with(PROFILES_PATH) {
             let next = resolve_path(&path, settings_root, new_content)?;
-            crate::state::recovery::record::read(
+            check_portable_path(&next, &path).await?;
+            let value = crate::state::recovery::record::read(
                 &next,
                 &hash,
                 &kind,
@@ -1507,6 +1539,7 @@ pub(crate) async fn move_authority(
                 revision,
             )
             .await?;
+            ensure_portable_history(&path, &kind, &value)?;
             continue;
         }
         if Path::new(&path).starts_with(
@@ -1514,9 +1547,14 @@ pub(crate) async fn move_authority(
         ) {
             continue;
         }
-        let Ok(profile_relative) =
-            Path::new(&path).strip_prefix(old_content.join("profiles"))
-        else {
+        let absolute_path = Path::new(&path);
+        let profile_relative =
+            absolute_path.strip_prefix(&old_profiles).ok().or_else(|| {
+                absolute_path
+                    .strip_prefix(canonical_old_profiles.as_ref()?)
+                    .ok()
+            });
+        let Some(profile_relative) = profile_relative else {
             continue;
         };
         if !profile_relative
@@ -1839,7 +1877,7 @@ async fn capture_legacy(
 
 /// Resolve existing ancestors before creating each child, rejecting links before
 /// they could direct even a directory creation outside the owned boundary.
-async fn owned_directory(
+pub(crate) async fn owned_directory(
     boundary: &Path,
     requested: &Path,
 ) -> crate::Result<PathBuf> {
@@ -1857,18 +1895,22 @@ async fn owned_directory(
     let mut current = canonical.clone();
     for component in relative.components() {
         current.push(component.as_os_str());
-        match tokio::fs::symlink_metadata(&current).await {
-            Ok(metadata) => {
-                if metadata.file_type().is_symlink() || !metadata.is_dir() {
-                    return Err(invalid(
-                        "Operation directory has a link or non-directory ancestor",
-                    ));
-                }
-            }
+        let metadata = match tokio::fs::symlink_metadata(&current).await {
+            Ok(metadata) => metadata,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                tokio::fs::create_dir(&current).await?;
+                if let Err(error) = tokio::fs::create_dir(&current).await
+                    && error.kind() != std::io::ErrorKind::AlreadyExists
+                {
+                    return Err(error.into());
+                }
+                tokio::fs::symlink_metadata(&current).await?
             }
             Err(error) => return Err(error.into()),
+        };
+        if metadata.file_type().is_symlink() || !metadata.is_dir() {
+            return Err(invalid(
+                "Operation directory has a link or non-directory ancestor",
+            ));
         }
         let actual = tokio::fs::canonicalize(&current).await?;
         if !actual.starts_with(&canonical) {
@@ -2131,6 +2173,133 @@ mod tests {
         .await
         .unwrap();
         assert!(kept);
+        pool.close().await;
+    }
+
+    #[cfg(not(feature = "tauri"))]
+    #[tokio::test]
+    async fn directory_move_reads_portable_history_at_the_source_until_commit()
+    {
+        use crate::state::{DirectoryInfo, Settings, persistence::Persistence};
+        use crate::util::fetch::IoSemaphore;
+
+        let source = tempfile::tempdir().unwrap();
+        let destination = tempfile::tempdir().unwrap();
+        let profile = source.path().join("profiles/first");
+        tokio::fs::create_dir_all(&profile).await.unwrap();
+        let pool = super::super::databases::open(source.path()).await.unwrap();
+        let handle = super::super::Handle::with_persistence(
+            pool.clone(),
+            &Persistence::new(source.path()),
+        );
+        let plan = json!({"instance_id":"first", "payload":"{}", "queued":false, "completed":true});
+        let kind = "resource_operation_plans";
+        let mut connection = pool.acquire().await.unwrap();
+        sqlx::query("INSERT INTO instances.instances(id,path,name,install_stage,launcher_feature_version,created,modified) VALUES ('first','first','First','installed','none',1,1)")
+            .execute(&mut *connection).await.unwrap();
+        write(&mut connection, kind, "history", Some(&plan))
+            .await
+            .unwrap();
+        let portable: String = sqlx::query_scalar(
+            "SELECT object_path FROM main.operation_publications WHERE kind=? AND id='history'",
+        ).bind(kind).fetch_one(&mut *connection).await.unwrap();
+        assert!(portable.starts_with(PROFILES_PATH));
+        let old_file =
+            resolve_path(&portable, source.path(), source.path()).unwrap();
+        let new_file =
+            resolve_path(&portable, source.path(), destination.path()).unwrap();
+        let legacy =
+            tokio::fs::canonicalize(profile.join(".axolotl/operations"))
+                .await
+                .unwrap()
+                .join("legacy.json");
+        let legacy_hash = crate::state::recovery::record::write(
+            &legacy,
+            kind,
+            "legacy",
+            Some("first"),
+            1,
+            plan.clone(),
+        )
+        .await
+        .unwrap();
+        sqlx::query("INSERT INTO main.operation_publications(kind,id,instance_id,revision,object_path,sha256) VALUES(?,'legacy','first',1,?,?)")
+            .bind(kind).bind(legacy.to_string_lossy().as_ref()).bind(legacy_hash)
+            .execute(&mut *connection).await.unwrap();
+        let pending_kind = "resource_execution_journals";
+        write(
+            &mut connection,
+            pending_kind,
+            "pending",
+            Some(&json!({"instance_id":"first", "payload":"{}"})),
+        )
+        .await
+        .unwrap();
+        drop(connection);
+
+        let mut settings = Settings::get(&handle).await.unwrap();
+        settings.prev_custom_dir =
+            Some(source.path().to_string_lossy().into_owned());
+        settings.custom_dir =
+            Some(destination.path().to_string_lossy().into_owned());
+        settings.update_launcher_directory(&handle).await.unwrap();
+        assert!(
+            ensure_directory_move_supported(&pool, source.path())
+                .await
+                .unwrap_err()
+                .to_string()
+                .contains("Complete pending file recovery")
+        );
+        let mut connection = pool.acquire().await.unwrap();
+        write::<Value>(&mut connection, pending_kind, "pending", None)
+            .await
+            .unwrap();
+        drop(connection);
+
+        assert!(
+            move_authority(
+                &pool,
+                source.path(),
+                source.path(),
+                destination.path()
+            )
+            .await
+            .is_err()
+        );
+        assert!(old_file.is_file());
+        tokio::fs::create_dir_all(new_file.parent().unwrap())
+            .await
+            .unwrap();
+        tokio::fs::write(
+            &new_file,
+            b"partial destination from an interrupted attempt",
+        )
+        .await
+        .unwrap();
+        crate::EventState::init().await.unwrap();
+        DirectoryInfo::move_launcher_directory_at(
+            &mut settings,
+            &handle,
+            &pool,
+            &IoSemaphore(tokio::sync::Semaphore::new(4)),
+            source.path().to_path_buf(),
+        )
+        .await
+        .unwrap();
+
+        let persisted = Settings::get(&handle).await.unwrap();
+        assert_eq!(persisted.prev_custom_dir, settings.custom_dir);
+        assert!(new_file.is_file());
+        assert!(!old_file.exists());
+        assert!(!legacy.exists());
+        let mut connection = pool.acquire().await.unwrap();
+        for key in ["history", "legacy"] {
+            assert_eq!(
+                read::<Value>(&mut connection, kind, key).await.unwrap(),
+                Some(plan.clone())
+            );
+        }
+        drop(connection);
         pool.close().await;
     }
 
@@ -2794,7 +2963,7 @@ fn has_file_obligation(kind: &str, value: &Value) -> bool {
 /// pending recovery has completed. Old immutable generations remain retained.
 pub(crate) async fn ensure_directory_move_supported(
     pool: &sqlx::SqlitePool,
-    _old_content: &Path,
+    old_content: &Path,
 ) -> crate::Result<()> {
     let mut connection = pool.acquire().await?;
     if !active(&mut connection).await? {
@@ -2808,9 +2977,11 @@ pub(crate) async fn ensure_directory_move_supported(
     for (kind, key) in keys {
         ensure_known_kind(&kind)?;
         let value: Value =
-            read(&mut connection, &kind, &key).await?.ok_or_else(|| {
-                invalid("Missing operation record prevents directory move")
-            })?;
+            read_at(&mut connection, &kind, &key, Some(old_content))
+                .await?
+                .ok_or_else(|| {
+                    invalid("Missing operation record prevents directory move")
+                })?;
         if has_file_obligation(&kind, &value) {
             return Err(invalid(
                 "Complete pending file recovery before moving the launcher directory",

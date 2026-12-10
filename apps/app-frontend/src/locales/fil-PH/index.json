@@ -68,6 +68,12 @@
   "app.appearance-settings.default-landing-page.title": {
     "message": "Panimulang pahina ng paglapag"
   },
+  "app.appearance-settings.format-world-names.description": {
+    "message": "Kinokontrol ng mga formatting code ang kulay at estilo ng pangalan ng mundo. Halimbawa, ang §a§lGubat ay lalabas bilang “Gubat” na berde at naka-bold. Kapag naka-off o pinapalitan ang pangalan ng mundo, makikita ang mga code gaya ng pagkaka-type."
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "Gamitin ang mga formatting code (§) ng Minecraft sa mga pangalan ng mundo"
+  },
   "app.appearance-settings.hide-nametag.description": {
     "message": "Pagtatago ng nametag na nasa itaas ng iyong manlalaro sa loob ng pahina ng mga skin."
   },

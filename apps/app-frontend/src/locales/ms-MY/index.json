@@ -59,6 +59,12 @@
   "app.appearance-settings.default-landing-page.title": {
     "message": "Laman pendaratan lalai"
   },
+  "app.appearance-settings.format-world-names.description": {
+    "message": "Kod pemformatan menetapkan warna dan gaya nama dunia. Contohnya, §a§lHutan dipaparkan sebagai “Hutan” dalam tulisan tebal berwarna hijau. Apabila pilihan ini dimatikan atau dunia dinamakan semula, kod dipaparkan seperti yang ditaip."
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "Gunakan kod pemformatan Minecraft (§) pada nama dunia"
+  },
   "app.appearance-settings.hide-nametag.description": {
     "message": "Menyahdayakan tanda nama di atas pemain anda pada halaman kekulit."
   },

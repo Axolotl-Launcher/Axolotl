@@ -38,10 +38,8 @@ import {
     defineMessages,
     injectNotificationManager,
     type MessageDescriptor,
-    MinecraftFormattedText,
     PopoutMenu,
     Slider,
-    stripMinecraftLegacyFormatting,
     StyledInput,
     Toggle,
     useRelativeTime,
@@ -69,6 +67,8 @@ import SeedMapStructureDetails from '@/components/lab/seed-map/SeedMapStructureD
 import SeedMapWorldImportModal, {
     type SeedMapWorldImport,
 } from '@/components/lab/seed-map/SeedMapWorldImportModal.vue'
+import { useWorldNameText } from '@/components/ui/world/use-world-name-text'
+import WorldName from '@/components/ui/world/WorldName.vue'
 import { errorText } from '@/helpers/error-text'
 import {
     applyShareQuery,
@@ -186,6 +186,7 @@ type SeedMapElevation = (typeof SEED_MAP_ELEVATIONS)[number]
 
 const { addNotification, handleError } = injectNotificationManager()
 const { formatMessage } = useVIntl()
+const worldNameText = useWorldNameText()
 const route = useRoute()
 const canvas = useTemplateRef<HTMLCanvasElement>('mapCanvas')
 const fullscreenContainer = useTemplateRef<HTMLElement>('fullscreenContainer')
@@ -2465,7 +2466,7 @@ function onWorldImported(selection: SeedMapWorldImport) {
     addNotification({
         type: 'success',
         title: formatMessage(messages.worldSeedLoaded, {
-            world: stripMinecraftLegacyFormatting(selection.world.name),
+            world: worldNameText(selection.world.name),
         }),
     })
 }
@@ -2834,10 +2835,7 @@ function selectDimension(dimension: SeedMapDimension) {
                                                         <template v-if="entry.instanceName">
                                                             ·
                                                         </template>
-                                                        <MinecraftFormattedText
-                                                            :text="entry.worldName"
-                                                            legacy
-                                                        />
+                                                        <WorldName :text="entry.worldName" />
                                                     </template>
                                                     ·
                                                     {{

@@ -62,6 +62,12 @@
   "app.appearance-settings.default-landing-page.title": {
     "message": "기본 시작 화면"
   },
+  "app.appearance-settings.format-world-names.description": {
+    "message": "서식 코드로 월드 이름의 색상과 스타일을 지정할 수 있습니다. 예를 들어 “§a§l숲”은 초록색 굵은 글씨로 “숲”이라고 표시됩니다. 끄거나 월드 이름을 바꿀 때는 서식 코드가 입력한 그대로 표시됩니다."
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "세계 이름에 Minecraft 서식 코드(§) 적용"
+  },
   "app.appearance-settings.hide-nametag.description": {
     "message": "스킨 화면에서 플레이어 위에 있는 이름표를 비활성화합니다."
   },

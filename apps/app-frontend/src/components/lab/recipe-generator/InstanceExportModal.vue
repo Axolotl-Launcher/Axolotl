@@ -10,20 +10,13 @@ import {
     SpinnerIcon,
     WorldIcon,
 } from '@modrinth/assets'
-import {
-    Avatar,
-    Button,
-    defineMessages,
-    MinecraftFormattedText,
-    NewModal,
-    stripMinecraftLegacyFormatting,
-    useRelativeTime,
-    useVIntl,
-} from '@modrinth/ui'
+import { Avatar, Button, defineMessages, NewModal, useRelativeTime, useVIntl } from '@modrinth/ui'
 import dayjs from 'dayjs'
 import { ref, useTemplateRef } from 'vue'
 
 import InstanceIcon from '@/components/ui/InstanceIcon.vue'
+import { useWorldNameText } from '@/components/ui/world/use-world-name-text'
+import WorldName from '@/components/ui/world/WorldName.vue'
 import { errorText } from '@/helpers/error-text'
 import { list } from '@/helpers/instance'
 import type { GameInstance } from '@/helpers/types.d.ts'
@@ -55,6 +48,7 @@ const props = withDefaults(
 )
 
 const { formatMessage, locale } = useVIntl()
+const worldNameText = useWorldNameText()
 const formatRelativeTime = useRelativeTime()
 const modal = useTemplateRef<InstanceType<typeof NewModal>>('modal')
 const instances = ref<GameInstance[]>([])
@@ -294,7 +288,7 @@ defineExpose({ show })
                             :disabled="installingWorldPath !== null"
                             :aria-label="
                                 formatMessage(messages.installWorld, {
-                                    name: stripMinecraftLegacyFormatting(world.name),
+                                    name: worldNameText(world.name),
                                 })
                             "
                             @click="installWorld(world)"
@@ -312,7 +306,7 @@ defineExpose({ show })
                             </span>
                             <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                                 <strong class="truncate text-[var(--color-text-primary)]">
-                                    <MinecraftFormattedText :text="world.name" legacy />
+                                    <WorldName :text="world.name" />
                                 </strong>
                                 <span class="truncate text-sm text-[var(--color-text-tertiary)]">
                                     {{

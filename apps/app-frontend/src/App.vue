@@ -111,6 +111,7 @@ import { themeSuiteMessages } from '@/components/ui/settings/theme-suite/message
 import SplashScreen from '@/components/ui/SplashScreen.vue'
 import UnsavedSelectionModal from '@/components/ui/UnsavedSelectionModal.vue'
 import WindowControls from '@/components/ui/WindowControls.vue'
+import { worldNameFormattingKey } from '@/components/ui/world/world-name-formatting'
 import { useInstanceListUpdates } from '@/composables/instances/use-instance-list'
 import { useCheckDisableMouseover } from '@/composables/macCssFix.js'
 import { isOfflineAccountRestrictedError } from '@/composables/useAntiPiracyStatus'
@@ -246,6 +247,10 @@ import { AppNotificationManager } from './providers/app-notifications'
 import { AppPopupNotificationManager } from './providers/app-popup-notifications'
 
 const themeStore = useTheming()
+provide(
+    worldNameFormattingKey,
+    computed(() => themeStore.getFeatureFlag('format_world_names')),
+)
 /** While a dialog is open no shortcut fires, including the one being recorded. */
 const { hasModal } = useModalStack()
 const router = useRouter()

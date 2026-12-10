@@ -39,6 +39,13 @@ it('normalizes missing settings to empty defaults where the launcher expects the
     expect(settings.force_multiconnection_downloads).toBe(false)
     expect(settings.forced_max_concurrent_downloads).toBe(72)
     expect(settings.feature_flags.advanced_download_info).toBe(false)
+    expect(settings.feature_flags.format_world_names).toBe(true)
+})
+
+it('preserves disabled world name formatting when reading saved settings', async () => {
+    vi.mocked(invoke).mockResolvedValueOnce({ feature_flags: { format_world_names: false } })
+
+    expect((await get()).feature_flags.format_world_names).toBe(false)
 })
 
 it('preserves a configured default game language while normalizing settings', async () => {

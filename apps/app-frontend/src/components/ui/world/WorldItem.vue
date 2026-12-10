@@ -29,7 +29,6 @@ import {
     commonMessages,
     defineMessages,
     injectNotificationManager,
-    MinecraftFormattedText,
     OverflowMenu,
     SmartClickable,
     TagItem,
@@ -46,6 +45,7 @@ import { useRouter } from 'vue-router'
 
 import HeadlessTooltip from '@/components/ui/headless/HeadlessTooltip.vue'
 import InstanceIcon from '@/components/ui/InstanceIcon.vue'
+import WorldName from '@/components/ui/world/WorldName.vue'
 import { copyToClipboard, createInstanceShortcut } from '@/helpers/utils'
 import type {
     ProtocolVersion,
@@ -311,11 +311,7 @@ const messages = defineMessages({
                             dashboardDensity ? 'break-words [overflow-wrap:anywhere]' : 'truncate'
                         "
                     >
-                        <MinecraftFormattedText
-                            v-if="world.type === 'singleplayer'"
-                            :text="world.name"
-                            legacy
-                        />
+                        <WorldName v-if="world.type === 'singleplayer'" :text="world.name" />
                         <template v-else>{{ world.name }}</template>
                     </div>
                     <TagItem

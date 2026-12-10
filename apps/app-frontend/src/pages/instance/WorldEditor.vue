@@ -43,7 +43,7 @@
             </div>
             <div class="flex min-w-0 flex-col gap-1.5">
                 <h1 class="m-0 truncate text-2xl font-extrabold text-[var(--color-text-primary)]">
-                    <MinecraftFormattedText :text="data.name" legacy />
+                    <WorldName :text="data.name" />
                 </h1>
                 <div
                     class="flex flex-wrap items-center gap-2 text-sm text-[var(--color-text-tertiary)]"
@@ -312,7 +312,6 @@ import {
     EmptyState,
     GAME_MODES,
     injectNotificationManager,
-    MinecraftFormattedText,
     NewModal,
     stripMinecraftLegacyFormatting,
     StyledInput,
@@ -330,6 +329,7 @@ import {
     getGameRuleMetadata,
     resolveGameRuleType,
 } from '@/components/ui/world/gameRuleRegistry.ts'
+import WorldName from '@/components/ui/world/WorldName.vue'
 import { errorText } from '@/helpers/error-text'
 import type { GameInstance } from '@/helpers/types'
 import {

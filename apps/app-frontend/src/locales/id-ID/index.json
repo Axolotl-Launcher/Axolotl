@@ -68,6 +68,12 @@
   "app.appearance-settings.default-landing-page.title": {
     "message": "Halaman arahan bawaan"
   },
+  "app.appearance-settings.format-world-names.description": {
+    "message": "Kode format mengatur warna dan gaya nama dunia. Misalnya, §a§lHutan ditampilkan sebagai “Hutan” dengan huruf tebal berwarna hijau. Saat opsi ini dinonaktifkan atau nama dunia diubah, kode ditampilkan seperti yang diketik."
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "Terapkan kode format Minecraft (§) pada nama dunia"
+  },
   "app.appearance-settings.hide-nametag.description": {
     "message": "Mematikan label nama di atas wujud pemain Anda pada halaman rupa."
   },

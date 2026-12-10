@@ -1,4 +1,10 @@
 {
+  "app.appearance-settings.format-world-names.description": {
+    "message": "Кодови за форматирање одређују боју и стил имена светова. На пример, §a§lШума се приказује као „Шума“ зеленим подебљаним словима. Када је искључена или кад мењаш име света, кодови се приказују онако како су унети."
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "Primeni Minecraft kodove za formatiranje (§) u nazivima svetova"
+  },
   "app.auth-servers.unreachable.body": {
     "message": "Minecraft serveri za autentifikaciju su možda trenutno nedostupni. Molimo vas da proverite vašu internet vezu i pokušajte ponovo kasnije."
   },

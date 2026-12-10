@@ -68,6 +68,12 @@
   "app.appearance-settings.default-landing-page.title": {
     "message": "الصفحة الرئيسة الافتراضية"
   },
+  "app.appearance-settings.format-world-names.description": {
+    "message": "تحدّد رموز التنسيق لون أسماء العوالم ونمطها. مثلًا، يظهر الاسم «§a§lغابة» على هيئة «غابة» بخط أخضر عريض. عند تعطيل الخيار أو إعادة تسمية عالم، تظهر الرموز كما كُتبت."
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "تطبيق رموز تنسيق Minecraft ‏(§) على أسماء العوالم"
+  },
   "app.appearance-settings.hide-nametag.description": {
     "message": "ألغ تفعيل عرض الاسم فوق لاعبك في صفحة المظاهر."
   },

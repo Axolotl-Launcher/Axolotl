@@ -8,13 +8,13 @@ import {
     Button,
     Combobox,
     defineMessages,
-    MinecraftFormattedText,
     NewModal,
     useVIntl,
 } from '@modrinth/ui'
 import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef, triggerRef } from 'vue'
 import { useRouter } from 'vue-router'
 
+import WorldName from '@/components/ui/world/WorldName.vue'
 import type { InstallJobSnapshot } from '@/helpers/install'
 import { refresh_content } from '@/helpers/instance'
 import { resourceAnalysisRequest } from '@/helpers/resource-analysis-request'
@@ -1417,10 +1417,10 @@ defineExpose({ show, showInstall, showInstallSelection, cancel })
                     @update:model-value="selectWorld"
                 >
                     <template #selected="{ label }">
-                        <MinecraftFormattedText :text="label" legacy />
+                        <WorldName :text="label" />
                     </template>
                     <template #option="{ item }">
-                        <MinecraftFormattedText
+                        <WorldName
                             class="font-semibold leading-tight"
                             :class="
                                 item.value === targetWorld
@@ -1428,7 +1428,6 @@ defineExpose({ show, showInstall, showInstallSelection, cancel })
                                     : 'text-[var(--color-text-default)]'
                             "
                             :text="item.label"
-                            legacy
                         />
                     </template>
                 </Combobox>

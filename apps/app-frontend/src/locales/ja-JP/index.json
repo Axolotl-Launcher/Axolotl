@@ -62,6 +62,12 @@
   "app.appearance-settings.default-landing-page.title": {
     "message": "デフォルトの起動ページ"
   },
+  "app.appearance-settings.format-world-names.description": {
+    "message": "書式コードでワールド名の色やスタイルを設定できます。例えば「§a§l森林」は、緑色の太字で「森林」と表示されます。オフにしたときやワールド名を編集するときは、書式コードがそのまま表示されます。"
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "ワールド名に Minecraft の装飾コード（§）を適用する"
+  },
   "app.appearance-settings.hide-nametag.description": {
     "message": "スキンページでプレイヤー上部のネームタグを非表示にします。"
   },

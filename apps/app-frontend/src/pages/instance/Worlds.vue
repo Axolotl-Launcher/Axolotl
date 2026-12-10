@@ -202,7 +202,6 @@ import {
     type GameVersion,
     injectNotificationManager,
     ReadyTransition,
-    stripMinecraftLegacyFormatting,
     StyledInput,
     useReadyState,
     useVIntl,
@@ -216,6 +215,7 @@ import type ContextMenu from '@/components/ui/ContextMenu.vue'
 import AddServerModal from '@/components/ui/world/modal/AddServerModal.vue'
 import ConfirmRemoveWorldModal from '@/components/ui/world/modal/ConfirmRemoveWorldModal.vue'
 import EditServerModal from '@/components/ui/world/modal/EditServerModal.vue'
+import { useWorldNameText } from '@/components/ui/world/use-world-name-text'
 import WorldItem from '@/components/ui/world/WorldItem.vue'
 import { useMinecraftLaunchError } from '@/composables/useMinecraftLaunchError'
 import { trackEvent } from '@/helpers/analytics'
@@ -300,6 +300,7 @@ const messages = defineMessages({
 })
 
 const { formatMessage } = useVIntl()
+const worldNameText = useWorldNameText()
 const { handleError } = injectNotificationManager()
 const handleMinecraftLaunchError = useMinecraftLaunchError()
 const { playServerProject } = injectServerInstall()
@@ -754,7 +755,7 @@ watch(filterOptions, (options) => {
 
 const filteredWorlds = computed(() =>
     dedupedWorlds.value.filter((x) => {
-        const name = x.type === 'singleplayer' ? stripMinecraftLegacyFormatting(x.name) : x.name
+        const name = x.type === 'singleplayer' ? worldNameText(x.name) : x.name
         if (searchFilter.value && !name.toLowerCase().includes(searchFilter.value.toLowerCase())) {
             return false
         }

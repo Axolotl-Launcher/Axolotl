@@ -68,6 +68,12 @@
   "app.appearance-settings.default-landing-page.title": {
     "message": "Standaard openingspagina"
   },
+  "app.appearance-settings.format-world-names.description": {
+    "message": "Opmaakcodes bepalen de kleur en stijl van wereldnamen. Zo verschijnt §a§lBos als ‘Bos’ in groene, vetgedrukte letters. Als je de optie uitzet of een wereld hernoemt, zie je de codes zoals ze zijn ingevoerd."
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "Minecraft-opmaakcodes (§) toepassen op wereldnamen"
+  },
   "app.appearance-settings.hide-nametag.description": {
     "message": "Schakelt het nametag boven jouw speler op de skins pagina uit."
   },

@@ -167,9 +167,10 @@ const messages = defineMessages({
 
 const settings = ref(await getSettings())
 const saveDraft = createSettingsPatchSaver(settings.value, updateSettings)
-type DeveloperFeatureFlag = Exclude<FeatureFlag, 'advanced_download_info'>
+type DeveloperFeatureFlag = Exclude<FeatureFlag, 'advanced_download_info' | 'format_world_names'>
 const options = (Object.keys(DEFAULT_FEATURE_FLAGS) as FeatureFlag[]).filter(
-    (option): option is DeveloperFeatureFlag => option !== 'advanced_download_info',
+    (option): option is DeveloperFeatureFlag =>
+        option !== 'advanced_download_info' && option !== 'format_world_names',
 )
 const featureFlagLabels: Record<DeveloperFeatureFlag, keyof typeof messages> = {
     project_background: 'projectBackground',

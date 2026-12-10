@@ -191,6 +191,19 @@ export const settingsSearchEntries: SettingsSearchEntry[] = [
         ),
     },
     {
+        id: 'appearance-format-world-names',
+        categoryId: 'interface',
+        targetId: 'settings-target-appearance-format-world-names',
+        label: message(
+            'app.appearance-settings.format-world-names.title',
+            'Apply Minecraft § formatting to world names',
+        ),
+        description: message(
+            'app.appearance-settings.format-world-names.description',
+            'Formatting codes set the color and style of world names. For example, §a§lForest appears as “Forest” in bold green. Turning this off or renaming a world shows the codes as typed.',
+        ),
+    },
+    {
         id: 'appearance-page-transitions',
         categoryId: 'interface',
         targetId: 'settings-target-appearance-page-transitions',

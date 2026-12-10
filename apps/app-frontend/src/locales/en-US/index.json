@@ -716,6 +716,12 @@
   "app.appearance-settings.fonts.ui-preview-sample": {
     "message": "The quick brown fox jumps over the lazy dog. 0123456789"
   },
+  "app.appearance-settings.format-world-names.description": {
+    "message": "Formatting codes set the color and style of world names. For example, §a§lForest appears as “Forest” in bold green. Turning this off or renaming a world shows the codes as typed."
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "Apply Minecraft § formatting to world names"
+  },
   "app.appearance-settings.hidden-nav-items.description": {
     "message": "Choose which fixed navigation buttons stay visible. Hidden pages remain reachable by URL or keyboard shortcuts."
   },

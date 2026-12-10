@@ -29,6 +29,7 @@ export const DEFAULT_FEATURE_FLAGS = {
     page_path: false,
     worlds_tab: false,
     worlds_in_home: true,
+    format_world_names: true,
     server_project_qa: false,
     show_version_environment_column: false,
     server_ram_as_bytes_always_on: false,

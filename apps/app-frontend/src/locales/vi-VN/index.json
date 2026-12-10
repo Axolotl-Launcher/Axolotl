@@ -68,6 +68,12 @@
   "app.appearance-settings.default-landing-page.title": {
     "message": "Trang mặc định"
   },
+  "app.appearance-settings.format-world-names.description": {
+    "message": "Mã định dạng quy định màu sắc và kiểu chữ của tên thế giới. Ví dụ, §a§lRừng hiển thị thành “Rừng” với chữ đậm màu xanh lá. Khi tắt hoặc khi đổi tên thế giới, các mã hiển thị nguyên văn như lúc nhập."
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "Áp dụng mã định dạng Minecraft (§) cho tên thế giới"
+  },
   "app.appearance-settings.hide-nametag.description": {
     "message": "Tắt hiển thị thẻ tên phía trên người chơi ở trang skin."
   },

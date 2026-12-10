@@ -101,13 +101,22 @@ async fn settings_patch_preserves_unrelated_fields_and_nested_flags() {
     let pool = support::pool().await;
     let handle = handle_of(&pool);
     let initial = Settings::get(&handle).await.unwrap();
-    patch_with(&handle, json!({"ui_font": "Test Font", "feature_flags": {"page_transitions": false}})).await.unwrap();
+    patch_with(
+        &handle,
+        json!({
+            "ui_font": "Test Font",
+            "feature_flags": {"page_transitions": false, "format_world_names": false},
+        }),
+    )
+    .await
+    .unwrap();
     patch_with(&handle, json!({"developer_mode": true, "feature_flags": {"show_instance_play_time": false}})).await.unwrap();
     let saved = Settings::get(&handle).await.unwrap();
     assert_eq!(saved.ui_font.as_deref(), Some("Test Font"));
     assert!(saved.developer_mode);
     let flags = serde_json::to_value(&saved.feature_flags).unwrap();
     assert_eq!(flags["page_transitions"], false);
+    assert_eq!(flags["format_world_names"], false);
     assert_eq!(flags["show_instance_play_time"], false);
     assert_eq!(saved.locale, initial.locale);
     let saved = patch_with(&handle, json!({"ui_font": null})).await.unwrap();

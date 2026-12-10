@@ -15,9 +15,11 @@ import {
 } from '@modrinth/ui'
 import { computed, ref } from 'vue'
 
+import { useWorldNameFormatting } from '@/components/ui/world/world-name-formatting'
 import type { World } from '@/helpers/worlds.ts'
 
 const { formatMessage } = useVIntl()
+const formatWorldNames = useWorldNameFormatting()
 
 const props = defineProps<{
     world: World | null
@@ -121,7 +123,7 @@ defineExpose({ show, hide })
             <Admonition type="critical">
                 <template #header>
                     <MinecraftFormattedText
-                        v-if="isSingleplayer"
+                        v-if="formatWorldNames && isSingleplayer"
                         :text="formatMessage(warningHeaderMessage, { name: `${world?.name}§r` })"
                         legacy
                     />

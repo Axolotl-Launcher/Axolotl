@@ -33,6 +33,7 @@ import { computed, inject, useId } from 'vue'
 
 import GameDirectoryBadge from '@/components/ui/instance/GameDirectoryBadge.vue'
 import InstanceIcon from '@/components/ui/InstanceIcon.vue'
+import { useWorldNameFormatting } from '@/components/ui/world/world-name-formatting'
 import { useNetworkStatus } from '@/composables/useNetworkStatus'
 import { hasMultipleGameDirectories, resolveGameDirectory } from '@/helpers/game-directory'
 import { getDisplayInstanceIcon } from '@/helpers/instance-icons'
@@ -73,6 +74,7 @@ const props = withDefaults(
 )
 
 const { formatMessage } = useVIntl()
+const formatWorldNames = useWorldNameFormatting()
 const formatRelativeTime = useRelativeTime()
 const { offline } = useNetworkStatus()
 const launch = inject(HOME_LAUNCH_KEY, null)
@@ -359,7 +361,7 @@ const iconSize = computed(() => {
                         <GameIcon v-else aria-hidden="true" />
                         <span class="truncate">
                             <MinecraftFormattedText
-                                v-if="lastWorld.type === 'singleplayer'"
+                                v-if="formatWorldNames && lastWorld.type === 'singleplayer'"
                                 :text="
                                     formatMessage(messages.lastWorld, {
                                         name: `${lastWorld.name}§r`,

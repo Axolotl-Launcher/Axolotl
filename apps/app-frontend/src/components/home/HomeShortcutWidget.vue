@@ -23,8 +23,6 @@ import {
     defineMessages,
     GAME_MODES,
     injectNotificationManager,
-    MinecraftFormattedText,
-    stripMinecraftLegacyFormatting,
     useRelativeTime,
     useVIntl,
 } from '@modrinth/ui'
@@ -35,6 +33,8 @@ import type { HomeWidgetPlacement, HomeWidgetSize } from '@/components/home/home
 import { useHomeDashboardRuntime } from '@/components/home/home-dashboard-runtime'
 import HomeWidgetFrame from '@/components/home/HomeWidgetFrame.vue'
 import InstanceIcon from '@/components/ui/InstanceIcon.vue'
+import { useWorldNameText } from '@/components/ui/world/use-world-name-text'
+import WorldName from '@/components/ui/world/WorldName.vue'
 import { useMinecraftLaunchError } from '@/composables/useMinecraftLaunchError'
 import { trackEvent } from '@/helpers/analytics'
 import { kill, run } from '@/helpers/instance'
@@ -65,6 +65,7 @@ const emit = defineEmits<{
 
 const { handleError } = injectNotificationManager()
 const { formatMessage } = useVIntl()
+const worldNameText = useWorldNameText()
 const formatRelativeTime = useRelativeTime()
 const handleMinecraftLaunchError = useMinecraftLaunchError()
 const runtime = useHomeDashboardRuntime()
@@ -341,7 +342,7 @@ watch(
             class="home-shortcut-missing box-border h-full p-4"
             :title="
                 placement.kind === 'world' && placement.target?.fallbackLabel
-                    ? stripMinecraftLegacyFormatting(placement.target.fallbackLabel)
+                    ? worldNameText(placement.target.fallbackLabel)
                     : placement.target?.fallbackLabel || kindLabel
             "
             :icon="kindIcon"
@@ -393,11 +394,7 @@ watch(
             </span>
             <span class="home-shortcut-copy">
                 <router-link class="home-shortcut-title" :to="shortcutRoute">
-                    <MinecraftFormattedText
-                        v-if="world?.type === 'singleplayer'"
-                        :text="shortcutTitle"
-                        legacy
-                    />
+                    <WorldName v-if="world?.type === 'singleplayer'" :text="shortcutTitle" />
                     <template v-else>{{ shortcutTitle }}</template>
                 </router-link>
                 <span class="home-shortcut-meta" :data-state="serverOffline ? 'offline' : null">

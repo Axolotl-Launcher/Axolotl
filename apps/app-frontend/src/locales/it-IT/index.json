@@ -83,6 +83,12 @@
   "app.appearance-settings.default-landing-page.title": {
     "message": "Pagina di avvio"
   },
+  "app.appearance-settings.format-world-names.description": {
+    "message": "I codici di formattazione impostano il colore e lo stile dei nomi dei mondi. Ad esempio, §a§lForesta appare come «Foresta» in verde e in grassetto. Se disattivi l’opzione o rinomini un mondo, i codici appaiono così come li hai digitati."
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "Applica i codici di formattazione di Minecraft (§) ai nomi dei mondi"
+  },
   "app.appearance-settings.hide-nametag.description": {
     "message": "Rimuove il nametag sopra la testa del giocatore nella pagina delle skin."
   },

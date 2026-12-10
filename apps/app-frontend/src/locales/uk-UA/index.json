@@ -68,6 +68,12 @@
   "app.appearance-settings.default-landing-page.title": {
     "message": "Усталена цільова сторінка"
   },
+  "app.appearance-settings.format-world-names.description": {
+    "message": "Коди форматування задають колір і стиль назв світів. Наприклад, §a§lЛіс відображається як «Ліс» зеленим жирним шрифтом. Коли його вимкнено або ви перейменовуєте світ, коди видно в початковому вигляді."
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "Застосовувати коди форматування Minecraft (§) у назвах світів"
+  },
   "app.appearance-settings.hide-nametag.description": {
     "message": "Вимикає ім'я над вашим гравцем на сторінці скінів."
   },

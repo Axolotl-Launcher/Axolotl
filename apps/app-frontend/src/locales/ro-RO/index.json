@@ -1,4 +1,10 @@
 {
+  "app.appearance-settings.format-world-names.description": {
+    "message": "Codurile de formatare stabilesc culoarea și stilul numelor lumilor. De exemplu, §a§lPădure apare ca „Pădure” cu litere verzi îngroșate. Dacă dezactivezi opțiunea sau redenumești o lume, codurile apar așa cum le-ai tastat."
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "Aplică codurile de formatare Minecraft (§) în numele lumilor"
+  },
   "app.auth-servers.unreachable.body": {
     "message": "Serverele de autentificare Minecraft pot fi indisponibile în acest moment. Verificați conexiunea la internet și încercați din nou mai târziu."
   },

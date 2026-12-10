@@ -68,6 +68,12 @@
   "app.appearance-settings.default-landing-page.title": {
     "message": "Página de carregamento principal"
   },
+  "app.appearance-settings.format-world-names.description": {
+    "message": "Os códigos de formatação definem a cor e o estilo dos nomes dos mundos. Por exemplo, §a§lFloresta aparece como «Floresta» a verde e a negrito. Ao desativar a opção ou mudar o nome de um mundo, os códigos aparecem tal como foram introduzidos."
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "Aplicar os códigos de formatação do Minecraft (§) aos nomes dos mundos"
+  },
   "app.appearance-settings.minimize-launcher.title": {
     "message": "Minimizar launcher"
   },

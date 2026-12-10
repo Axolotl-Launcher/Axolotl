@@ -3,8 +3,9 @@
 
 import { flushPromises, mount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
-import { defineComponent, h, ref, Suspense } from 'vue'
+import { defineComponent, h, nextTick, ref, Suspense } from 'vue'
 
+import { worldNameFormattingKey } from '@/components/ui/world/world-name-formatting'
 import type { GameInstance } from '@/helpers/types'
 import { get_world_level_data, update_world_settings, type WorldLevelData } from '@/helpers/worlds'
 
@@ -78,6 +79,7 @@ it('keeps raw formatting codes editable and saves them with the world name', asy
         .mockResolvedValueOnce(level)
         .mockResolvedValueOnce({ ...level, name: updatedName })
 
+    const formatting = ref(true)
     const wrapper = mount(
         defineComponent({
             setup: () => () =>
@@ -89,6 +91,7 @@ it('keeps raw formatting codes editable and saves them with the world name', asy
             global: {
                 directives: { tooltip: () => {} },
                 provide: {
+                    [worldNameFormattingKey]: formatting,
                     [I18N_INJECTION_KEY]: {
                         locale: ref('en-US'),
                         t: (key: string) => key,
@@ -103,6 +106,11 @@ it('keeps raw formatting codes editable and saves them with the world name', asy
         const input = wrapper.get<HTMLInputElement>('#world-name')
         expect(input.element.value).toBe('§aOriginal')
         expect(wrapper.get('h1').text()).toBe('Original')
+
+        formatting.value = false
+        await nextTick()
+        expect(wrapper.get('h1').text()).toBe(level.name)
+        expect(input.element.value).toBe(level.name)
 
         await input.setValue(' §a§l §#123456§r ')
         const save = wrapper.findAll('button').find((button) => button.text() === 'Save changes')
@@ -120,6 +128,9 @@ it('keeps raw formatting codes editable and saves them with the world name', asy
         await flushPromises()
 
         expect(input.element.value).toBe(updatedName)
+        expect(wrapper.get('h1').text()).toBe(updatedName)
+        formatting.value = true
+        await nextTick()
         expect(wrapper.get('h1').text()).toBe('Renamed')
         const formatted = wrapper.get<HTMLElement>('h1 span span')
         expect(formatted.element.style.color).toBe('rgb(18, 52, 86)')

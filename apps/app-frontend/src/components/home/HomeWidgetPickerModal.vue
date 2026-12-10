@@ -10,15 +10,7 @@ import {
     SearchIcon,
     ServerIcon,
 } from '@modrinth/assets'
-import {
-    Button,
-    defineMessages,
-    MinecraftFormattedText,
-    NewModal,
-    stripMinecraftLegacyFormatting,
-    StyledInput,
-    useVIntl,
-} from '@modrinth/ui'
+import { Button, defineMessages, NewModal, StyledInput, useVIntl } from '@modrinth/ui'
 import { computed, nextTick, reactive, ref } from 'vue'
 
 import type {
@@ -42,6 +34,8 @@ import {
 } from '@/components/home/home-widget-catalog'
 import HomeWidgetPreview from '@/components/home/HomeWidgetPreview.vue'
 import InstanceIcon from '@/components/ui/InstanceIcon.vue'
+import { useWorldNameText } from '@/components/ui/world/use-world-name-text'
+import WorldName from '@/components/ui/world/WorldName.vue'
 import type { GameInstance } from '@/helpers/types'
 import type { World } from '@/helpers/worlds'
 
@@ -69,6 +63,7 @@ const emit = defineEmits<{
 }>()
 
 const { formatMessage, locale } = useVIntl()
+const worldNameText = useWorldNameText()
 const runtime = useHomeDashboardRuntime()
 
 const messages = defineMessages({
@@ -289,8 +284,7 @@ const targetWorlds = computed(() => {
     const needle = targetQuery.value.trim().toLocaleLowerCase(locale.value)
     return worlds.value.filter((world) => {
         if (world.type !== type) return false
-        const name =
-            world.type === 'singleplayer' ? stripMinecraftLegacyFormatting(world.name) : world.name
+        const name = world.type === 'singleplayer' ? worldNameText(world.name) : world.name
         return name.toLocaleLowerCase(locale.value).includes(needle)
     })
 })
@@ -355,7 +349,7 @@ function add(kind: HomeWidgetKind) {
         homeWidgetNeedsTarget(kind) && target.value ? target.value.fallbackLabel : kindLabel(kind)
     lastAdded.value = {
         id: widget.id,
-        name: kind === 'world' ? stripMinecraftLegacyFormatting(name) : name,
+        name: kind === 'world' ? worldNameText(name) : name,
     }
     flashKind.value = kind
     clearTimeout(flashTimer)
@@ -756,10 +750,9 @@ defineExpose({ show, hide })
                                         </span>
                                         <span class="home-picker-target-copy">
                                             <strong>
-                                                <MinecraftFormattedText
+                                                <WorldName
                                                     v-if="world.type === 'singleplayer'"
                                                     :text="world.name"
-                                                    legacy
                                                 />
                                                 <template v-else>{{ world.name }}</template>
                                             </strong>

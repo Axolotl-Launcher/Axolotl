@@ -83,6 +83,12 @@
   "app.appearance-settings.default-landing-page.title": {
     "message": "Domyślna strona główna"
   },
+  "app.appearance-settings.format-world-names.description": {
+    "message": "Kody formatowania określają kolor i styl nazw światów. Na przykład §a§lLas wyświetli się jako „Las” zapisany zieloną, pogrubioną czcionką. Po jej wyłączeniu lub podczas zmiany nazwy świata kody są widoczne w oryginalnej postaci."
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "Stosuj kody formatowania Minecrafta (§) w nazwach światów"
+  },
   "app.appearance-settings.hide-nametag.description": {
     "message": "Wyłącza nazwę użytkownika na stronie skórek."
   },

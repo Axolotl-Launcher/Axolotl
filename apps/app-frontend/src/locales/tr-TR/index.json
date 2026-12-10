@@ -83,6 +83,12 @@
   "app.appearance-settings.default-landing-page.title": {
     "message": "Varsayılan karşılama sayfası"
   },
+  "app.appearance-settings.format-world-names.description": {
+    "message": "Biçimlendirme kodları dünya adlarının rengini ve stilini belirler. Örneğin §a§lOrman, yeşil ve kalın harflerle “Orman” olarak görünür. Bu seçenek kapalıyken veya bir dünyayı yeniden adlandırırken kodlar yazıldığı gibi görünür."
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "Dünya adlarında Minecraft biçimlendirme kodlarını (§) uygula"
+  },
   "app.appearance-settings.hide-nametag.description": {
     "message": "Kostümler sayfasındaki karakterinizin üzerindeki isim etiketini devre dışı bırakır."
   },

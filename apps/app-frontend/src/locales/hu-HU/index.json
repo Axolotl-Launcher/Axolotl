@@ -74,6 +74,12 @@
   "app.appearance-settings.default-landing-page.title": {
     "message": "Alapértelmezett nyitóoldal"
   },
+  "app.appearance-settings.format-world-names.description": {
+    "message": "A formázókódok a világnevek színét és stílusát szabályozzák. Például a §a§lErdő zöld, félkövér „Erdő” feliratként jelenik meg. Kikapcsolva vagy egy világ átnevezésekor a kódok a beírt formában jelennek meg."
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "Minecraft-formázókódok (§) alkalmazása a világnevekben"
+  },
   "app.appearance-settings.hide-nametag.description": {
     "message": "Letiltja a játékosod felett megjelenő névcímkét a Kinézetek oldalon."
   },

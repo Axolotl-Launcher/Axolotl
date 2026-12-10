@@ -716,6 +716,12 @@
   "app.appearance-settings.fonts.ui-preview-sample": {
     "message": "字体预览：山川异域，风月同天。0123456789"
   },
+  "app.appearance-settings.format-world-names.description": {
+    "message": "格式码可以设置地图名称的颜色和样式。例如，§a§l森林 会显示为绿色粗体的“森林”。关闭此开关或重命名地图时，格式码会原样显示。"
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "在地图名称中应用 Minecraft 格式码（§）"
+  },
   "app.appearance-settings.hidden-nav-items.description": {
     "message": "选择哪些固定导航按钮保持可见。隐藏后仍可通过网址或快捷键访问对应页面。"
   },

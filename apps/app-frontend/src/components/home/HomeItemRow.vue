@@ -5,10 +5,11 @@
 import './home-widget.css'
 
 import { PlayIcon, SpinnerIcon, StopCircleIcon } from '@modrinth/assets'
-import { Avatar, MinecraftFormattedText } from '@modrinth/ui'
+import { Avatar } from '@modrinth/ui'
 import { type Component, computed } from 'vue'
 
 import InstanceIcon from '@/components/ui/InstanceIcon.vue'
+import WorldName from '@/components/ui/world/WorldName.vue'
 
 import type { HomeItemVariant } from './home-utils'
 import HomeScrollingText from './HomeScrollingText.vue'
@@ -108,11 +109,11 @@ const iconSize = computed(() => (props.variant === 'tile' ? '52px' : '32px'))
         </span>
         <span class="home-item-row-copy">
             <router-link v-if="to" :to="to" class="home-item-row-title home-item-row-link">
-                <MinecraftFormattedText v-if="minecraftFormattedTitle" :text="title" legacy />
+                <WorldName v-if="minecraftFormattedTitle" :text="title" />
                 <template v-else>{{ title }}</template>
             </router-link>
             <span v-else class="home-item-row-title">
-                <MinecraftFormattedText v-if="minecraftFormattedTitle" :text="title" legacy />
+                <WorldName v-if="minecraftFormattedTitle" :text="title" />
                 <template v-else>{{ title }}</template>
             </span>
             <span v-if="meta || tag || $slots['meta-prefix']" class="home-item-row-meta">

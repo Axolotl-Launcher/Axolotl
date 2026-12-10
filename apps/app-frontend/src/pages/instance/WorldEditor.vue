@@ -314,6 +314,7 @@ import {
     injectNotificationManager,
     MinecraftFormattedText,
     NewModal,
+    stripMinecraftLegacyFormatting,
     StyledInput,
     useRelativeTime,
     useVIntl,
@@ -452,7 +453,9 @@ const readonly = computed(() => data.value?.locked ?? true)
 
 const dirty = computed(() => JSON.stringify(form.value) !== JSON.stringify(savedState.value))
 
-const nameError = computed(() => form.value.name.trim().length === 0)
+const nameError = computed(
+    () => stripMinecraftLegacyFormatting(form.value.name).trim().length === 0,
+)
 
 const I64_MIN = -(2n ** 63n)
 const I64_MAX = 2n ** 63n - 1n

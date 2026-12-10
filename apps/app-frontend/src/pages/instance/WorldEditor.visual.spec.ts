@@ -50,6 +50,9 @@ vi.mock('@modrinth/ui', async () => {
             await import('../../../../../packages/ui/src/components/base/MinecraftFormattedText.vue')
         ).default,
         NewModal: empty,
+        stripMinecraftLegacyFormatting: (
+            await import('../../../../../packages/ui/src/utils/minecraft-legacy-text')
+        ).stripMinecraftLegacyFormatting,
         StyledInput: (
             await import('../../../../../packages/ui/src/components/base/StyledInput.vue')
         ).default,
@@ -101,8 +104,15 @@ it('keeps raw formatting codes editable and saves them with the world name', asy
         expect(input.element.value).toBe('§aOriginal')
         expect(wrapper.get('h1').text()).toBe('Original')
 
-        await input.setValue(updatedName)
+        await input.setValue(' §a§l §#123456§r ')
         const save = wrapper.findAll('button').find((button) => button.text() === 'Save changes')
+        expect(wrapper.text()).toContain('The world name cannot be empty')
+        expect(save?.element.disabled).toBe(true)
+        await save?.trigger('click')
+        expect(update_world_settings).not.toHaveBeenCalled()
+
+        await input.setValue(updatedName)
+        expect(save?.element.disabled).toBe(false)
         await save?.trigger('click')
         expect(update_world_settings).toHaveBeenCalledWith('instance', 'world', {
             name: updatedName,

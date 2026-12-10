@@ -3,8 +3,8 @@
 
 <script setup lang="ts">
 import { autoToHTML } from '@sfirew/minecraft-motd-parser'
-import { useIntervalFn, usePreferredReducedMotion } from '@vueuse/core'
-import { computed, ref, watch } from 'vue'
+import { useElementVisibility } from '@vueuse/core'
+import { computed, useTemplateRef } from 'vue'
 
 import { parseMinecraftLegacyText } from '#ui/utils/minecraft-legacy-text'
 
@@ -14,40 +14,46 @@ const props = defineProps<{
 }>()
 
 const renderedText = computed(() => autoToHTML(props.text))
-const segments = computed(() => (props.legacy ? parseMinecraftLegacyText(props.text) : []))
-const hasObfuscation = computed(() => segments.value.some((segment) => segment.obfuscated))
-const reducedMotion = usePreferredReducedMotion()
-const frame = ref(0)
+// Long names retain a full-length mask, but only short names get animated frames.
+const maxAnimatedLength = 128
 const glyphs = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
-const { pause, resume } = useIntervalFn(
-    () => {
-        frame.value = (frame.value + 1) % glyphs.length
-    },
-    80,
-    { immediate: false },
-)
-
-watch(
-    () => hasObfuscation.value && reducedMotion.value !== 'reduce',
-    (animate) => (animate ? resume() : pause()),
-    { immediate: true },
-)
-
-function obfuscate(text: string) {
+function obfuscate(text: string, offset: number) {
     return Array.from(text, (character, index) =>
         character.trim()
-            ? glyphs[((character.codePointAt(0) ?? 0) + index + frame.value) % glyphs.length]
+            ? glyphs[((character.codePointAt(0) ?? 0) + index + offset) % glyphs.length]
             : character,
     ).join('')
 }
+
+const segments = computed(() =>
+    props.legacy
+        ? parseMinecraftLegacyText(props.text).map((segment) => ({
+              ...segment,
+              mask: segment.obfuscated ? obfuscate(segment.text, 0) : undefined,
+              alternateMask:
+                  segment.obfuscated && props.text.length <= maxAnimatedLength
+                      ? obfuscate(segment.text, 13)
+                      : undefined,
+          }))
+        : [],
+)
+const root = useTemplateRef<HTMLElement>('root')
+const visible = useElementVisibility(() =>
+    segments.value.some((segment) => segment.alternateMask) ? root.value : null,
+)
 </script>
 
 <template>
-    <span v-if="legacy">
+    <span v-if="legacy" ref="root" :class="{ 'animate-obfuscation': visible }">
         <span v-for="(segment, index) in segments" :key="index" :style="segment.style">
             <template v-if="segment.obfuscated">
                 <span class="sr-only">{{ segment.text }}</span>
-                <span aria-hidden="true" class="font-mono">{{ obfuscate(segment.text) }}</span>
+                <span
+                    aria-hidden="true"
+                    class="obfuscated font-mono"
+                    :data-mask="segment.mask"
+                    :data-alternate-mask="segment.alternateMask"
+                />
             </template>
             <template v-else>{{ segment.text }}</template>
         </span>
@@ -55,3 +61,21 @@ function obfuscate(text: string) {
     <!-- eslint-disable-next-line vue/no-v-html -->
     <span v-else v-html="renderedText" />
 </template>
+
+<style scoped>
+.obfuscated::before {
+    content: attr(data-mask);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .animate-obfuscation:not([inert] *) .obfuscated[data-alternate-mask]::before {
+        animation: scramble 160ms step-end infinite;
+    }
+}
+
+@keyframes scramble {
+    50% {
+        content: attr(data-alternate-mask);
+    }
+}
+</style>

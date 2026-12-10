@@ -68,6 +68,12 @@
   "app.appearance-settings.default-landing-page.title": {
     "message": "หน้าเริ่มต้น"
   },
+  "app.appearance-settings.format-world-names.description": {
+    "message": "รหัสจัดรูปแบบกำหนดสีและรูปแบบตัวอักษรของชื่อโลกได้ เช่น §a§lป่า จะแสดงเป็น “ป่า” ด้วยตัวหนาสีเขียว เมื่อปิดตัวเลือกนี้หรือเปลี่ยนชื่อโลก รหัสจะแสดงตามที่พิมพ์ไว้"
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "ใช้รหัสจัดรูปแบบ Minecraft (§) ในชื่อโลก"
+  },
   "app.appearance-settings.hide-nametag.description": {
     "message": "ซ่อนป้ายชื่อบนศีรษะของผู้เล่นในหน้าแสดงสกิน"
   },

@@ -21,6 +21,12 @@ vi.mock('@/components/ui/InstanceIcon.vue', () => ({ default: { render: () => nu
 vi.mock('@modrinth/ui', async () => {
     const { defineComponent, h, ref } = await import('vue')
     return {
+        MinecraftFormattedText: (
+            await import('../../../../../../packages/ui/src/components/base/MinecraftFormattedText.vue')
+        ).default,
+        stripMinecraftLegacyFormatting: (
+            await import('../../../../../../packages/ui/src/utils/minecraft-legacy-text')
+        ).stripMinecraftLegacyFormatting,
         Avatar: defineComponent({ setup: () => () => h('span') }),
         Button: defineComponent({
             setup:

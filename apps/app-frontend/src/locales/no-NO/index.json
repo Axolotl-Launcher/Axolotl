@@ -1,4 +1,10 @@
 {
+  "app.appearance-settings.format-world-names.description": {
+    "message": "Formateringskoder styrer fargen og stilen på verdensnavn. For eksempel vises §a§lSkog som «Skog» med fet, grønn skrift. Når du slår den av eller gir en verden nytt navn, vises kodene slik de ble skrevet."
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "Bruk Minecrafts formateringskoder (§) i verdensnavn"
+  },
   "app.auth-servers.unreachable.body": {
     "message": "Minecraft-autentiseringsservere kan være nede for øyeblikket. Kontroller internettforbindelsen din og prøv igjen senere."
   },

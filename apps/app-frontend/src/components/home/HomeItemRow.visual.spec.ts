@@ -26,6 +26,9 @@ vi.mock('@/components/ui/InstanceIcon.vue', async () => {
 vi.mock('@modrinth/ui', async () => {
     const { defineComponent, h } = await import('vue')
     return {
+        MinecraftFormattedText: (
+            await import('../../../../../packages/ui/src/components/base/MinecraftFormattedText.vue')
+        ).default,
         defineMessages: (messages: unknown) => messages,
         useVIntl: () => ({
             formatMessage: (message: { defaultMessage: string }) => message.defaultMessage,

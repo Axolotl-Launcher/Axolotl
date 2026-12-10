@@ -318,6 +318,9 @@ const variant = computed(() => getHomeItemVariant(props.dashboardSize))
             <HomeItemRow
                 :variant="itemVariant"
                 :title="item.type === 'world' ? item.world.name : item.instance.name"
+                :minecraft-formatted-title="
+                    item.type === 'world' && item.world.type === 'singleplayer'
+                "
                 :to="itemRoute(item)"
                 :meta="itemMeta(item)"
                 :meta-icon="

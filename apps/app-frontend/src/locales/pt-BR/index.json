@@ -83,6 +83,12 @@
   "app.appearance-settings.default-landing-page.title": {
     "message": "Página inicial padrão"
   },
+  "app.appearance-settings.format-world-names.description": {
+    "message": "Os códigos de formatação definem a cor e o estilo dos nomes dos mundos. Por exemplo, §a§lFloresta aparece como “Floresta” em verde e negrito. Ao desativá-la ou renomear um mundo, os códigos aparecem como foram digitados."
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "Aplicar os códigos de formatação do Minecraft (§) aos nomes dos mundos"
+  },
   "app.appearance-settings.hide-nametag.description": {
     "message": "Desativa o nametag acima do seu jogador na página de Skins."
   },

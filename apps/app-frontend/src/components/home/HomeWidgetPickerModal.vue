@@ -34,6 +34,8 @@ import {
 } from '@/components/home/home-widget-catalog'
 import HomeWidgetPreview from '@/components/home/HomeWidgetPreview.vue'
 import InstanceIcon from '@/components/ui/InstanceIcon.vue'
+import { useWorldNameText } from '@/components/ui/world/use-world-name-text'
+import WorldName from '@/components/ui/world/WorldName.vue'
 import type { GameInstance } from '@/helpers/types'
 import type { World } from '@/helpers/worlds'
 
@@ -61,6 +63,7 @@ const emit = defineEmits<{
 }>()
 
 const { formatMessage, locale } = useVIntl()
+const worldNameText = useWorldNameText()
 const runtime = useHomeDashboardRuntime()
 
 const messages = defineMessages({
@@ -279,11 +282,11 @@ const targetInstances = computed(() => {
 const targetWorlds = computed(() => {
     const type = selectedKind.value === 'server' ? 'server' : 'singleplayer'
     const needle = targetQuery.value.trim().toLocaleLowerCase(locale.value)
-    return worlds.value.filter(
-        (world) =>
-            world.type === type &&
-            (!needle || world.name.toLocaleLowerCase(locale.value).includes(needle)),
-    )
+    return worlds.value.filter((world) => {
+        if (world.type !== type) return false
+        const name = world.type === 'singleplayer' ? worldNameText(world.name) : world.name
+        return name.toLocaleLowerCase(locale.value).includes(needle)
+    })
 })
 
 function resetTarget() {
@@ -344,7 +347,10 @@ function add(kind: HomeWidgetKind) {
     }
     const name =
         homeWidgetNeedsTarget(kind) && target.value ? target.value.fallbackLabel : kindLabel(kind)
-    lastAdded.value = { id: widget.id, name }
+    lastAdded.value = {
+        id: widget.id,
+        name: kind === 'world' ? worldNameText(name) : name,
+    }
     flashKind.value = kind
     clearTimeout(flashTimer)
     flashTimer = setTimeout(() => (flashKind.value = null), 1400)
@@ -743,7 +749,13 @@ defineExpose({ show, hide })
                                             <GameIcon v-else />
                                         </span>
                                         <span class="home-picker-target-copy">
-                                            <strong>{{ world.name }}</strong>
+                                            <strong>
+                                                <WorldName
+                                                    v-if="world.type === 'singleplayer'"
+                                                    :text="world.name"
+                                                />
+                                                <template v-else>{{ world.name }}</template>
+                                            </strong>
                                             <span>{{
                                                 world.type === 'server'
                                                     ? world.address

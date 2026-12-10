@@ -26,6 +26,7 @@ vi.mock('@/helpers/settings.ts', () => ({
     update,
 }))
 vi.mock('@/helpers/utils', () => ({ getOS: async () => 'Windows' }))
+vi.mock('@/helpers/system-fonts.ts', () => ({ getSystemFontFamilies: async () => [] }))
 vi.mock('@/components/ui/headless/HeadlessSelect.vue', () => ({ default: { render: () => null } }))
 vi.mock('./AccentColorOption.vue', () => ({ default: { render: () => null } }))
 vi.mock('./LauncherBackgroundSettings.vue', () => ({ default: { render: () => null } }))
@@ -56,19 +57,41 @@ vi.mock('@modrinth/ui', async () => {
     }
 })
 
-it('aligns navigation headings and switches with neighboring settings rows on wide and narrow screens', async () => {
-    const previousWidth = window.innerWidth
-    const previousHeight = window.innerHeight
-    const wrapper = mount(
+function mountAppearance(scope: 'interface' | 'home-navigation') {
+    return mount(
         defineComponent({
-            setup: () => () =>
-                h(Suspense, {}, () => h(AppearanceSettings, { scope: 'home-navigation' })),
+            setup: () => () => h(Suspense, {}, () => h(AppearanceSettings, { scope })),
         }),
         {
             attachTo: document.body,
             global: { plugins: [createPinia()], directives: { tooltip: () => {} } },
         },
     )
+}
+
+it('saves the world name formatting preference from the interface settings', async () => {
+    const wrapper = mountAppearance('interface')
+    try {
+        await flushPromises()
+        const toggle = wrapper.get('#format-world-names')
+        expect(toggle.attributes('aria-checked')).toBe('true')
+        for (const enabled of [false, true]) {
+            await toggle.trigger('click')
+            await flushPromises()
+            expect(toggle.attributes('aria-checked')).toBe(String(enabled))
+            expect(update).toHaveBeenLastCalledWith({
+                feature_flags: { format_world_names: enabled },
+            })
+        }
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it('aligns navigation headings and switches with neighboring settings rows on wide and narrow screens', async () => {
+    const previousWidth = window.innerWidth
+    const previousHeight = window.innerHeight
+    const wrapper = mountAppearance('home-navigation')
     try {
         await flushPromises()
         const group = wrapper

@@ -15,6 +15,8 @@ import dayjs from 'dayjs'
 import { ref, useTemplateRef } from 'vue'
 
 import InstanceIcon from '@/components/ui/InstanceIcon.vue'
+import { useWorldNameText } from '@/components/ui/world/use-world-name-text'
+import WorldName from '@/components/ui/world/WorldName.vue'
 import { errorText } from '@/helpers/error-text'
 import { list } from '@/helpers/instance'
 import type { GameInstance } from '@/helpers/types.d.ts'
@@ -46,6 +48,7 @@ const props = withDefaults(
 )
 
 const { formatMessage, locale } = useVIntl()
+const worldNameText = useWorldNameText()
 const formatRelativeTime = useRelativeTime()
 const modal = useTemplateRef<InstanceType<typeof NewModal>>('modal')
 const instances = ref<GameInstance[]>([])
@@ -283,7 +286,11 @@ defineExpose({ show })
                             type="button"
                             class="flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-lg border-0 bg-transparent px-3 py-2 text-left text-[var(--color-text-default)] transition-colors hover:bg-surface-4 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-shadow disabled:cursor-not-allowed disabled:opacity-60"
                             :disabled="installingWorldPath !== null"
-                            :aria-label="formatMessage(messages.installWorld, { name: world.name })"
+                            :aria-label="
+                                formatMessage(messages.installWorld, {
+                                    name: worldNameText(world.name),
+                                })
+                            "
                             @click="installWorld(world)"
                         >
                             <Avatar
@@ -298,9 +305,9 @@ defineExpose({ show })
                                 <WorldIcon class="size-5" aria-hidden="true" />
                             </span>
                             <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                                <strong class="truncate text-[var(--color-text-primary)]">{{
-                                    world.name
-                                }}</strong>
+                                <strong class="truncate text-[var(--color-text-primary)]">
+                                    <WorldName :text="world.name" />
+                                </strong>
                                 <span class="truncate text-sm text-[var(--color-text-tertiary)]">
                                     {{
                                         world.last_played

@@ -14,6 +14,7 @@ import {
 import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef, triggerRef } from 'vue'
 import { useRouter } from 'vue-router'
 
+import WorldName from '@/components/ui/world/WorldName.vue'
 import type { InstallJobSnapshot } from '@/helpers/install'
 import { refresh_content } from '@/helpers/instance'
 import { resourceAnalysisRequest } from '@/helpers/resource-analysis-request'
@@ -1414,7 +1415,22 @@ defineExpose({ show, showInstall, showInstallSelection, cancel })
                     :options="worldOptions"
                     :disabled="busy"
                     @update:model-value="selectWorld"
-                />
+                >
+                    <template #selected="{ label }">
+                        <WorldName :text="label" />
+                    </template>
+                    <template #option="{ item }">
+                        <WorldName
+                            class="font-semibold leading-tight"
+                            :class="
+                                item.value === targetWorld
+                                    ? 'text-brand'
+                                    : 'text-[var(--color-text-default)]'
+                            "
+                            :text="item.label"
+                        />
+                    </template>
+                </Combobox>
                 <p v-if="!busy && !worldOptions.length" class="m-0">
                     {{ formatMessage(messages.noWorlds) }}
                 </p>

@@ -557,6 +557,12 @@
   "app.appearance-settings.default-landing-page.title": {
     "message": "預設起始頁面"
   },
+  "app.appearance-settings.format-world-names.description": {
+    "message": "格式碼可以設定地圖名稱的顏色和樣式。例如，§a§l森林 會顯示為綠色粗體的「森林」。關閉此開關或重新命名地圖時，格式碼會原樣顯示。"
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "在地圖名稱中套用 Minecraft 格式碼（§）"
+  },
   "app.appearance-settings.hide-nametag.description": {
     "message": "在外觀頁面中隱藏玩家上方的名牌。"
   },

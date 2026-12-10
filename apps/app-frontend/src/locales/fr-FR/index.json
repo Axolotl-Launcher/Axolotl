@@ -83,6 +83,12 @@
   "app.appearance-settings.default-landing-page.title": {
     "message": "Page d'ouverture"
   },
+  "app.appearance-settings.format-world-names.description": {
+    "message": "Les codes de mise en forme définissent la couleur et le style des noms de mondes. Par exemple, §a§lForêt apparaît sous la forme « Forêt » en vert et en gras. Les codes apparaissent tels quels lorsque vous désactivez l’option ou renommez un monde."
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "Appliquer les codes de formatage Minecraft (§) aux noms des mondes"
+  },
   "app.appearance-settings.hide-nametag.description": {
     "message": "Désactive le nom au-dessus du joueur sur la page skins."
   },

@@ -6,7 +6,9 @@ import '@/test/visual-styles.scss'
 import { flushPromises, mount } from '@vue/test-utils'
 import IntlMessageFormat from 'intl-messageformat'
 import { expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { nextTick, ref } from 'vue'
+
+import { worldNameFormattingKey } from '@/components/ui/world/world-name-formatting'
 
 import type { HomeWidgetPlacement } from './home-dashboard'
 import HomeWidgetPickerModal from './HomeWidgetPickerModal.vue'
@@ -46,6 +48,12 @@ vi.mock('@/components/ui/InstanceIcon.vue', () => ({ default: { render: () => nu
 vi.mock('@modrinth/ui', async () => {
     const { defineComponent, h } = await import('vue')
     return {
+        MinecraftFormattedText: (
+            await import('../../../../../packages/ui/src/components/base/MinecraftFormattedText.vue')
+        ).default,
+        stripMinecraftLegacyFormatting: (
+            await import('../../../../../packages/ui/src/utils/minecraft-legacy-text')
+        ).stripMinecraftLegacyFormatting,
         Button: defineComponent({
             props: ['disabled'],
             setup:
@@ -62,7 +70,7 @@ vi.mock('@modrinth/ui', async () => {
             },
         }),
         StyledInput: defineComponent({
-            props: ['modelValue', 'placeholder'],
+            props: ['modelValue', 'placeholder', 'size'],
             emits: ['update:modelValue'],
             setup:
                 (props, { emit }) =>
@@ -96,12 +104,15 @@ const instances = [
     { id: 'cp', name: 'Create+', loader: 'forge', game_version: '1.19.2', icon_path: null },
 ]
 
-async function mountPicker(widgets: HomeWidgetPlacement[] = []) {
+async function mountPicker(widgets: HomeWidgetPlacement[] = [], formatting = ref(true)) {
     runtime.hide.mockReset()
     const wrapper = mount(HomeWidgetPickerModal, {
         attachTo: document.body,
         props: { instances: instances as never, widgets },
-        global: { directives: { tooltip: () => {} } },
+        global: {
+            directives: { tooltip: () => {} },
+            provide: { [worldNameFormattingKey]: formatting },
+        },
     })
     wrapper.element.setAttribute('style', 'width:1000px')
     ;(wrapper.vm as unknown as { show: () => void }).show()
@@ -207,11 +218,18 @@ it('lets a size be chosen first, with a preview that follows it', async () => {
 })
 
 it('takes a shortcut through its target in the same panel', async () => {
+    const formatting = ref(true)
+    const name = 'Is§aland'
     runtime.getInstanceWorlds.mockResolvedValue([
-        { type: 'singleplayer', name: 'Island', path: 'saves/Island', game_mode: 'survival' },
-        { type: 'server', name: 'Hub', address: 'hub.example', index: 0 },
+        { type: 'singleplayer', name, path: 'saves/Island', game_mode: 'survival' },
+        ...Array.from({ length: 5 }, (_, index) => ({
+            type: 'server',
+            name: 'Hub',
+            address: 'hub.example',
+            index,
+        })),
     ])
-    const wrapper = await mountPicker()
+    const wrapper = await mountPicker([], formatting)
     try {
         // The plus asks for the target instead of adding nothing.
         await card(wrapper, 'world').get('.home-picker-card-add').trigger('click')
@@ -230,17 +248,23 @@ it('takes a shortcut through its target in the same panel', async () => {
         expect(options().map((option) => option.text())).toEqual([
             expect.stringContaining('Island'),
         ])
+        const search = wrapper.get('input[placeholder="Search"]')
+        await search.setValue('island')
+        expect(options()).toHaveLength(1)
+        formatting.value = false
+        await nextTick()
+        expect(options()).toHaveLength(0)
+        await search.setValue('§a')
+        expect(options()[0].text()).toContain(name)
         await options()[0].trigger('click')
         expect(options()[0].attributes('aria-selected')).toBe('true')
-        expect(wrapper.get('.home-picker-stage .preview-stub').attributes('data-target')).toBe(
-            'Island',
-        )
+        expect(wrapper.get('.home-picker-stage .preview-stub').attributes('data-target')).toBe(name)
         await wrapper.get('.home-picker-add').trigger('click')
         expect(wrapper.emitted('add')![0][0]).toMatchObject({
             kind: 'world',
-            target: { instanceId: 'fo', path: 'saves/Island', fallbackLabel: 'Island' },
+            target: { instanceId: 'fo', path: 'saves/Island', fallbackLabel: name },
         })
-        expect(wrapper.get('.home-picker-feedback').text()).toContain('Added Island')
+        expect(wrapper.get('.home-picker-feedback').text()).toContain(`Added ${name}`)
     } finally {
         wrapper.unmount()
     }

@@ -18,6 +18,9 @@ vi.mock('@modrinth/ui', async () => {
     const empty = defineComponent({ render: () => h('span') })
     return {
         Avatar: empty,
+        MinecraftFormattedText: (
+            await import('../../../../../../packages/ui/src/components/base/MinecraftFormattedText.vue')
+        ).default,
         TagItem: empty,
         OverflowMenu: empty,
         SmartClickable: (
@@ -80,6 +83,40 @@ it('distinguishes a locked world from a running instance and enables play after 
         expect((play.element as HTMLButtonElement).disabled).toBe(false)
         await play.trigger('click')
         expect(wrapper.emitted('play')).toHaveLength(1)
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it('renders Minecraft styles in a saved world name', () => {
+    const wrapper = mount(WorldItem, {
+        props: {
+            world: {
+                type: 'singleplayer',
+                name: '§a§l§n§mHome§bHome§r <base>',
+                path: 'world',
+                game_mode: 'survival',
+                hardcore: false,
+                display_status: 'normal',
+                locked: false,
+            },
+        },
+        global: { stubs: { RouterLink: true }, directives: { tooltip: () => {} } },
+    })
+    try {
+        const green = wrapper.findAll<HTMLElement>('span').find((part) => part.text() === 'Home')
+        expect(green?.element.style.color).toBe('rgb(85, 255, 85)')
+        expect(green?.element.style.fontWeight).toBe('bold')
+        expect(green?.element.style.textDecorationLine).toContain('underline')
+        expect(green?.element.style.textDecorationLine).toContain('line-through')
+        const blue = wrapper
+            .findAll<HTMLElement>('span')
+            .find((part) => part.element.style.color === 'rgb(85, 255, 255)')
+        expect(blue?.text()).toBe('Home')
+        expect(blue?.element.style.fontWeight).toBe('')
+        expect(wrapper.text()).toContain('HomeHome <base>')
+        expect(wrapper.text()).not.toContain('§')
+        expect(wrapper.find('base').exists()).toBe(false)
     } finally {
         wrapper.unmount()
     }

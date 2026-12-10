@@ -16,6 +16,7 @@ import dayjs from 'dayjs'
 import { ref } from 'vue'
 
 import InstanceIcon from '@/components/ui/InstanceIcon.vue'
+import WorldName from '@/components/ui/world/WorldName.vue'
 import { get_full_path, list } from '@/helpers/instance'
 import type { GameInstance } from '@/helpers/types'
 import {
@@ -208,7 +209,7 @@ defineExpose({ show })
                             <WorldIcon />
                         </span>
                         <span class="seed-import-row-text">
-                            <span class="seed-import-row-title">{{ world.name }}</span>
+                            <WorldName class="seed-import-row-title" :text="world.name" />
                             <span class="seed-import-row-subtitle">
                                 {{
                                     world.last_played

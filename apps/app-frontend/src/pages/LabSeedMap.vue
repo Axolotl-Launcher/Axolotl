@@ -67,6 +67,8 @@ import SeedMapStructureDetails from '@/components/lab/seed-map/SeedMapStructureD
 import SeedMapWorldImportModal, {
     type SeedMapWorldImport,
 } from '@/components/lab/seed-map/SeedMapWorldImportModal.vue'
+import { useWorldNameText } from '@/components/ui/world/use-world-name-text'
+import WorldName from '@/components/ui/world/WorldName.vue'
 import { errorText } from '@/helpers/error-text'
 import {
     applyShareQuery,
@@ -184,6 +186,7 @@ type SeedMapElevation = (typeof SEED_MAP_ELEVATIONS)[number]
 
 const { addNotification, handleError } = injectNotificationManager()
 const { formatMessage } = useVIntl()
+const worldNameText = useWorldNameText()
 const route = useRoute()
 const canvas = useTemplateRef<HTMLCanvasElement>('mapCanvas')
 const fullscreenContainer = useTemplateRef<HTMLElement>('fullscreenContainer')
@@ -2462,7 +2465,9 @@ function onWorldImported(selection: SeedMapWorldImport) {
     }
     addNotification({
         type: 'success',
-        title: formatMessage(messages.worldSeedLoaded, { world: selection.world.name }),
+        title: formatMessage(messages.worldSeedLoaded, {
+            world: worldNameText(selection.world.name),
+        }),
     })
 }
 
@@ -2521,8 +2526,8 @@ function clearHistory() {
 
 function historySourceLabel(entry: SeedMapHistoryEntry) {
     if (entry.source === 'instance') {
-        const parts = [entry.instanceName, entry.worldName].filter(Boolean)
-        if (parts.length > 0) return parts.join(' · ')
+        if (entry.instanceName) return entry.instanceName
+        if (entry.worldName) return ''
     }
     if (entry.source === 'random') return formatMessage(messages.historySourceRandom)
     if (entry.source === 'share') return formatMessage(messages.historySourceShare)
@@ -2820,7 +2825,19 @@ function selectDimension(dimension: SeedMapDimension) {
                                                             formatMessage(messages.javaLargeBiomes)
                                                         }}
                                                         · </template
-                                                    >{{ historySourceLabel(entry) }} ·
+                                                    >{{ historySourceLabel(entry) }}
+                                                    <template
+                                                        v-if="
+                                                            entry.source === 'instance' &&
+                                                            entry.worldName
+                                                        "
+                                                    >
+                                                        <template v-if="entry.instanceName">
+                                                            ·
+                                                        </template>
+                                                        <WorldName :text="entry.worldName" />
+                                                    </template>
+                                                    ·
                                                     {{
                                                         formatRelativeTime(
                                                             new Date(

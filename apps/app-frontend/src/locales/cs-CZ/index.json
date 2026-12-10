@@ -83,6 +83,12 @@
   "app.appearance-settings.default-landing-page.title": {
     "message": "Výchozí stránka po spuštění"
   },
+  "app.appearance-settings.format-world-names.description": {
+    "message": "Formátovací kódy určují barvu a styl názvů světů. Například §a§lLes se zobrazí jako zelený tučný nápis „Les“. Při vypnutí nebo přejmenování světa se kódy zobrazí tak, jak byly zadány."
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "Používat formátovací kódy Minecraftu (§) v názvech světů"
+  },
   "app.appearance-settings.hide-nametag.description": {
     "message": "Zakáže zobrazení jmenovky nad vaší postavou na stránce skinů."
   },

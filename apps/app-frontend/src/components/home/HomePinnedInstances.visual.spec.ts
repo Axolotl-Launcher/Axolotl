@@ -27,7 +27,7 @@ vi.mock('@/helpers/worlds', () => ({
 }))
 vi.mock('@/store/error', () => ({ handleSevereError: vi.fn() }))
 vi.mock('@/composables/useMinecraftLaunchError', () => ({ useMinecraftLaunchError: () => vi.fn() }))
-vi.mock('@modrinth/ui', () => {
+vi.mock('@modrinth/ui', async () => {
     const passthrough = defineComponent({
         setup:
             (_, { slots }) =>
@@ -35,6 +35,9 @@ vi.mock('@modrinth/ui', () => {
                 h('div', slots.default?.()),
     })
     return {
+        MinecraftFormattedText: (
+            await import('../../../../../packages/ui/src/components/base/MinecraftFormattedText.vue')
+        ).default,
         Avatar: passthrough,
         ButtonLink: passthrough,
         OverflowMenu: passthrough,

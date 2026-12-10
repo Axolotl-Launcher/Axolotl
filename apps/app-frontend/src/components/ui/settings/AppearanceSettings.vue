@@ -222,6 +222,15 @@ const messages = defineMessages({
         id: 'app.appearance-settings.page-transitions.title',
         defaultMessage: 'Page transition animations',
     },
+    formatWorldNamesTitle: {
+        id: 'app.appearance-settings.format-world-names.title',
+        defaultMessage: 'Apply Minecraft § formatting to world names',
+    },
+    formatWorldNamesDescription: {
+        id: 'app.appearance-settings.format-world-names.description',
+        defaultMessage:
+            'Formatting codes set the color and style of world names. For example, §a§lForest appears as “Forest” in bold green. Turning this off or renaming a world shows the codes as typed.',
+    },
     pageTransitionsDescription: {
         id: 'app.appearance-settings.page-transitions.description',
         defaultMessage: 'Animate content when switching between launcher pages.',
@@ -486,6 +495,11 @@ const messages = defineMessages({
 const os = ref(await getOS())
 const settings = ref(await get())
 const saveDraft = createSettingsPatchSaver(settings.value, update)
+
+function setWorldNameFormatting(enabled: boolean) {
+    themeStore.featureFlags.format_world_names = enabled
+    settings.value.feature_flags.format_world_names = enabled
+}
 
 async function reloadSettings() {
     try {
@@ -1457,6 +1471,30 @@ watch(
                                 settings.feature_flags[pageTransitionsFlag] = enabled
                             }
                         "
+                    />
+                </template>
+            </SettingsRow>
+            <SettingsRow>
+                <template #label>
+                    <label
+                        id="settings-target-appearance-format-world-names"
+                        for="format-world-names"
+                        tabindex="-1"
+                    >
+                        {{ formatMessage(messages.formatWorldNamesTitle) }}
+                    </label>
+                </template>
+                <template #description>
+                    <span id="format-world-names-description">
+                        {{ formatMessage(messages.formatWorldNamesDescription) }}
+                    </span>
+                </template>
+                <template #control>
+                    <Toggle
+                        id="format-world-names"
+                        aria-describedby="format-world-names-description"
+                        :model-value="themeStore.getFeatureFlag('format_world_names')"
+                        @update:model-value="setWorldNameFormatting(!!$event)"
                     />
                 </template>
             </SettingsRow>

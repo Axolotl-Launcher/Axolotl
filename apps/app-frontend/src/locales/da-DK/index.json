@@ -68,6 +68,12 @@
   "app.appearance-settings.default-landing-page.title": {
     "message": "Standard startside"
   },
+  "app.appearance-settings.format-world-names.description": {
+    "message": "Formateringskoder styrer farve og stil i verdensnavne. For eksempel vises §a§lSkov som »Skov« med fed, grøn skrift. Når du slår den fra eller omdøber en verden, vises koderne som indtastet."
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "Anvend Minecrafts formateringskoder (§) i verdensnavne"
+  },
   "app.appearance-settings.hide-nametag.description": {
     "message": "Slår nametagget over din spiller på skins siden fra."
   },

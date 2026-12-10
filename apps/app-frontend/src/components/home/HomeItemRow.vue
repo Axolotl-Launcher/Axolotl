@@ -9,6 +9,7 @@ import { Avatar } from '@modrinth/ui'
 import { type Component, computed } from 'vue'
 
 import InstanceIcon from '@/components/ui/InstanceIcon.vue'
+import WorldName from '@/components/ui/world/WorldName.vue'
 
 import type { HomeItemVariant } from './home-utils'
 import HomeScrollingText from './HomeScrollingText.vue'
@@ -25,6 +26,7 @@ import HomeScrollingText from './HomeScrollingText.vue'
 const props = withDefaults(
     defineProps<{
         title: string
+        minecraftFormattedTitle?: boolean
         /** Where the row leads. The whole row is clickable; the actions stay separate. */
         to?: string | null
         meta?: string | null
@@ -50,6 +52,7 @@ const props = withDefaults(
         variant?: HomeItemVariant
     }>(),
     {
+        minecraftFormattedTitle: false,
         to: null,
         meta: null,
         metaIcon: null,
@@ -106,9 +109,13 @@ const iconSize = computed(() => (props.variant === 'tile' ? '52px' : '32px'))
         </span>
         <span class="home-item-row-copy">
             <router-link v-if="to" :to="to" class="home-item-row-title home-item-row-link">
-                {{ title }}
+                <WorldName v-if="minecraftFormattedTitle" :text="title" />
+                <template v-else>{{ title }}</template>
             </router-link>
-            <span v-else class="home-item-row-title">{{ title }}</span>
+            <span v-else class="home-item-row-title">
+                <WorldName v-if="minecraftFormattedTitle" :text="title" />
+                <template v-else>{{ title }}</template>
+            </span>
             <span v-if="meta || tag || $slots['meta-prefix']" class="home-item-row-meta">
                 <slot name="meta-prefix" />
                 <span v-if="tag" class="home-chip shrink-0 !px-1.5 !text-[10px] !leading-4">{{

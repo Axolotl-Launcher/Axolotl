@@ -83,6 +83,12 @@
   "app.appearance-settings.default-landing-page.title": {
     "message": "Standardlandingssida"
   },
+  "app.appearance-settings.format-world-names.description": {
+    "message": "Formateringskoder styr färg och stil på världsnamn. Till exempel visas §a§lSkog som ”Skog” i grön fetstil. När du stänger av den eller byter namn på en värld visas koderna som du skrev dem."
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "Använd Minecrafts formateringskoder (§) i världsnamn"
+  },
   "app.appearance-settings.hide-nametag.description": {
     "message": "Inaktiverar namnskylten ovanför din spelare på utseende-sidan."
   },

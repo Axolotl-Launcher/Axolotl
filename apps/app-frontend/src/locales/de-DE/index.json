@@ -83,6 +83,12 @@
   "app.appearance-settings.default-landing-page.title": {
     "message": "Standard-Startseite"
   },
+  "app.appearance-settings.format-world-names.description": {
+    "message": "Formatierungscodes bestimmen Farbe und Stil von Weltnamen. Zum Beispiel erscheint §a§lWald als grünes, fett gedrucktes „Wald“. Bei deaktivierter Option und beim Umbenennen einer Welt sind die Codes wie eingegeben sichtbar."
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "Minecraft-Formatierungscodes (§) in Weltnamen anwenden"
+  },
   "app.appearance-settings.hide-nametag.description": {
     "message": "Deaktiviert das Namensschild über deinem Spieler auf der Skin-Seite."
   },

@@ -23,6 +23,12 @@
   "app.appearance-settings.advanced-rendering.description": {
     "message": "מאפשר עיבוד מתקדם כגון אפקטים טשטוש העלולים לגרום לבעיות ביצועים ללא עיבוד מואץ לחומרה."
   },
+  "app.appearance-settings.format-world-names.description": {
+    "message": "קודי העיצוב קובעים את הצבע והסגנון של שמות העולמות. לדוגמה, השם „§a§lיער” יוצג בתור „יער” בכתב ירוק ומודגש. כשהאפשרות כבויה או בעת שינוי שם של עולם, הקודים מוצגים כפי שהוקלדו."
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "החלת קודי העיצוב של Minecraft ‏(§) על שמות עולמות"
+  },
   "app.auth-servers.unreachable.body": {
     "message": "ייתכן ששרתי האימות של Minecraft מושבתים כרגע. יש לבדוק את חיבור האינטרנט שלך ולנסות שוב מאוחר יותר."
   },

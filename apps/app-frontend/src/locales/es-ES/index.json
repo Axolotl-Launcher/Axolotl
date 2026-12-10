@@ -71,6 +71,12 @@
   "app.appearance-settings.default-landing-page.title": {
     "message": "Página de inicio predeterminada"
   },
+  "app.appearance-settings.format-world-names.description": {
+    "message": "Los códigos de formato cambian el color y el estilo de los nombres de los mundos. Por ejemplo, §a§lBosque se muestra como «Bosque» en verde y en negrita. Al desactivarla o cambiar el nombre de un mundo, los códigos se muestran tal como se escribieron."
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "Aplicar los códigos de formato de Minecraft (§) en los nombres de los mundos"
+  },
   "app.appearance-settings.hide-nametag.description": {
     "message": "Desactiva la etiqueta arriba de tu personaje en la página de skins."
   },

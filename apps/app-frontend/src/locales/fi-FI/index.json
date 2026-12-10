@@ -83,6 +83,12 @@
   "app.appearance-settings.default-landing-page.title": {
     "message": "Oletus laskeutumissivu"
   },
+  "app.appearance-settings.format-world-names.description": {
+    "message": "Muotoilukoodit määrittävät maailman nimen värin ja tyylin. Esimerkiksi §a§lMetsä näkyy muodossa ”Metsä” vihreällä lihavoidulla tekstillä. Kun poistat asetuksen käytöstä tai nimeät maailman uudelleen, koodit näkyvät kirjoitetussa muodossa."
+  },
+  "app.appearance-settings.format-world-names.title": {
+    "message": "Käytä Minecraftin muotoilukoodeja (§) maailmojen nimissä"
+  },
   "app.appearance-settings.hide-nametag.description": {
     "message": "Kytkee pois päältä nimikyltin pelaajasi päällä skinit sivulla."
   },

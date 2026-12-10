@@ -563,24 +563,32 @@ function stopNativeTrafficLightAnchorTracking() {
     window.removeEventListener('resize', scheduleNativeTrafficLightAnchorUpdate)
     window.visualViewport?.removeEventListener('resize', scheduleNativeTrafficLightAnchorUpdate)
     window.visualViewport?.removeEventListener('scroll', scheduleNativeTrafficLightAnchorUpdate)
+    window.removeEventListener('focus', scheduleNativeTrafficLightAnchorUpdate)
+    document.removeEventListener('visibilitychange', scheduleNativeTrafficLightAnchorUpdate)
     if (titlebarAnchorFrame !== undefined) {
         cancelAnimationFrame(titlebarAnchorFrame)
         titlebarAnchorFrame = undefined
     }
 }
 
-watch([() => os.value, titlebarAnchor], ([platform, anchorElement]) => {
-    stopNativeTrafficLightAnchorTracking()
-    if (platform !== 'MacOS' || !anchorElement) return
+watch(
+    [() => os.value, titlebarAnchor],
+    ([platform, anchorElement]) => {
+        stopNativeTrafficLightAnchorTracking()
+        if (platform !== 'MacOS' || !anchorElement) return
 
-    titlebarAnchorObserver = new ResizeObserver(scheduleNativeTrafficLightAnchorUpdate)
-    titlebarAnchorObserver.observe(anchorElement)
-    titlebarAnchorObserver.observe(document.documentElement)
-    window.addEventListener('resize', scheduleNativeTrafficLightAnchorUpdate)
-    window.visualViewport?.addEventListener('resize', scheduleNativeTrafficLightAnchorUpdate)
-    window.visualViewport?.addEventListener('scroll', scheduleNativeTrafficLightAnchorUpdate)
-    scheduleNativeTrafficLightAnchorUpdate()
-})
+        titlebarAnchorObserver = new ResizeObserver(scheduleNativeTrafficLightAnchorUpdate)
+        titlebarAnchorObserver.observe(anchorElement)
+        titlebarAnchorObserver.observe(document.documentElement)
+        window.addEventListener('resize', scheduleNativeTrafficLightAnchorUpdate)
+        window.visualViewport?.addEventListener('resize', scheduleNativeTrafficLightAnchorUpdate)
+        window.visualViewport?.addEventListener('scroll', scheduleNativeTrafficLightAnchorUpdate)
+        window.addEventListener('focus', scheduleNativeTrafficLightAnchorUpdate)
+        document.addEventListener('visibilitychange', scheduleNativeTrafficLightAnchorUpdate)
+        scheduleNativeTrafficLightAnchorUpdate()
+    },
+    { flush: 'post' },
+)
 const updateAnnouncementModal = ref()
 const closeChoiceModal = ref<InstanceType<typeof NewModal>>()
 const backupExitModal = ref<InstanceType<typeof NewModal>>()

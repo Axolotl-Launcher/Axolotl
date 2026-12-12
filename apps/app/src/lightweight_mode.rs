@@ -746,12 +746,13 @@ fn create_main_window(app: &AppHandle, route: &str) -> Result<(), String> {
         {
             builder = builder
                 .title_bar_style(tauri::TitleBarStyle::Overlay)
-                .hidden_title(true)
-                .traffic_light_position(tauri::LogicalPosition::new(
-                    15.0, 22.0,
-                ));
+                .hidden_title(true);
         }
-        builder.build().map_err(|error| error.to_string())?;
+        let _window = builder.build().map_err(|error| error.to_string())?;
+        #[cfg(target_os = "macos")]
+        if let Err(error) = crate::macos::traffic_lights::install(&_window) {
+            tracing::warn!(%error, "Could not attach the traffic-light controller to the restored window");
+        }
     }
     Ok(())
 }

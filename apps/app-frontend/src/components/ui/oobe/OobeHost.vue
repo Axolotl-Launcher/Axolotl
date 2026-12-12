@@ -50,6 +50,9 @@ const direction = ref<'forward' | 'back'>('forward')
 type StepState = { busy: boolean; ready: boolean; changed: boolean }
 const stepState = reactive(new Map<string, StepState>())
 const heading = ref<HTMLElement | null>(null)
+const titlebarAnchor = ref<HTMLElement>()
+
+defineExpose({ titlebarAnchor })
 
 const step = computed(() => props.steps[Math.min(index.value, props.steps.length - 1)])
 const isLast = computed(() => index.value >= props.steps.length - 1)
@@ -134,6 +137,7 @@ onMounted(focusHeading)
             through. Double-clicking it maximizes, as on the app's own title bar.
         -->
         <header
+            ref="titlebarAnchor"
             data-tauri-drag-region
             class="oobe-titlebar relative z-[1] grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-stretch pl-4"
         >
@@ -266,7 +270,7 @@ onMounted(focusHeading)
 <style scoped lang="scss">
 // The native traffic lights sit in the window's top-left corner; keep the same room
 // the app's own title bar leaves for them (`.mac .app-grid-statusbar` in App.vue).
-:global(.mac) .oobe-titlebar {
+.mac .oobe-titlebar {
     padding-left: 5rem;
 }
 

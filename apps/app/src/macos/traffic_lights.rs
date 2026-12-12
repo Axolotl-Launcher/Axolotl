@@ -16,16 +16,20 @@ use objc2::{
 };
 use objc2_app_kit::{
     NSButton, NSView, NSViewFrameDidChangeNotification, NSWindow,
-    NSWindowButton, NSWindowDidChangeBackingPropertiesNotification,
+    NSWindowButton, NSWindowDidBecomeKeyNotification,
+    NSWindowDidChangeBackingPropertiesNotification,
     NSWindowDidChangeScreenNotification, NSWindowDidEndLiveResizeNotification,
     NSWindowDidEnterFullScreenNotification,
-    NSWindowDidExitFullScreenNotification, NSWindowDidMoveNotification,
-    NSWindowDidResizeNotification, NSWindowDidUpdateNotification,
-    NSWindowWillCloseNotification,
+    NSWindowDidExitFullScreenNotification, NSWindowDidExposeNotification,
+    NSWindowDidMoveNotification, NSWindowDidResizeNotification,
+    NSWindowDidUpdateNotification, NSWindowStyleMask,
+    NSWindowWillCloseNotification, NSWindowWillEnterFullScreenNotification,
+    NSWindowWillExitFullScreenNotification,
 };
 use objc2_foundation::{
-    NSArray, NSNotification, NSNotificationCenter, NSObjectProtocol,
-    NSOperationQueue, NSPoint, NSRect, NSRunLoop, NSRunLoopCommonModes, NSSize,
+    NSArray, NSNotification, NSNotificationCenter, NSNotificationName,
+    NSObjectProtocol, NSOperationQueue, NSPoint, NSRect, NSRunLoop,
+    NSRunLoopCommonModes, NSSize, NSTimer,
 };
 use serde::Deserialize;
 use tauri::WebviewWindow;
@@ -79,6 +83,84 @@ struct ButtonSnapshot {
     frame_in_window: NSRect,
 }
 
+struct FrameAdjustment {
+    view: Retained<NSView>,
+    superview: Retained<NSView>,
+    parent_height: f64,
+    before: NSRect,
+    applied: NSRect,
+}
+
+impl FrameAdjustment {
+    fn original_frame(&self, view: &NSView, superview: &NSView) -> NSRect {
+        let current = view.frame();
+        if std::ptr::eq(view, &*self.view)
+            && std::ptr::eq(superview, &*self.superview)
+        {
+            restore_owned_vertical_frame(
+                current,
+                self.before,
+                self.applied,
+                superview.bounds().size.height - self.parent_height,
+            )
+        } else {
+            current
+        }
+    }
+
+    fn apply(
+        view: Retained<NSView>,
+        superview: Retained<NSView>,
+        before: NSRect,
+        target: NSRect,
+    ) -> Option<Self> {
+        let current = view.frame();
+        let mut applied = current;
+        applied.origin.y = target.origin.y;
+        applied.size.height = target.size.height;
+        if current != applied {
+            view.setFrame(applied);
+        }
+        (before.origin.y != applied.origin.y
+            || before.size.height != applied.size.height)
+            .then(|| Self {
+                view,
+                parent_height: superview.bounds().size.height,
+                superview,
+                before,
+                applied,
+            })
+    }
+
+    fn restore(self, window: &NSWindow) {
+        if let Some(superview) = unsafe { self.view.superview() }
+            && self
+                .view
+                .window()
+                .is_some_and(|current| std::ptr::eq(&*current, window))
+        {
+            let original = self.original_frame(&self.view, &superview);
+            if self.view.frame() != original {
+                self.view.setFrame(original);
+            }
+        }
+    }
+}
+
+#[derive(Default)]
+struct TitlebarAdjustments {
+    container: Option<FrameAdjustment>,
+    buttons: Vec<FrameAdjustment>,
+}
+
+impl TitlebarAdjustments {
+    fn restore_buttons(&mut self, window: &NSWindow) {
+        for adjustment in self.buttons.drain(..) {
+            adjustment.restore(window);
+        }
+    }
+}
+
 struct TrafficLightController {
     key: usize,
     window: Retained<NSWindow>,
@@ -86,6 +168,8 @@ struct TrafficLightController {
     anchor: Cell<Option<DomAnchorRect>>,
     scheduled: Cell<bool>,
     repositioning: Cell<bool>,
+    fullscreen_transition: RefCell<Option<Retained<NSTimer>>>,
+    adjustments: RefCell<TitlebarAdjustments>,
     closed: Cell<bool>,
     window_observers: RefCell<Vec<ObserverToken>>,
     button_observers: RefCell<Vec<ObservedButton>>,
@@ -104,6 +188,8 @@ impl TrafficLightController {
             anchor: Cell::new(None),
             scheduled: Cell::new(false),
             repositioning: Cell::new(false),
+            fullscreen_transition: RefCell::new(None),
+            adjustments: RefCell::new(TitlebarAdjustments::default()),
             closed: Cell::new(false),
             window_observers: RefCell::new(Vec::new()),
             button_observers: RefCell::new(Vec::new()),
@@ -118,44 +204,39 @@ impl TrafficLightController {
                 NSWindowDidResizeNotification,
                 NSWindowDidEndLiveResizeNotification,
                 NSWindowDidMoveNotification,
+                NSWindowDidBecomeKeyNotification,
                 NSWindowDidChangeScreenNotification,
                 NSWindowDidChangeBackingPropertiesNotification,
-                NSWindowDidEnterFullScreenNotification,
-                NSWindowDidExitFullScreenNotification,
+                NSWindowDidExposeNotification,
                 NSWindowDidUpdateNotification,
             ]
         };
         for name in notification_names {
-            let key = self.key;
-            let block =
-                RcBlock::new(move |_notification: NonNull<NSNotification>| {
-                    with_controller(
-                        key,
-                        TrafficLightController::schedule_reposition,
-                    );
-                });
-            let token = unsafe {
-                NSNotificationCenter::defaultCenter()
-                    .addObserverForName_object_queue_usingBlock(
-                        Some(name),
-                        Some(&self.window),
-                        Some(&NSOperationQueue::mainQueue()),
-                        &block,
-                    )
-            };
-            self.window_observers.borrow_mut().push(token);
+            self.observe_window(name, Self::schedule_reposition);
+        }
+        unsafe {
+            for name in [
+                NSWindowWillEnterFullScreenNotification,
+                NSWindowWillExitFullScreenNotification,
+            ] {
+                self.observe_window(name, Self::begin_fullscreen_transition);
+            }
+            for name in [
+                NSWindowDidEnterFullScreenNotification,
+                NSWindowDidExitFullScreenNotification,
+            ] {
+                self.observe_window(name, Self::end_fullscreen_transition);
+            }
         }
 
         let key = self.key;
         let block =
             RcBlock::new(move |_notification: NonNull<NSNotification>| {
-                CONTROLLERS.with(|controllers| {
-                    if let Some(controller) =
-                        controllers.borrow_mut().remove(&key)
-                    {
-                        controller.cleanup();
-                    }
-                });
+                let controller = CONTROLLERS
+                    .with(|controllers| controllers.borrow_mut().remove(&key));
+                if let Some(controller) = controller {
+                    controller.cleanup();
+                }
             });
         let token = unsafe {
             NSNotificationCenter::defaultCenter()
@@ -169,9 +250,67 @@ impl TrafficLightController {
         self.window_observers.borrow_mut().push(token);
     }
 
+    fn observe_window(&self, name: &NSNotificationName, action: fn(&Rc<Self>)) {
+        let key = self.key;
+        let block = RcBlock::new(move |_: NonNull<NSNotification>| {
+            with_controller(key, action)
+        });
+        let token = unsafe {
+            NSNotificationCenter::defaultCenter()
+                .addObserverForName_object_queue_usingBlock(
+                    Some(name),
+                    Some(&self.window),
+                    Some(&NSOperationQueue::mainQueue()),
+                    &block,
+                )
+        };
+        self.window_observers.borrow_mut().push(token);
+    }
+
+    fn begin_fullscreen_transition(self: &Rc<Self>) {
+        let key = self.key;
+        let block = RcBlock::new(move |_: NonNull<NSTimer>| {
+            with_controller(key, Self::end_fullscreen_transition);
+        });
+        // Failed transitions are delegate callbacks. Reconcile with the style
+        // mask once if AppKit never sends a completion notification.
+        let timer = unsafe {
+            NSTimer::timerWithTimeInterval_repeats_block(3.0, false, &block)
+        };
+        if let Some(previous) =
+            self.fullscreen_transition.replace(Some(timer.clone()))
+        {
+            previous.invalidate();
+        }
+        self.restore_native_layout();
+        unsafe {
+            NSRunLoop::mainRunLoop()
+                .addTimer_forMode(&timer, NSRunLoopCommonModes);
+        }
+    }
+
+    fn end_fullscreen_transition(self: &Rc<Self>) {
+        if let Some(timer) = self.fullscreen_transition.take() {
+            timer.invalidate();
+        }
+        self.schedule_reposition();
+    }
+
+    fn uses_custom_layout(&self) -> bool {
+        !self.closed.get()
+            && self.fullscreen_transition.borrow().is_none()
+            && !self
+                .window
+                .styleMask()
+                .contains(NSWindowStyleMask::FullScreen)
+    }
+
     fn schedule_reposition(self: &Rc<Self>) {
         assert_main_thread();
-        if self.closed.get() || self.scheduled.replace(true) {
+        if !self.uses_custom_layout()
+            || self.repositioning.get()
+            || self.scheduled.replace(true)
+        {
             return;
         }
 
@@ -190,41 +329,42 @@ impl TrafficLightController {
 
     fn reposition(self: &Rc<Self>) {
         assert_main_thread();
-        let Some(anchor) = self.anchor.get() else {
-            return;
-        };
-        if self.closed.get() || self.repositioning.replace(true) {
+        if !self.uses_custom_layout() || self.repositioning.replace(true) {
             return;
         }
 
+        if let Some(anchor) = self.anchor.get() {
+            if self.window.isVisible() {
+                self.reposition_to(anchor);
+            }
+        } else {
+            self.restore_native_layout();
+        }
+        self.repositioning.set(false);
+    }
+
+    fn reposition_to(self: &Rc<Self>, anchor: DomAnchorRect) {
+        // AppKit can rebuild the title bar when a window is shown or restored.
+        if self.current_buttons().is_none() {
+            return;
+        }
         let webview = self.webview.borrow();
         let anchor_in_webview =
             dom_rect_in_view(anchor, webview.bounds(), webview.isFlipped());
         let anchor_in_window =
             webview.convertRect_toView(anchor_in_webview, None);
-        self.expand_titlebar_container(anchor_in_window);
+        let mut adjustments = self.adjustments.borrow_mut();
+        self.expand_titlebar_container(anchor_in_window, &mut adjustments);
         // Resizing the container can move the buttons through autoresizing.
         let Some(buttons) = self.current_buttons() else {
-            self.repositioning.set(false);
             return;
         };
         self.refresh_button_observers(&buttons);
 
-        let group_min_x = buttons
-            .iter()
-            .map(|button| button.frame_in_window.origin.x)
-            .fold(f64::INFINITY, f64::min);
         let group_min_y = buttons
             .iter()
             .map(|button| button.frame_in_window.origin.y)
             .fold(f64::INFINITY, f64::min);
-        let group_max_x = buttons
-            .iter()
-            .map(|button| {
-                button.frame_in_window.origin.x
-                    + button.frame_in_window.size.width
-            })
-            .fold(f64::NEG_INFINITY, f64::max);
         let group_max_y = buttons
             .iter()
             .map(|button| {
@@ -232,37 +372,45 @@ impl TrafficLightController {
                     + button.frame_in_window.size.height
             })
             .fold(f64::NEG_INFINITY, f64::max);
-        let group_frame = NSRect::new(
-            NSPoint::new(group_min_x, group_min_y),
-            NSSize::new(group_max_x - group_min_x, group_max_y - group_min_y),
-        );
-        let target_group_origin = NSPoint::new(
-            group_frame.origin.x,
-            anchor_in_window.origin.y
-                + (anchor_in_window.size.height - group_frame.size.height)
-                    / 2.0,
-        );
-        let translation = NSPoint::new(
-            target_group_origin.x - group_frame.origin.x,
-            target_group_origin.y - group_frame.origin.y,
-        );
-
-        if translation.x != 0.0 || translation.y != 0.0 {
-            for snapshot in buttons {
+        let translation = anchor_in_window.origin.y
+            + anchor_in_window.size.height / 2.0
+            - (group_min_y + group_max_y) / 2.0;
+        let previous = std::mem::take(&mut adjustments.buttons);
+        for snapshot in buttons {
+            let view = snapshot.button.into_super().into_super();
+            let original = previous
+                .iter()
+                .find(|adjustment| std::ptr::eq(&*adjustment.view, &*view))
+                .map_or_else(
+                    || view.frame(),
+                    |adjustment| {
+                        adjustment.original_frame(&view, &snapshot.superview)
+                    },
+                );
+            let mut target = view.frame();
+            if translation.abs() >= 0.01 {
                 let mut target_in_window = snapshot.frame_in_window;
-                target_in_window.origin.x += translation.x;
-                target_in_window.origin.y += translation.y;
-                let target_in_superview = snapshot
+                target_in_window.origin.y += translation;
+                target.origin.y = snapshot
                     .superview
-                    .convertRect_fromView(target_in_window, None);
-                snapshot.button.setFrameOrigin(target_in_superview.origin);
+                    .convertRect_fromView(target_in_window, None)
+                    .origin
+                    .y;
             }
+            adjustments.buttons.extend(FrameAdjustment::apply(
+                view,
+                snapshot.superview,
+                original,
+                target,
+            ));
         }
-
-        self.repositioning.set(false);
     }
 
-    fn expand_titlebar_container(&self, anchor_in_window: NSRect) {
+    fn expand_titlebar_container(
+        &self,
+        anchor_in_window: NSRect,
+        adjustments: &mut TitlebarAdjustments,
+    ) {
         let Some(close_button) = self
             .window
             .standardWindowButton(NSWindowButton::CloseButton)
@@ -279,14 +427,23 @@ impl TrafficLightController {
         }) else {
             return;
         };
-        let frame_in_window =
-            superview.convertRect_toView(container.frame(), None);
+        let original = adjustments.container.as_ref().map_or_else(
+            || container.frame(),
+            |adjustment| adjustment.original_frame(&container, &superview),
+        );
+        let frame_in_window = superview.convertRect_toView(original, None);
         let expanded_frame =
             expanded_titlebar_frame(frame_in_window, anchor_in_window);
-        if expanded_frame != frame_in_window {
-            container
-                .setFrame(superview.convertRect_fromView(expanded_frame, None));
+        let target = superview.convertRect_fromView(expanded_frame, None);
+        if target.origin.y != container.frame().origin.y
+            || target.size.height != container.frame().size.height
+        {
+            // Buttons were adjusted relative to the expanded container. Restore
+            // them before resetting its size so AppKit can autoresize them.
+            adjustments.restore_buttons(&self.window);
         }
+        adjustments.container =
+            FrameAdjustment::apply(container, superview, original, target);
     }
 
     fn current_buttons(&self) -> Option<Vec<ButtonSnapshot>> {
@@ -302,6 +459,13 @@ impl TrafficLightController {
         buttons
             .into_iter()
             .map(|button| {
+                if button.isHiddenOrHasHiddenAncestor()
+                    || !button.window().is_some_and(|window| {
+                        std::ptr::eq(&*window, &*self.window)
+                    })
+                {
+                    return None;
+                }
                 let superview = unsafe { button.superview() }?;
                 let frame_in_window =
                     superview.convertRect_toView(button.frame(), None);
@@ -376,12 +540,24 @@ impl TrafficLightController {
         }
     }
 
+    fn restore_native_layout(&self) {
+        self.remove_button_observers();
+        let mut adjustments = self.adjustments.take();
+        adjustments.restore_buttons(&self.window);
+        if let Some(container) = adjustments.container {
+            container.restore(&self.window);
+        }
+    }
+
     fn cleanup(&self) {
         assert_main_thread();
         if self.closed.replace(true) {
             return;
         }
-        self.remove_button_observers();
+        if let Some(timer) = self.fullscreen_transition.take() {
+            timer.invalidate();
+        }
+        self.restore_native_layout();
         let center = NSNotificationCenter::defaultCenter();
         for token in self.window_observers.borrow_mut().drain(..) {
             let token: &AnyObject = AsRef::<AnyObject>::as_ref(&*token);
@@ -396,11 +572,30 @@ fn with_controller(
     key: usize,
     callback: impl FnOnce(&Rc<TrafficLightController>),
 ) {
-    CONTROLLERS.with(|controllers| {
-        if let Some(controller) = controllers.borrow().get(&key) {
-            callback(controller);
-        }
-    });
+    let controller =
+        CONTROLLERS.with(|controllers| controllers.borrow().get(&key).cloned());
+    if let Some(controller) = controller {
+        callback(&controller);
+    }
+}
+
+fn restore_owned_vertical_frame(
+    current: NSRect,
+    before: NSRect,
+    applied: NSRect,
+    parent_height_change: f64,
+) -> NSRect {
+    // A top-anchored AppKit view can move with the enclosing window during
+    // resize. Preserve that movement and any width changes during restoration.
+    let movement = current.origin.y - applied.origin.y;
+    let mut restored = current;
+    if (movement == 0.0 || movement == parent_height_change)
+        && current.size.height == applied.size.height
+    {
+        restored.origin.y = before.origin.y + movement;
+        restored.size.height = before.size.height;
+    }
+    restored
 }
 
 fn dom_rect_in_view(
@@ -482,9 +677,9 @@ pub fn install(window: &WebviewWindow) -> tauri::Result<()> {
 #[tauri::command]
 pub async fn update_traffic_lights_anchor(
     window: WebviewWindow,
-    anchor: DomAnchorRect,
+    anchor: Option<DomAnchorRect>,
 ) -> Result<(), String> {
-    if !anchor.is_valid() {
+    if anchor.is_some_and(|anchor| !anchor.is_valid()) {
         return Err("invalid titlebar anchor geometry".to_string());
     }
 
@@ -498,7 +693,7 @@ pub async fn update_traffic_lights_anchor(
                 )
             }
             .map(|controller| {
-                controller.anchor.set(Some(anchor));
+                controller.anchor.set(anchor);
                 controller.schedule_reposition();
             });
             let _ = result_tx.send(result);
@@ -522,6 +717,38 @@ mod tests {
         assert_eq!(expanded_titlebar_frame(frame, anchor), anchor);
         assert_eq!(expanded_titlebar_frame(anchor, frame), anchor);
         assert_eq!(expanded_titlebar_frame(anchor, anchor), anchor);
+    }
+
+    #[test]
+    fn restores_only_our_vertical_adjustment_and_preserves_a_native_resize() {
+        let before =
+            NSRect::new(NSPoint::new(0.0, 772.0), NSSize::new(1280.0, 28.0));
+        let applied =
+            NSRect::new(NSPoint::new(0.0, 752.0), NSSize::new(1280.0, 48.0));
+        let resized =
+            NSRect::new(NSPoint::new(5.0, 852.0), NSSize::new(1440.0, 48.0));
+        let expected =
+            NSRect::new(NSPoint::new(5.0, 872.0), NSSize::new(1440.0, 28.0));
+
+        assert_eq!(
+            restore_owned_vertical_frame(applied, before, applied, 0.0),
+            before
+        );
+        assert_eq!(
+            restore_owned_vertical_frame(resized, before, applied, 100.0),
+            expected
+        );
+
+        let appkit =
+            NSRect::new(NSPoint::new(0.0, 900.0), NSSize::new(1440.0, 34.0));
+        assert_eq!(
+            restore_owned_vertical_frame(appkit, before, applied, 100.0),
+            appkit
+        );
+        assert_eq!(
+            restore_owned_vertical_frame(resized, before, applied, 50.0),
+            resized
+        );
     }
 
     #[test]

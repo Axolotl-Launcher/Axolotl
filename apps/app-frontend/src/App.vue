@@ -508,11 +508,15 @@ let stopMcpStateSync: (() => void) | undefined
 const privacyConsentModal = ref<InstanceType<typeof PrivacyConsentModal>>()
 const privacyConsentPending = ref(false)
 const titlebar = ref<InstanceType<typeof AppTitlebar>>()
-const titlebarAnchor = computed<HTMLElement | undefined>(() => titlebar.value?.$el)
+const oobeHost = ref<InstanceType<typeof OobeHost>>()
+const titlebarAnchor = computed<HTMLElement | undefined>(() =>
+    oobeVisible.value ? oobeHost.value?.titlebarAnchor : titlebar.value?.$el,
+)
 let titlebarAnchorObserver: ResizeObserver | undefined
 let titlebarAnchorFrame: number | undefined
 let titlebarAnchorUpdatePending = false
 let titlebarAnchorUpdateRunning = false
+let titlebarAnchorActive = false
 
 async function updateNativeTrafficLightAnchor() {
     if (titlebarAnchorUpdateRunning) {
@@ -523,21 +527,26 @@ async function updateNativeTrafficLightAnchor() {
     titlebarAnchorUpdateRunning = true
     do {
         titlebarAnchorUpdatePending = false
-        const anchorElement = titlebarAnchor.value
-        if (!anchorElement || os.value !== 'MacOS') break
+        if (os.value !== 'MacOS') break
 
-        const rect = anchorElement.getBoundingClientRect()
+        const element = titlebarAnchor.value
+        const rect = element?.isConnected ? element.getBoundingClientRect() : undefined
+        const { clientWidth, clientHeight } = document.documentElement
+        const anchor =
+            rect && rect.width > 0 && rect.height > 0 && clientWidth > 0 && clientHeight > 0
+                ? {
+                      x: rect.x,
+                      y: rect.y,
+                      width: rect.width,
+                      height: rect.height,
+                      viewportWidth: clientWidth,
+                      viewportHeight: clientHeight,
+                  }
+                : null
+        if (!anchor && !titlebarAnchorActive) break
         try {
-            await invoke('update_traffic_lights_anchor', {
-                anchor: {
-                    x: rect.x,
-                    y: rect.y,
-                    width: rect.width,
-                    height: rect.height,
-                    viewportWidth: document.documentElement.clientWidth,
-                    viewportHeight: document.documentElement.clientHeight,
-                },
-            })
+            await invoke('update_traffic_lights_anchor', { anchor })
+            titlebarAnchorActive = anchor !== null
         } catch (error) {
             console.warn('Failed to update the native traffic-light anchor', error)
         }
@@ -557,6 +566,8 @@ function stopNativeTrafficLightAnchorTracking() {
     titlebarAnchorObserver?.disconnect()
     titlebarAnchorObserver = undefined
     window.removeEventListener('resize', scheduleNativeTrafficLightAnchorUpdate)
+    window.removeEventListener('focus', scheduleNativeTrafficLightAnchorUpdate)
+    document.removeEventListener('visibilitychange', scheduleNativeTrafficLightAnchorUpdate)
     window.visualViewport?.removeEventListener('resize', scheduleNativeTrafficLightAnchorUpdate)
     window.visualViewport?.removeEventListener('scroll', scheduleNativeTrafficLightAnchorUpdate)
     if (titlebarAnchorFrame !== undefined) {
@@ -565,18 +576,32 @@ function stopNativeTrafficLightAnchorTracking() {
     }
 }
 
-watch([() => os.value, titlebarAnchor], ([platform, anchorElement]) => {
-    stopNativeTrafficLightAnchorTracking()
-    if (platform !== 'MacOS' || !anchorElement) return
+watch(
+    [os, titlebarAnchor],
+    ([platform, anchorElement]) => {
+        stopNativeTrafficLightAnchorTracking()
+        if (platform !== 'MacOS') return
 
-    titlebarAnchorObserver = new ResizeObserver(scheduleNativeTrafficLightAnchorUpdate)
-    titlebarAnchorObserver.observe(anchorElement)
-    titlebarAnchorObserver.observe(document.documentElement)
-    window.addEventListener('resize', scheduleNativeTrafficLightAnchorUpdate)
-    window.visualViewport?.addEventListener('resize', scheduleNativeTrafficLightAnchorUpdate)
-    window.visualViewport?.addEventListener('scroll', scheduleNativeTrafficLightAnchorUpdate)
-    scheduleNativeTrafficLightAnchorUpdate()
-})
+        if (anchorElement) {
+            titlebarAnchorObserver = new ResizeObserver(scheduleNativeTrafficLightAnchorUpdate)
+            titlebarAnchorObserver.observe(anchorElement)
+            titlebarAnchorObserver.observe(document.documentElement)
+            window.addEventListener('resize', scheduleNativeTrafficLightAnchorUpdate)
+            window.addEventListener('focus', scheduleNativeTrafficLightAnchorUpdate)
+            document.addEventListener('visibilitychange', scheduleNativeTrafficLightAnchorUpdate)
+            window.visualViewport?.addEventListener(
+                'resize',
+                scheduleNativeTrafficLightAnchorUpdate,
+            )
+            window.visualViewport?.addEventListener(
+                'scroll',
+                scheduleNativeTrafficLightAnchorUpdate,
+            )
+        }
+        scheduleNativeTrafficLightAnchorUpdate()
+    },
+    { flush: 'post' },
+)
 const updateAnnouncementModal = ref()
 const closeChoiceModal = ref<InstanceType<typeof NewModal>>()
 const backupExitModal = ref<InstanceType<typeof NewModal>>()
@@ -1642,6 +1667,7 @@ async function setupApp(directoryMoveWarning?: DirectoryMoveWarning | null) {
     if (defaultPageRoute && defaultPageRoute !== '/') await router.push(defaultPageRoute)
 
     os.value = await getOS()
+    document.documentElement.classList.add(os.value === 'MacOS' ? 'mac' : 'windows')
     const dev = await isDev()
     isDevEnvironment.value = dev
     pendingUpdateAnnouncementVersion.value = pending_update_toast_for_version
@@ -1788,13 +1814,6 @@ async function setupApp(directoryMoveWarning?: DirectoryMoveWarning | null) {
 
     stopNativeEditMenu?.()
     stopNativeEditMenu = installNativeEditMenuBoundary(!dev)
-
-    const osType = await getOsType()
-    if (osType === 'macos') {
-        document.getElementsByTagName('html')[0].classList.add('mac')
-    } else {
-        document.getElementsByTagName('html')[0].classList.add('windows')
-    }
 
     await drop_classify_progress_listener((payload: DropClassifyProgressPayload) => {
         if (dropProcessingNotificationId.value === null) return
@@ -3742,6 +3761,7 @@ provideAppUpdateDownloadProgress(appUpdateDownload)
 
     <OobeHost
         v-if="stateInitialized && oobeVisible"
+        ref="oobeHost"
         :steps="oobe.steps.value"
         @complete="oobe.complete"
         @finish="finishOobe"

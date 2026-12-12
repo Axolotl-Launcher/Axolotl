@@ -265,6 +265,26 @@ function heading() {
     return document.querySelector('.oobe-root h1')?.textContent?.trim()
 }
 
+it('reserves the macOS window controls inside the exposed OOBE titlebar', async () => {
+    const documentRoot = document.documentElement
+    const pagePadding = getComputedStyle(documentRoot).paddingLeft
+    const { wrapper } = await render()
+    documentRoot.classList.add('mac')
+    try {
+        const header = wrapper.get('header.oobe-titlebar').element
+        expect(wrapper.getComponent(OobeHost).vm.titlebarAnchor).toBe(header)
+        const rootFontSize = Number.parseFloat(getComputedStyle(documentRoot).fontSize)
+        for (const theme of ['dark', 'light'] as const) {
+            applyTheme(theme)
+            expect(getComputedStyle(documentRoot).paddingLeft).toBe(pagePadding)
+            expect(getComputedStyle(header).paddingLeft).toBe(`${rootFontSize * 5}px`)
+            expect(header.getBoundingClientRect().left).toBe(0)
+        }
+    } finally {
+        documentRoot.classList.remove('mac')
+    }
+})
+
 function button(label: string) {
     return Array.from(document.querySelectorAll<HTMLButtonElement>('.oobe-root button')).find(
         (element) => element.textContent?.trim() === label,

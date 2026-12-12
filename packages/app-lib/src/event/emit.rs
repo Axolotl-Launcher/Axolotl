@@ -182,6 +182,7 @@ pub async fn emit_warning(message: &str) -> crate::Result<()> {
                     instance_id: None,
                     instance_name: None,
                     java_version: None,
+                    java_issue: None,
                 },
             )
             .map_err(EventError::from)?;
@@ -190,10 +191,11 @@ pub async fn emit_warning(message: &str) -> crate::Result<()> {
     Ok(())
 }
 
-pub async fn emit_missing_java_warning(
+pub(crate) async fn emit_missing_java_warning(
     instance_id: &str,
     instance_name: &str,
     java_version: u32,
+    reason: Option<crate::api::jre::JavaUnavailableReason>,
 ) -> crate::Result<()> {
     let message = format!(
         "Installing {instance_name} was canceled because Java {java_version} was not found. Install or configure Java {java_version} and try again."
@@ -211,13 +213,14 @@ pub async fn emit_missing_java_warning(
                     instance_id: Some(instance_id.to_string()),
                     instance_name: Some(instance_name.to_string()),
                     java_version: Some(java_version),
+                    java_issue: reason,
                 },
             )
             .map_err(EventError::from)?;
     }
     #[cfg(not(feature = "tauri"))]
     let _ = instance_id;
-    tracing::warn!("{message}");
+    tracing::warn!(?reason, "{message}");
     Ok(())
 }
 
@@ -239,6 +242,7 @@ pub async fn emit_minecraft_crash_warning(
                     instance_id: Some(instance_id.to_string()),
                     instance_name: Some(instance_name.to_string()),
                     java_version: None,
+                    java_issue: None,
                 },
             )
             .map_err(EventError::from)?;

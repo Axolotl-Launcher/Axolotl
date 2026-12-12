@@ -215,6 +215,8 @@ pub struct WarningPayload {
     pub instance_name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub java_version: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) java_issue: Option<crate::api::jre::JavaUnavailableReason>,
 }
 
 #[derive(Serialize, Clone)]

@@ -865,13 +865,7 @@ fn java_version_from_legacy_output(
     banner: &str,
     internal: &str,
 ) -> Option<JavaVersion> {
-    let version = banner.lines().find_map(|line| {
-        let line = line.trim();
-        let quoted = line
-            .strip_prefix("java version \"")
-            .or_else(|| line.strip_prefix("openjdk version \""))?;
-        extract_java_version(quoted.split_once('"')?.0).ok()
-    })?;
+    let version = java_major_from_banner(banner)?;
     let platform = internal.split_once(" for ")?.1.split_whitespace().next()?;
     let architecture = normalize_release_arch(platform.split_once('-')?.1)?;
     Some(JavaVersion {
@@ -880,6 +874,16 @@ fn java_version_from_legacy_output(
         version: version.to_string(),
         architecture,
         distribution: None,
+    })
+}
+
+fn java_major_from_banner(banner: &str) -> Option<u32> {
+    banner.lines().find_map(|line| {
+        let line = line.trim();
+        let quoted = line
+            .strip_prefix("java version \"")
+            .or_else(|| line.strip_prefix("openjdk version \""))?;
+        extract_java_version(quoted.split_once('"')?.0).ok()
     })
 }
 
@@ -901,6 +905,39 @@ fn java_probe_command(java: &Path) -> Result<std::process::Command, JREError> {
         command
     };
     Ok(command)
+}
+
+/// A `release` file identifies a runtime even when the executable cannot start.
+pub(crate) async fn verify_java_executable(
+    java: &JavaVersion,
+) -> crate::Result<()> {
+    let path = Path::new(&java.path);
+    let mut command = tokio::process::Command::from(java_probe_command(path)?);
+    command.arg("-version").kill_on_drop(true);
+    let output = tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        command.output(),
+    )
+    .await
+    .map_err(|_| JREError::JavaCheckTimedOut(path.to_path_buf()))?
+    .map_err(JREError::from)?;
+    if !output.status.success() {
+        return Err(JREError::FailedJavaCheck(path.to_path_buf()).into());
+    }
+    let actual =
+        java_major_from_banner(&String::from_utf8_lossy(&output.stderr))
+            .or_else(|| {
+                java_major_from_banner(&String::from_utf8_lossy(&output.stdout))
+            });
+    if let Some(actual) = actual
+        && actual != java.parsed_version
+    {
+        return Err(crate::ErrorKind::InputError(format!(
+            "Java at {} reports major version {actual}, but its metadata reports {}",
+            path.display(), java.parsed_version
+        )).into());
+    }
+    Ok(())
 }
 
 /// Reads a Java installation's `release` file (present in Java 8+ distributions
@@ -980,6 +1017,9 @@ pub enum JREError {
     #[error("Could not check Java version at path {0}")]
     FailedJavaCheck(PathBuf),
 
+    #[error("Timed out checking Java at {0}")]
+    JavaCheckTimedOut(PathBuf),
+
     #[error("Invalid JRE version string: {0}")]
     InvalidJREVersion(String),
 
@@ -1003,6 +1043,24 @@ mod tests {
     fn make_java_bin(dir: &Path) {
         std::fs::create_dir_all(dir).unwrap();
         std::fs::write(dir.join(JAVA_BIN), b"").unwrap();
+    }
+
+    #[tokio::test]
+    async fn java_release_metadata_alone_does_not_pass_the_executable_check() {
+        let home = tempfile::tempdir().unwrap();
+        let bin = home.path().join("bin");
+        make_java_bin(&bin);
+        #[cfg(windows)]
+        std::fs::write(bin.join("java.exe"), b"invalid executable").unwrap();
+        std::fs::write(
+            home.path().join("release"),
+            b"JAVA_VERSION=\"25.0.1\"\nOS_ARCH=\"amd64\"\n",
+        )
+        .unwrap();
+
+        let java = check_java_at_filepath(&bin.join(JAVA_BIN)).await.unwrap();
+        assert_eq!(java.parsed_version, 25);
+        assert!(verify_java_executable(&java).await.is_err());
     }
 
     #[test]

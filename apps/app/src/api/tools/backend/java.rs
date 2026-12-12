@@ -101,7 +101,7 @@ pub(super) async fn execute(command: Command) -> Result<Value, ToolError> {
             let valid = tokio::task::spawn_blocking(move || {
                 runtime.block_on(theseus::jre::test_jre(
                     path.into(),
-                    major_version,
+                    Some(major_version),
                 ))
             })
             .await

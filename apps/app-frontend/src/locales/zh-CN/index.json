@@ -3476,8 +3476,20 @@
   "app.install.missing-java.open-settings": {
     "message": "前往 Java 设置"
   },
+  "app.install.missing-java.storage-unapproved": {
+    "message": "已找到 Java {version}，但它所在的存储设备需要确认。请在 Java 设置中选择此安装并确认设备。"
+  },
+  "app.install.missing-java.storage-unavailable": {
+    "message": "无法验证 Java {version} 所在的存储设备。请检查磁盘，或在 Java 设置中选择其他安装。"
+  },
   "app.install.missing-java.title": {
     "message": "安装此实例需要 Java {version}"
+  },
+  "app.install.missing-java.unusable": {
+    "message": "配置的 Java 可执行文件已丢失或无法启动。请在 Java 设置中选择可用的 Java {version}。"
+  },
+  "app.install.missing-java.wrong-major": {
+    "message": "配置的 Java 版本不匹配。请在 Java 设置中选择 Java {version}。"
   },
   "app.install.phase.applying-content": {
     "message": "正在应用内容"

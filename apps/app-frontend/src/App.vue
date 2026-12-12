@@ -261,6 +261,7 @@ interface WarningPayload {
     message: string
     kind: string
     java_version?: number
+    java_issue?: Parameters<InstanceType<typeof MissingJavaModal>['show']>[1]
     instance_id?: string
     instance_name?: string
 }
@@ -1730,7 +1731,8 @@ async function setupApp(directoryMoveWarning?: DirectoryMoveWarning | null) {
         }
 
         if (e.kind === 'missing_java') {
-            if (e.java_version !== undefined) missingJavaModal.value?.show(e.java_version)
+            if (e.java_version !== undefined)
+                missingJavaModal.value?.show(e.java_version, e.java_issue)
             return
         }
 

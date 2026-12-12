@@ -1475,10 +1475,12 @@ async fn install_minecraft_with_local_source(
         (std::path::PathBuf::from(discovered.path), true)
     } else {
         // Cancel the job itself so parallel modpack downloads stop as well.
+        let reason = crate::api::jre::unavailable_java_reason(key).await?;
         let warning = crate::event::emit::emit_missing_java_warning(
             &instance.id,
             &instance.name,
             key,
+            reason,
         )
         .await;
         if let Some(reporter) = &reporter {
@@ -1510,6 +1512,7 @@ async fn install_minecraft_with_local_source(
                 .await?;
         }
         let java_version = crate::api::jre::check_jre(java_path).await?;
+        crate::util::jre::verify_java_executable(&java_version).await?;
         validate_loader_java_version(&version_info, &java_version)?;
 
         if set_java {

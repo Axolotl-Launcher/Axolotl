@@ -2,54 +2,56 @@
 // SPDX-FileCopyrightText: 2026 Axolotl Team
 // SPDX-License-Identifier: GPL-3.0-only
 
-import { ref } from 'vue'
+import { onScopeDispose, ref } from 'vue'
 
 import { trackEvent } from '@/helpers/analytics'
-import { get_jre, test_jre } from '@/helpers/jre.js'
+import { test_jre } from '@/helpers/jre.js'
 
 export default function useJavaTest() {
     const testingJava = ref(false)
     const javaTestResult = ref<boolean | null>(null)
     let testDebounceTimer: ReturnType<typeof setTimeout> | null = null
+    let generation = 0
 
-    async function runJavaTest(path: string, version: number | null, track = true) {
-        if (testDebounceTimer) {
-            clearTimeout(testDebounceTimer)
-            testDebounceTimer = null
-        }
-        if (!path) {
-            javaTestResult.value = null
-            return
-        }
-        testingJava.value = true
+    function reset(path: string) {
+        if (testDebounceTimer !== null) clearTimeout(testDebounceTimer)
+        testDebounceTimer = null
+        javaTestResult.value = null
+        testingJava.value = Boolean(path)
+        return ++generation
+    }
+
+    async function runJavaTest(id: number, path: string, version: number | null, track: boolean) {
+        let success: boolean
         try {
-            if (version == null) {
-                javaTestResult.value = !!(await get_jre(path))
-            } else {
-                javaTestResult.value = await test_jre(path, version)
-            }
+            success = await test_jre(path, version)
         } catch {
-            javaTestResult.value = false
+            success = false
         }
+        if (id !== generation) return
+        javaTestResult.value = success
         testingJava.value = false
 
         if (track) {
-            trackEvent('JavaTest', { path, success: javaTestResult.value ?? false })
+            trackEvent('JavaTest', { path, success })
         }
     }
 
     function testJavaInstallationDebounced(path: string, version: number | null, delay = 600) {
-        if (testDebounceTimer) clearTimeout(testDebounceTimer)
-        if (!path) {
-            javaTestResult.value = null
-            return
-        }
-        testDebounceTimer = setTimeout(() => runJavaTest(path, version, false), delay)
+        const id = reset(path)
+        if (!path) return
+        testDebounceTimer = setTimeout(() => {
+            testDebounceTimer = null
+            void runJavaTest(id, path, version, false)
+        }, delay)
     }
 
     async function testJavaInstallation(path: string, version: number | null, track = false) {
-        await runJavaTest(path, version, track)
+        const id = reset(path)
+        if (path) await runJavaTest(id, path, version, track)
     }
+
+    onScopeDispose(() => reset(''))
 
     return {
         testingJava,

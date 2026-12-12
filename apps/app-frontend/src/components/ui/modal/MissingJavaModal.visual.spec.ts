@@ -82,6 +82,17 @@ it.each([
             }
 
             const dialog = document.querySelector('[role="dialog"]') as HTMLElement
+            wrapper.vm.show(25, 'storage_unapproved')
+            await nextTick()
+            const approvalBody = new IntlMessageFormat(
+                messages['app.install.missing-java.storage-unapproved'].message,
+                locale,
+            ).format({ version: 25 })
+            expect(dialog.textContent).toContain(approvalBody)
+            wrapper.vm.show(25)
+            await nextTick()
+            expect(dialog.textContent).not.toContain(approvalBody)
+
             const settingsButton = Array.from(dialog.querySelectorAll('button')).find((button) =>
                 button.textContent?.includes(
                     messages['app.install.missing-java.open-settings'].message,

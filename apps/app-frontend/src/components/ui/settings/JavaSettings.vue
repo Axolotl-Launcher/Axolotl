@@ -154,6 +154,7 @@ const showDeepScanConfirm = ref(false)
 const downloadJavaModal = ref(null)
 const installedJavaModal = ref(null)
 const defaultSaveQueues = shallowReactive(new Map())
+let defaultsRevision = 0
 
 const currentPlatform = await platform()
 const supportsHighPerformanceMode = ['windows', 'linux'].includes(currentPlatform)
@@ -223,8 +224,9 @@ watch(
 )
 
 async function reloadDefaults() {
+    const revision = ++defaultsRevision
     const defaults = await get_java_default_versions().catch(handleError)
-    if (!defaults) return
+    if (!defaults || revision !== defaultsRevision) return
 
     javaDefaults.value = Object.fromEntries(
         defaults.map((javaVersion) => [javaVersion.parsed_version, javaVersion]),
@@ -236,34 +238,23 @@ await reloadDefaults()
 async function persistDefault(majorVersion, javaVersion) {
     const path = javaVersion?.path?.trim()
     if (!path) {
-        const removed = await remove_java_default_version(majorVersion)
-            .then(() => true)
-            .catch((error) => {
-                handleError(error)
-                return false
-            })
-        if (removed) {
-            javaDefaults.value[majorVersion] = undefined
-        } else {
-            await reloadDefaults()
-        }
+        await remove_java_default_version(majorVersion)
+        defaultsRevision++
+        javaDefaults.value[majorVersion] = undefined
         return
     }
 
-    const validated = await set_java_default_version(majorVersion, path).catch((error) => {
-        handleError(error)
-        return null
-    })
-    if (validated) {
-        javaDefaults.value[majorVersion] = validated
-    } else {
-        await reloadDefaults()
-    }
+    const saved = await set_java_default_version(majorVersion, path)
+    defaultsRevision++
+    javaDefaults.value[majorVersion] = saved
+    return saved
 }
 
 function saveDefault(majorVersion, javaVersion) {
     const previous = defaultSaveQueues.get(majorVersion) ?? Promise.resolve()
-    const operation = previous.then(() => persistDefault(majorVersion, javaVersion))
+    const operation = previous
+        .catch(() => undefined)
+        .then(() => persistDefault(majorVersion, javaVersion))
     defaultSaveQueues.set(majorVersion, operation)
 
     return operation.finally(() => {
@@ -349,9 +340,10 @@ async function onJavaDownloaded(job) {
             <div class="flex flex-col items-start gap-3 p-4">
                 <JavaSelector
                     :id="`java-selector-${javaVersion}`"
-                    v-model="javaDefaults[javaVersion]"
+                    :model-value="javaDefaults[javaVersion]"
                     :version="javaVersion"
-                    @commit="saveDefault(javaVersion, $event)"
+                    :disabled="defaultSaveQueues.has(javaVersion)"
+                    :save-selection="(runtime) => saveDefault(javaVersion, runtime)"
                 />
                 <Button
                     v-if="javaDefaults[javaVersion]?.path"
@@ -359,7 +351,7 @@ async function onJavaDownloaded(job) {
                     type="outlined"
                     native-type="button"
                     :disabled="defaultSaveQueues.has(javaVersion)"
-                    @click="saveDefault(javaVersion, null)"
+                    @click="saveDefault(javaVersion, null).catch(handleError)"
                 >
                     {{ formatMessage(messages.resetJavaLocation) }}
                 </Button>

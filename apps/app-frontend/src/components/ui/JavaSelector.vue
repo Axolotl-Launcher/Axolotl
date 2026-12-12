@@ -21,20 +21,16 @@
                         draftPath = val
                     }
                 "
-                @focusout="commitSelection({ ...props.modelValue, path: draftPath })"
+                @focusout="commitDraft"
             />
             <IconButton
                 :label="formatMessage(messages.testInstallation)"
-                :type="!hoveringTest && !testingJava ? 'colored-text' : 'base'"
-                :color="
-                    !hoveringTest && !testingJava
-                        ? testingJavaSuccess === true
-                            ? 'green'
-                            : 'red'
-                        : undefined
-                "
+                :type="testColor ? 'colored-text' : 'base'"
+                :color="testColor"
                 class="!shadow-none"
-                :disabled="testingJava || props.disabled || selectingJava"
+                :disabled="
+                    !props.modelValue?.path || testingJava || props.disabled || selectingJava
+                "
                 @click="runTest(props.modelValue?.path)"
                 @mouseenter="!props.disabled && (hoveringTest = true)"
                 @mouseleave="hoveringTest = false"
@@ -45,7 +41,7 @@
                     class="h-4 w-4"
                 />
                 <XCircleIcon
-                    v-else-if="testingJavaSuccess !== true && !hoveringTest"
+                    v-else-if="testingJavaSuccess === false && !hoveringTest"
                     class="h-4 w-4"
                 />
                 <RefreshCwIcon v-else-if="!props.disabled" class="h-4 w-4" />
@@ -118,7 +114,7 @@ import JavaDetectionModal from '@/components/ui/JavaDetectionModal.vue'
 import useJavaTest from '@/composables/useJavaTest'
 import { trackEvent } from '@/helpers/analytics'
 import { confirmJavaSelection } from '@/helpers/java-selection'
-import { auto_install_java, find_filtered_jres, get_jre } from '@/helpers/jre.js'
+import { auto_install_java, find_filtered_jres } from '@/helpers/jre.js'
 
 const { handleError } = injectNotificationManager()
 const { formatMessage } = useVIntl()
@@ -160,6 +156,10 @@ const props = defineProps({
             version: '',
         }),
     },
+    saveSelection: {
+        type: Function,
+        default: null,
+    },
     disabled: {
         type: Boolean,
         required: false,
@@ -195,6 +195,11 @@ const draftPath = ref(props.modelValue?.path ?? '')
 const selectingJava = ref(false)
 const hoveringTest = ref(false)
 const testVersion = computed(() => (props.selectAllVersions ? null : props.version))
+const testColor = computed(() => {
+    if (hoveringTest.value || testingJava.value || testingJavaSuccess.value === null)
+        return undefined
+    return testingJavaSuccess.value ? 'green' : 'red'
+})
 const recommendedInstalled = computed(() => {
     if (props.version == null) return false
     if (props.selectAllVersions) return recommendedJavaTest.javaTestResult.value === true
@@ -203,10 +208,18 @@ const recommendedInstalled = computed(() => {
 let hasInitialized = false
 
 async function runTest(path) {
-    await testJavaInstallation(path, testVersion.value, true)
-    if (props.version != null) {
-        await recommendedJavaTest.testJavaInstallation(path, props.version, false)
-    }
+    await Promise.all([
+        testJavaInstallation(path, testVersion.value, true),
+        recommendedJavaTest.testJavaInstallation(
+            props.version && props.selectAllVersions ? path : '',
+            props.version,
+        ),
+    ])
+}
+
+function commitDraft() {
+    const path = draftPath.value.trim()
+    if (path !== (props.modelValue?.path ?? '')) void commitSelection({ path })
 }
 
 async function commitSelection(javaVersion) {
@@ -228,6 +241,11 @@ async function commitSelection(javaVersion) {
             draftPath.value = props.modelValue?.path ?? ''
             return
         }
+        if (props.saveSelection) {
+            const saved = await props.saveSelection(selected)
+            draftPath.value = saved?.path ?? ''
+            return
+        }
         draftPath.value = selected.path ?? ''
         emit('update:modelValue', selected)
         emit('commit', selected)
@@ -240,22 +258,23 @@ async function commitSelection(javaVersion) {
 }
 
 watch(
-    [() => props.modelValue?.path, () => props.version, () => props.selectAllVersions],
-    ([newPath]) => {
-        draftPath.value = newPath ?? ''
-        if (newPath) {
-            if (!hasInitialized) {
-                testJavaInstallation(newPath, testVersion.value, false)
-                if (props.version != null) {
-                    recommendedJavaTest.testJavaInstallation(newPath, props.version, false)
-                }
-                hasInitialized = true
-            } else {
-                testJavaInstallationDebounced(newPath, testVersion.value)
-                if (props.version != null) {
-                    recommendedJavaTest.testJavaInstallationDebounced(newPath, props.version)
-                }
-            }
+    [
+        () => props.modelValue,
+        () => props.modelValue?.path,
+        () => props.version,
+        () => props.selectAllVersions,
+    ],
+    ([, newPath]) => {
+        const path = newPath ?? ''
+        const recommendedPath = props.version && props.selectAllVersions ? path : ''
+        draftPath.value = path
+        if (hasInitialized) {
+            testJavaInstallationDebounced(path, testVersion.value)
+            recommendedJavaTest.testJavaInstallationDebounced(recommendedPath, props.version)
+        } else {
+            testJavaInstallation(path, testVersion.value)
+            recommendedJavaTest.testJavaInstallation(recommendedPath, props.version)
+            hasInitialized = Boolean(path)
         }
     },
     { immediate: true },
@@ -265,21 +284,11 @@ async function handleJavaFileInput() {
     const filePath = await open()
 
     if (filePath) {
-        let result = await get_jre(filePath.path ?? filePath).catch(handleError)
-        if (!result) {
-            result = {
-                path: filePath.path ?? filePath,
-                version: props.version?.toString() ?? '',
-                parsed_version: props.version ?? 0,
-                architecture: 'x86',
-            }
-        }
-
         trackEvent('JavaManualSelect', {
             version: props.version,
         })
 
-        await commitSelection(result)
+        await commitSelection({ path: filePath.path ?? filePath })
     }
 }
 
@@ -302,19 +311,8 @@ async function reinstallJava() {
         const path = await auto_install_java(props.version).catch(handleError)
         if (!path) return
 
-        let result = await get_jre(path).catch(handleError)
-        if (!result) {
-            result = {
-                path: path,
-                version: props.version?.toString() ?? '',
-                parsed_version: props.version ?? 0,
-                architecture: 'x86',
-            }
-        }
-
         trackEvent('JavaReInstall', { path: path, version: props.version })
-        await commitSelection(result)
-        runTest(result.path)
+        await commitSelection({ path })
     } finally {
         installingJava.value = false
     }

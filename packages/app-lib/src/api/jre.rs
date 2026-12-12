@@ -31,7 +31,6 @@ use sysinfo::{MemoryRefreshKind, RefreshKind};
 use crate::state::documents;
 use crate::util::io;
 use crate::util::java_storage::{self, JavaStorage, StorageKind};
-use crate::util::jre::extract_java_version;
 use crate::{
     LoadingBarType, State,
     util::jre::{self},
@@ -49,6 +48,15 @@ pub struct JavaSelectionInfo {
     pub runtime: JavaVersion,
     pub storage: JavaStorage,
     pub requires_confirmation: bool,
+}
+
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum JavaUnavailableReason {
+    Unusable,
+    WrongMajor,
+    StorageUnapproved,
+    StorageUnavailable,
 }
 
 pub async fn get_java_selection_info(
@@ -339,6 +347,7 @@ pub async fn set_java_default_version(
         .into());
     }
     ensure_java_storage_approved(&java_version).await?;
+    jre::verify_java_executable(&java_version).await?;
 
     let state = State::get().await?;
     java_version
@@ -712,6 +721,21 @@ pub async fn find_java_for_version(
         }
     }
 
+    // Registrations outlive the derived cache, including a runtime the user
+    // installed or approved during this process.
+    let registered = JavaVersion::get_all(&documents)
+        .await?
+        .into_iter()
+        .filter(|java| java.parsed_version == major_version)
+        .collect();
+    if let Some(java) = automatic_candidates(&state, registered, major_version)
+        .await?
+        .into_iter()
+        .find(|java| java.parsed_version == major_version)
+    {
+        return Ok(Some(java));
+    }
+
     if let Some(java) = find_cached_java(major_version).await? {
         return Ok(Some(java));
     }
@@ -739,6 +763,42 @@ pub async fn find_java_for_version(
         },
     )
     .await
+}
+
+pub(crate) async fn unavailable_java_reason(
+    major: u32,
+) -> crate::Result<Option<JavaUnavailableReason>> {
+    let state = State::get().await?;
+    let document =
+        documents::java::read(&documents::Documents::new(&state)).await?;
+    let path = document
+        .defaults
+        .iter()
+        .find(|default| default.major_version == major)
+        .map(|default| &default.path)
+        .or_else(|| {
+            document
+                .runtimes
+                .iter()
+                .find(|runtime| runtime.major_version == major)
+                .map(|runtime| &runtime.path)
+        });
+    let Some(path) = path else { return Ok(None) };
+    let java = match check_jre(PathBuf::from(path)).await {
+        Ok(java) => java,
+        Err(_) => return Ok(Some(JavaUnavailableReason::Unusable)),
+    };
+    if java.parsed_version != major {
+        return Ok(Some(JavaUnavailableReason::WrongMajor));
+    }
+    let storage = match java_storage::inspect(Path::new(&java.path)).await {
+        Ok(storage) => storage,
+        Err(_) => return Ok(Some(JavaUnavailableReason::StorageUnavailable)),
+    };
+    if !storage_approved(&java.path, &storage, &document) {
+        return Ok(Some(JavaUnavailableReason::StorageUnapproved));
+    }
+    Ok(None)
 }
 
 async fn find_java_after_cache_miss<Cache, Cached, Scan, Scanned>(
@@ -1297,6 +1357,7 @@ async fn validate_installed_java(
         ))
         .into());
     }
+    jre::verify_java_executable(&java).await?;
     register_installed_java(&java).await?;
     if let Some(loading_bar) = loading_bar {
         emit_loading(loading_bar, 10.0, Some("Done installing java"))?;
@@ -1852,21 +1913,25 @@ pub async fn check_jre(path: PathBuf) -> crate::Result<JavaVersion> {
 // Test JRE at a given path
 pub async fn test_jre(
     path: PathBuf,
-    major_version: u32,
+    major_version: Option<u32>,
 ) -> crate::Result<bool> {
-    let jre = match jre::check_java_at_filepath(&path).await {
-        Ok(jre) => jre,
-        Err(e) => {
-            tracing::warn!("Invalid Java at {}: {e}", path.display());
+    let result = async {
+        let java = jre::check_java_at_filepath(&path).await?;
+        if major_version.is_some_and(|major| java.parsed_version != major) {
             return Ok(false);
         }
-    };
-    let version = extract_java_version(&jre.version)?;
-    tracing::info!(
-        "Expected Java version {major_version}, and found {version} at {}",
-        path.display()
-    );
-    Ok(version == major_version)
+        ensure_java_storage_approved(&java).await?;
+        jre::verify_java_executable(&java).await?;
+        Ok::<_, crate::Error>(true)
+    }
+    .await;
+    match result {
+        Ok(usable) => Ok(usable),
+        Err(error) => {
+            tracing::warn!(%error, path = %path.display(), "Java is unavailable");
+            Ok(false)
+        }
+    }
 }
 
 // ── JetBrains JDK feed download / parse ─────────────────────────────────────
@@ -2263,6 +2328,7 @@ async fn download_java_from_feed_inner(
     .await?;
 
     let result = check_jre(executable).await?;
+    jre::verify_java_executable(&result).await?;
     register_installed_java(&result).await?;
 
     // Complete the remaining 10 % of the bar
@@ -2276,13 +2342,17 @@ async fn download_java_from_feed_inner(
 async fn register_installed_java(java: &JavaVersion) -> crate::Result<()> {
     let state = State::get().await?;
     let documents = documents::Documents::new(&state);
-    if ensure_java_storage_approved(java).await.is_ok() {
-        java.upsert_as_default(&documents).await?;
-    } else {
-        java.upsert(&documents).await?;
+    match ensure_java_storage_approved(java).await {
+        Ok(()) => java.upsert_as_default(&documents).await?,
+        Err(error) => {
+            tracing::warn!(%error, "Installed Java could not be selected as the default");
+            java.upsert(&documents).await?;
+        }
     }
-    if let Some(discovered) = DiscoveredJava::from_java(java.clone()) {
-        discovered.upsert(&state.derived).await?;
+    if let Some(discovered) = DiscoveredJava::from_java(java.clone())
+        && let Err(error) = discovered.upsert(&state.derived).await
+    {
+        tracing::warn!(%error, "Could not cache the registered Java runtime");
     }
     Ok(())
 }

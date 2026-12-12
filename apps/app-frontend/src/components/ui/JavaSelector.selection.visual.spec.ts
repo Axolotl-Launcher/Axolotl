@@ -46,14 +46,39 @@ vi.mock('@modrinth/ui', () => ({
 const wrappers: ReturnType<typeof mount>[] = []
 beforeEach(() => vi.resetAllMocks())
 afterEach(() => wrappers.splice(0).forEach((wrapper) => wrapper.unmount()))
-function mounted() {
+function mounted(props: Partial<InstanceType<typeof JavaSelector>['$props']> = {}) {
     const wrapper = mount(JavaSelector, {
-        props: { modelValue: { path: 'C:/local/javaw.exe' } },
+        props: { modelValue: { path: 'C:/local/javaw.exe' }, ...props },
         global: { directives: { tooltip: {} } },
     })
     wrappers.push(wrapper)
     return wrapper
 }
+
+it('does not publish an uncommitted default and restores the current path when saving fails', async () => {
+    let fail!: (error: Error) => void
+    const saveSelection = vi.fn(
+        () =>
+            new Promise((_, reject) => {
+                fail = reject
+            }),
+    )
+    const wrapper = mounted({ saveSelection })
+    const runtime = { path: 'C:/new/javaw.exe' }
+    selection.confirm.mockResolvedValue(runtime)
+    await wrapper.get('input').setValue(runtime.path)
+    await wrapper.get('input').trigger('focusout')
+    await flushPromises()
+    expect(saveSelection).toHaveBeenCalledWith(runtime)
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    expect(wrapper.get('input').attributes('disabled')).toBeDefined()
+    fail(new Error('default could not be saved'))
+    await flushPromises()
+    expect((wrapper.get('input').element as HTMLInputElement).value).toBe('C:/local/javaw.exe')
+    expect(selection.error).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'default could not be saved' }),
+    )
+})
 
 it('keeps an edited path uncommitted until the external selection is approved', async () => {
     let finish!: (runtime: { path: string }) => void

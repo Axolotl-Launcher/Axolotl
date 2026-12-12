@@ -3476,8 +3476,20 @@
   "app.install.missing-java.open-settings": {
     "message": "Open Java settings"
   },
+  "app.install.missing-java.storage-unapproved": {
+    "message": "Java {version} was found on a storage device that needs your confirmation. Select it in Java settings to confirm the device."
+  },
+  "app.install.missing-java.storage-unavailable": {
+    "message": "The storage device for Java {version} could not be verified. Check the drive or choose another installation in Java settings."
+  },
   "app.install.missing-java.title": {
     "message": "Java {version} is needed to install this instance"
+  },
+  "app.install.missing-java.unusable": {
+    "message": "The configured Java executable is missing or cannot be started. Choose a working Java {version} in Java settings."
+  },
+  "app.install.missing-java.wrong-major": {
+    "message": "The configured Java reports a different version. Choose a Java {version} installation in Java settings."
   },
   "app.install.phase.applying-content": {
     "message": "Applying content"

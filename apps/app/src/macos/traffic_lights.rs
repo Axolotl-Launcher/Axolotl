@@ -16,12 +16,17 @@ use objc2::{
 };
 use objc2_app_kit::{
     NSButton, NSView, NSViewFrameDidChangeNotification, NSWindow,
-    NSWindowButton, NSWindowDidChangeBackingPropertiesNotification,
+    NSWindowButton, NSWindowDidBecomeKeyNotification,
+    NSWindowDidBecomeMainNotification,
+    NSWindowDidChangeBackingPropertiesNotification,
+    NSWindowDidChangeOcclusionStateNotification,
     NSWindowDidChangeScreenNotification, NSWindowDidEndLiveResizeNotification,
     NSWindowDidEnterFullScreenNotification,
-    NSWindowDidExitFullScreenNotification, NSWindowDidMoveNotification,
-    NSWindowDidResizeNotification, NSWindowDidUpdateNotification,
-    NSWindowWillCloseNotification,
+    NSWindowDidExitFullScreenNotification, NSWindowDidExposeNotification,
+    NSWindowDidMoveNotification, NSWindowDidResizeNotification,
+    NSWindowDidUpdateNotification, NSWindowWillCloseNotification,
+    NSWindowWillEnterFullScreenNotification,
+    NSWindowWillExitFullScreenNotification,
 };
 use objc2_foundation::{
     NSArray, NSNotification, NSNotificationCenter, NSObjectProtocol,
@@ -85,6 +90,8 @@ struct TrafficLightController {
     webview: RefCell<Retained<NSView>>,
     anchor: Cell<Option<DomAnchorRect>>,
     scheduled: Cell<bool>,
+    retry_passes: Cell<u8>,
+    needs_reposition: Cell<bool>,
     repositioning: Cell<bool>,
     closed: Cell<bool>,
     window_observers: RefCell<Vec<ObserverToken>>,
@@ -103,6 +110,8 @@ impl TrafficLightController {
             webview: RefCell::new(webview),
             anchor: Cell::new(None),
             scheduled: Cell::new(false),
+            retry_passes: Cell::new(0),
+            needs_reposition: Cell::new(false),
             repositioning: Cell::new(false),
             closed: Cell::new(false),
             window_observers: RefCell::new(Vec::new()),
@@ -115,24 +124,33 @@ impl TrafficLightController {
     fn install_window_observers(self: &Rc<Self>) {
         let notification_names = unsafe {
             [
-                NSWindowDidResizeNotification,
-                NSWindowDidEndLiveResizeNotification,
-                NSWindowDidMoveNotification,
-                NSWindowDidChangeScreenNotification,
-                NSWindowDidChangeBackingPropertiesNotification,
-                NSWindowDidEnterFullScreenNotification,
-                NSWindowDidExitFullScreenNotification,
-                NSWindowDidUpdateNotification,
+                (NSWindowDidResizeNotification, false),
+                (NSWindowDidEndLiveResizeNotification, false),
+                (NSWindowDidMoveNotification, false),
+                (NSWindowDidChangeScreenNotification, true),
+                (NSWindowDidChangeBackingPropertiesNotification, true),
+                (NSWindowDidEnterFullScreenNotification, true),
+                (NSWindowDidExitFullScreenNotification, true),
+                (NSWindowWillEnterFullScreenNotification, true),
+                (NSWindowWillExitFullScreenNotification, true),
+                (NSWindowDidBecomeKeyNotification, true),
+                (NSWindowDidBecomeMainNotification, true),
+                (NSWindowDidChangeOcclusionStateNotification, true),
+                (NSWindowDidExposeNotification, true),
+                (NSWindowDidUpdateNotification, false),
             ]
         };
-        for name in notification_names {
+        for (name, retry) in notification_names {
             let key = self.key;
             let block =
                 RcBlock::new(move |_notification: NonNull<NSNotification>| {
-                    with_controller(
-                        key,
-                        TrafficLightController::schedule_reposition,
-                    );
+                    with_controller(key, |controller| {
+                        if retry {
+                            controller.schedule_reposition_with_retries(4);
+                        } else {
+                            controller.schedule_reposition();
+                        }
+                    });
                 });
             let token = unsafe {
                 NSNotificationCenter::defaultCenter()
@@ -170,16 +188,36 @@ impl TrafficLightController {
     }
 
     fn schedule_reposition(self: &Rc<Self>) {
+        self.schedule_reposition_with_retries(0);
+    }
+
+    fn schedule_reposition_with_retries(self: &Rc<Self>, retries: u8) {
         assert_main_thread();
-        if self.closed.get() || self.scheduled.replace(true) {
+        if self.closed.get() {
+            return;
+        }
+        if self.repositioning.get() {
+            self.needs_reposition.set(true);
+        }
+        self.retry_passes.set(self.retry_passes.get().max(retries));
+        if self.scheduled.replace(true) {
             return;
         }
 
         let key = self.key;
         let block = RcBlock::new(move || {
             with_controller(key, |controller| {
-                controller.scheduled.set(false);
                 controller.reposition();
+                controller.scheduled.set(false);
+
+                let retry_passes = controller.retry_passes.replace(0);
+                if controller.needs_reposition.replace(false)
+                    || retry_passes > 0
+                {
+                    controller.schedule_reposition_with_retries(
+                        retry_passes.saturating_sub(1),
+                    );
+                }
             });
         });
         unsafe {
@@ -193,7 +231,11 @@ impl TrafficLightController {
         let Some(anchor) = self.anchor.get() else {
             return;
         };
-        if self.closed.get() || self.repositioning.replace(true) {
+        if self.closed.get() {
+            return;
+        }
+        if self.repositioning.replace(true) {
+            self.needs_reposition.set(true);
             return;
         }
 
@@ -341,7 +383,9 @@ impl TrafficLightController {
             let block =
                 RcBlock::new(move |_notification: NonNull<NSNotification>| {
                     with_controller(key, |controller| {
-                        if !controller.repositioning.get() {
+                        if controller.repositioning.get() {
+                            controller.needs_reposition.set(true);
+                        } else {
                             controller.schedule_reposition();
                         }
                     });

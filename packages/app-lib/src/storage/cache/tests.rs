@@ -25,6 +25,53 @@ fn cache_totals_include_previous_location_without_counting_shared_roots_twice()
 }
 
 #[test]
+fn missing_download_directory_preserves_database_failures_and_retained_size() {
+    let temp = tempfile::tempdir().unwrap();
+    let directories = DirectoryInfo {
+        settings_dir: temp.path().join("settings"),
+        config_dir: temp.path().join("data"),
+        app_identifier: "test".into(),
+    };
+    std::fs::create_dir(&directories.config_dir).unwrap();
+    let old_cache = directories.settings_dir.join("caches");
+    std::fs::create_dir_all(&old_cache).unwrap();
+    std::fs::write(old_cache.join("old-cache"), b"kept").unwrap();
+
+    let failures = vec![String::from("Resource cache: failed to compact")];
+    let result = clear_downloaded_files(
+        &directories,
+        &HashSet::new(),
+        4,
+        failures.clone(),
+    )
+    .unwrap();
+    assert_eq!(result.removed_bytes, 0);
+    assert_eq!(result.remaining_bytes, 4);
+    assert_eq!(result.failures, failures);
+}
+
+#[tokio::test]
+async fn resource_cache_accepts_path_aliases_but_rejects_another_file() {
+    let temp = tempfile::tempdir().unwrap();
+    let directories = DirectoryInfo {
+        settings_dir: dunce::canonicalize(temp.path()).unwrap(),
+        config_dir: temp.path().to_owned(),
+        app_identifier: "test".into(),
+    };
+    let expected = directories.resource_cache_db();
+    std::fs::create_dir_all(expected.parent().unwrap()).unwrap();
+    std::fs::write(&expected, b"cache").unwrap();
+    let native = fs::canonicalize(&expected).await.unwrap();
+    #[cfg(windows)]
+    assert_ne!(native, expected);
+    verify_resource_cache(&directories, &native).await.unwrap();
+
+    let other = temp.path().join("other.db");
+    std::fs::write(&other, b"cache").unwrap();
+    assert!(verify_resource_cache(&directories, &other).await.is_err());
+}
+
+#[test]
 fn download_cleanup_keeps_runtime_files_and_referenced_content() {
     let temp = tempfile::tempdir().unwrap();
     let digest = "a".repeat(128);
@@ -145,6 +192,15 @@ async fn cleanup_uses_attached_retention_and_preserves_future_references() {
         .unwrap();
     let references = retained_content(&directories, Some(&pool)).await.unwrap();
     assert!(references.contains(&digest));
+    let other = tempfile::tempdir().unwrap();
+    let other_pool = crate::state::store::databases::open(other.path())
+        .await
+        .unwrap();
+    let mismatch = retained_content(&directories, Some(&other_pool))
+        .await
+        .unwrap_err();
+    assert!(mismatch.to_string().contains("another storage directory"));
+    other_pool.close().await;
     sqlx::query("INSERT INTO storage.extension_records VALUES('future','reference','v9',x'00')").execute(&pool).await.unwrap();
     assert!(retained_content(&directories, Some(&pool)).await.is_err());
     let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM store_blobs")

@@ -20,6 +20,16 @@ fn invalid(message: impl Into<String>) -> crate::Error {
     crate::ErrorKind::InputError(message.into()).into()
 }
 
+async fn same_storage_path(left: &Path, right: &Path) -> crate::Result<bool> {
+    let left = fs::canonicalize(left)
+        .await
+        .map_err(|error| crate::util::io::IOError::with_path(error, left))?;
+    let right = fs::canonicalize(right)
+        .await
+        .map_err(|error| crate::util::io::IOError::with_path(error, right))?;
+    Ok(left == right)
+}
+
 async fn retained_content(
     directories: &DirectoryInfo,
     active: Option<&sqlx::SqlitePool>,
@@ -34,8 +44,11 @@ async fn retained_content(
                 "Opened database domains are required before clearing caches",
             )
         })?;
-        if pool.connect_options().get_filename()
-            != directories.databases_dir().join("system.db")
+        if !same_storage_path(
+            pool.connect_options().get_filename(),
+            &directories.databases_dir().join("system.db"),
+        )
+        .await?
         {
             return Err(invalid(
                 "The opened database belongs to another storage directory",
@@ -162,12 +175,13 @@ fn cache_bytes(
     Ok(bytes)
 }
 
-fn verify_resource_cache(
+async fn verify_resource_cache(
     directories: &DirectoryInfo,
     path: &Path,
-) -> std::io::Result<()> {
-    if path != directories.resource_cache_db() {
-        return Err(std::io::Error::other("Invalid resource cache path"));
+) -> crate::Result<()> {
+    let expected = directories.resource_cache_db();
+    if !same_storage_path(path, &expected).await? {
+        return Err(invalid("Invalid resource cache path"));
     }
     let settings = Dir::open_ambient_dir(
         &directories.settings_dir,
@@ -176,11 +190,7 @@ fn verify_resource_cache(
     let dir = settings.open_dir_nofollow("cache")?;
     let mut options = OpenOptions::new();
     options.read(true).follow(FollowSymlinks::No);
-    dir.open_with(
-        path.file_name()
-            .ok_or_else(|| std::io::Error::other("Invalid cache path"))?,
-        &options,
-    )?;
+    dir.open_with(crate::resources::cache::FILE_NAME, &options)?;
     Ok(())
 }
 
@@ -237,6 +247,27 @@ fn walk(
     Ok(bytes)
 }
 
+fn clear_downloaded_files(
+    directories: &DirectoryInfo,
+    retained: &HashSet<String>,
+    before: u64,
+    mut failures: Vec<String>,
+) -> std::io::Result<CacheCleanupResult> {
+    match cache_root(directories) {
+        Ok(root) => {
+            walk(&root, "", Some(retained), &mut failures)?;
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error),
+    }
+    let remaining_bytes = cache_bytes(directories, &mut failures)?;
+    Ok(CacheCleanupResult {
+        removed_bytes: before.saturating_sub(remaining_bytes),
+        remaining_bytes,
+        failures,
+    })
+}
+
 pub async fn clear_cache() -> crate::Result<CacheCleanupResult> {
     let _scan = SCAN_LOCK.lock().await;
     let _usage = usage::exclusive().await?;
@@ -285,7 +316,7 @@ pub async fn clear_cache() -> crate::Result<CacheCleanupResult> {
         failures.push(format!("API cache: {error}"));
     }
     if let Err(error) = async {
-        verify_resource_cache(&directories, resource_cache.path())?;
+        verify_resource_cache(&directories, resource_cache.path()).await?;
         resource_cache
             .clear()
             .await
@@ -301,20 +332,7 @@ pub async fn clear_cache() -> crate::Result<CacheCleanupResult> {
     }
     let result = tokio::task::spawn_blocking(move || {
         let _usage = _usage;
-        let root = match cache_root(&directories) {
-            Ok(root) => root,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                return Ok(CacheCleanupResult::default());
-            }
-            Err(error) => return Err(error),
-        };
-        walk(&root, "", Some(&retained), &mut failures)?;
-        let remaining_bytes = cache_bytes(&directories, &mut failures)?;
-        Ok::<_, std::io::Error>(CacheCleanupResult {
-            removed_bytes: before.saturating_sub(remaining_bytes),
-            remaining_bytes,
-            failures,
-        })
+        clear_downloaded_files(&directories, &retained, before, failures)
     })
     .await
     .map_err(std::io::Error::other)??;

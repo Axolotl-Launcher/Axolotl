@@ -21,7 +21,6 @@ on:
           - update-server
           - website
           - cnb
-          - gitlink
           - aliyunoss
           - discord
   push:
@@ -75,7 +74,7 @@ jobs:
           node --test scripts/axolotl/release-policy.test.mjs scripts/axolotl/windows-package-architecture.test.mjs
           node --test scripts/axolotl/aliyunoss-release.test.mjs
           node --test scripts/axolotl/set-version.test.mjs
-          node --test scripts/axolotl/update-manifest.test.mjs scripts/axolotl/finalize-github-release.test.mjs scripts/axolotl/publish-update-server.test.mjs scripts/axolotl/cnb-release.test.mjs scripts/axolotl/gitlink-release.test.mjs scripts/axolotl/create-website-release-metadata.test.mjs
+          node --test scripts/axolotl/update-manifest.test.mjs scripts/axolotl/finalize-github-release.test.mjs scripts/axolotl/publish-update-server.test.mjs scripts/axolotl/cnb-release.test.mjs scripts/axolotl/create-website-release-metadata.test.mjs
           node scripts/axolotl/create-update-server-catalog.test.mjs
           node scripts/axolotl/check-migrations.mjs --release
           node scripts/axolotl/brand-guard.mjs
@@ -534,40 +533,3 @@ jobs:
           RELEASE_RETENTION_COUNT: ${{ vars.RELEASE_RETENTION_COUNT || '3' }}
           BETA_RETENTION_COUNT: ${{ vars.BETA_RETENTION_COUNT || '3' }}
         run: node scripts/axolotl/aliyunoss-release.mjs release-check/release.json "${RELEASE_TAG}"
-
-  mirror-gitlink:
-    name: Mirror release to GitLink
-    needs: verify-and-publish
-    if: ${{ !cancelled() && needs.verify-and-publish.result == 'success' && (github.event_name == 'push' || inputs.target == 'all' || inputs.target == 'gitlink') }}
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-      - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-      - name: Download published release metadata
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: published-release-metadata
-          path: release-check
-      - name: Mirror published release to GitLink
-        env:
-          GITLINK_TOKEN: ${{ secrets.GITLINK_TOKEN }}
-          GITLINK_REPO_SLUG: ${{ vars.GITLINK_REPO_SLUG }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [[ -z "${GITLINK_TOKEN:-}" ]]; then
-            echo "GITLINK_TOKEN is not configured"
-            exit 1
-          fi
-
-          node scripts/axolotl/gitlink-release.mjs finalize "${RELEASE_TAG}" gitlink-release/final
-      - name: Verify mirrored GitLink release without a token
-        env:
-          GITLINK_REPO_SLUG: ${{ vars.GITLINK_REPO_SLUG }}
-        run: node scripts/axolotl/gitlink-release.mjs verify "${RELEASE_TAG}"

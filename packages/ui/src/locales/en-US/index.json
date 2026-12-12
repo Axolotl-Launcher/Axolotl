@@ -1574,6 +1574,9 @@
   "drop.symlink_method.detecting": {
     "defaultMessage": "Detecting..."
   },
+  "drop.symlink_method.estimate_unavailable": {
+    "defaultMessage": "The download estimate is unavailable. You can still import."
+  },
   "drop.symlink_method.game_version": {
     "defaultMessage": "Game version"
   },
@@ -1622,6 +1625,9 @@
   "drop.symlink_method.reset_changes": {
     "defaultMessage": "Reset changes"
   },
+  "drop.symlink_method.retry": {
+    "defaultMessage": "Retry"
+  },
   "drop.symlink_method.runtime_root": {
     "defaultMessage": "Root"
   },
@@ -1642,6 +1648,9 @@
   },
   "drop.symlink_method.select_loader_version": {
     "defaultMessage": "Select loader version"
+  },
+  "drop.symlink_method.skip_instance": {
+    "defaultMessage": "Skip this instance"
   },
   "drop.symlink_method.stats": {
     "defaultMessage": "Estimate"

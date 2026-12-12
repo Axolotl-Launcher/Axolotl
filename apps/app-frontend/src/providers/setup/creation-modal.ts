@@ -155,6 +155,7 @@ export function setupCreationModal(
                     path: string
                     instanceName: string
                     instancePath: string
+                    sourceKey?: string
                 }> = []
                 for (const [launcherName, instanceSet] of Object.entries(
                     config.importSelectedInstances.value,
@@ -163,14 +164,15 @@ export function setupCreationModal(
                         (l) => l.name === launcherName,
                     )
                     if (!launcher || instanceSet.size === 0) continue
-                    for (const name of instanceSet) {
-                        const instanceData = launcher.instances.find((i) => i.name === name)
+                    for (const instance of launcher.instances) {
+                        if (!instanceSet.has(instance.source_key ?? instance.name)) continue
                         instanceEntries.push({
                             launcherType: launcher.launcherType ?? launcher.name,
                             launcherName: launcher.name,
                             path: launcher.path,
-                            instanceName: name,
-                            instancePath: instanceData?.version_path ?? instanceData?.path ?? '',
+                            instanceName: instance.name,
+                            instancePath: instance.version_path ?? instance.path,
+                            sourceKey: instance.source_key,
                         })
                     }
                 }

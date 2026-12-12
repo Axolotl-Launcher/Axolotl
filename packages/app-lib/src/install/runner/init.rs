@@ -171,12 +171,27 @@ pub(super) async fn prepare_initial_instance(
             set_instance_id(job_state, metadata.instance.id);
         }
         InstallRequest::ImportInstance {
+            launcher_type,
+            base_path,
             instance_folder,
+            instance_path,
             game_dir_override,
             ..
         } => {
+            use crate::api::pack::import::{ImportLauncherType, modrinth_app};
+            let name = if launcher_type == ImportLauncherType::ModrinthApp {
+                modrinth_app::resolve_profile(
+                    &base_path,
+                    &instance_folder,
+                    instance_path.as_deref(),
+                )
+                .await?
+                .name
+            } else {
+                instance_folder
+            };
             let metadata = crate::api::instance::create(
-                instance_folder,
+                name,
                 "unknown".to_string(),
                 ModLoader::Vanilla,
                 None,

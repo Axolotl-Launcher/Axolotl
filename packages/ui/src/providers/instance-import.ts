@@ -10,6 +10,7 @@ export interface ImportableLauncher {
     instances: {
         name: string
         path: string
+        source_key?: string
         /** Shared game directories keep each version's metadata path separately. */
         version_path?: string | null
         compatible_mode?: boolean
@@ -37,6 +38,7 @@ export interface ImportPlanSnapshot {
     local: ImportPlanCounts
     network: ImportPlanCounts
     migrate: ImportPlanCounts
+    estimateUnavailable?: boolean
     error?: string | null
 }
 
@@ -135,12 +137,17 @@ export function reduceImportPlanSnapshot(
     activeRequestId: string,
 ) {
     if (!incoming || incoming.requestId !== activeRequestId) return previous
+    if (previous?.requestId === activeRequestId) {
+        if (previous.stage === 'done' || previous.stage === 'error') return previous
+        if (previous.stage === 'scanning' && incoming.stage === 'resolving') return previous
+    }
     return incoming
 }
 
 export interface SymlinkMethodInstance {
     name: string
     path?: string
+    sourceKey?: string
     launcherType?: string
     basePath?: string
     versionPath?: string
@@ -150,6 +157,7 @@ export interface SymlinkMethodInstance {
 export interface SymlinkMethodChoice {
     instanceName: string
     instancePath?: string
+    instanceIndex?: number
     symlink: boolean
     gameVersion?: string | null
     loader?: string | null

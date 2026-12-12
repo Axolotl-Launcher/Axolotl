@@ -1393,9 +1393,9 @@
       "file": "packages/app-lib/src/api/pack/import/mod.rs",
       "form": "tokio::spawn",
       "count": 1,
-      "reason": "phase-0 baseline: existing task spawn; moves to scheduler dispatch with the governed items (spec §5.6) or stays operation-scoped",
+      "reason": "existing post-import CurseForge file recognition runs after installation and outside the instance import operation",
       "sites": [
-        "finish_import: tokio::spawn(async move {"
+        "finish_import_with_local_source: tokio::spawn(async move {"
       ]
     },
     {

@@ -12,10 +12,12 @@ export type LauncherImportEntry = {
     path: string
     instanceName: string
     instancePath: string
+    sourceKey?: string
 }
 
 export type ChooseImportMethod = (options: {
     instances: SymlinkMethodInstance[]
+    allowSkip?: boolean
 }) => Promise<SymlinkMethodChoice[]>
 
 /**
@@ -31,37 +33,44 @@ export async function startLauncherImport(
     if (entries.length === 0) return { confirmed: 0, finished: Promise.resolve() }
 
     const choices = await chooseImportMethod({
+        allowSkip: true,
         instances: entries.map((entry) => ({
             name: entry.instanceName,
             path: entry.instancePath,
+            ...(entry.sourceKey ? { sourceKey: entry.sourceKey } : {}),
             launcherType: entry.launcherType,
             basePath: entry.path,
         })),
     })
     if (choices.length === 0) return { confirmed: 0, finished: Promise.resolve() }
 
-    // Launchers can hold same-named instances, so a choice is matched by its path as well.
-    const choiceFor = (entry: LauncherImportEntry) =>
-        choices.find(
-            (choice) =>
-                choice.instanceName === entry.instanceName &&
-                (choice.instancePath === undefined || choice.instancePath === entry.instancePath),
+    const confirmed = new Map<number, SymlinkMethodChoice>()
+    for (const choice of choices) {
+        const matches = entries.flatMap((entry, index) =>
+            (choice.instanceIndex === undefined || choice.instanceIndex === index) &&
+            choice.instanceName === entry.instanceName &&
+            (choice.instancePath === undefined || choice.instancePath === entry.instancePath)
+                ? [index]
+                : [],
         )
-    // Every job is queued before this returns, so closing the launcher while the first one
+        if (matches.length === 1) confirmed.set(matches[0], choice)
+    }
+    // Every confirmed job is queued before this returns, so closing the launcher while the first one
     // copies cannot drop the rest; only their completion is left to `finished`.
     const jobs: string[] = []
-    for (const entry of entries) {
-        const choice = choiceFor(entry)
+    for (const [index, entry] of entries.entries()) {
+        const choice = confirmed.get(index)
+        if (!choice) continue
         try {
             const job = await import_instance(
                 entry.launcherType,
                 entry.path,
-                entry.instanceName,
+                entry.sourceKey ?? entry.instanceName,
                 false,
                 entry.instancePath,
-                choice?.gameVersion ?? undefined,
-                choice?.loader ?? undefined,
-                choice?.loaderVersion ?? undefined,
+                choice.gameVersion ?? undefined,
+                choice.loader ?? undefined,
+                choice.loaderVersion ?? undefined,
                 null,
             )
             jobs.push(job.job_id)

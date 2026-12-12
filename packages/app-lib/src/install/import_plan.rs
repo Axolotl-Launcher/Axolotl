@@ -15,6 +15,7 @@ use reqwest::Method;
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
+use crate::api::pack::import::{ImportLauncherType, modrinth_app};
 use crate::instance::QuickPlayType;
 use crate::launcher::download::{
     ArtifactAvailability, LocalRuntimeSource, classify_local_artifact,
@@ -77,6 +78,8 @@ pub struct ImportPlanSnapshot {
     pub local: ImportPlanCounts,
     pub network: ImportPlanCounts,
     pub migrate: ImportPlanCounts,
+    #[serde(default)]
+    pub estimate_unavailable: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }
@@ -120,7 +123,17 @@ pub fn start_import_plan(request: ImportPlanRequest) -> crate::Result<String> {
     }
 
     let cancellation = CancellationToken::new();
-    IMPORT_PLAN_CANCELLATIONS.insert(request_id.clone(), cancellation.clone());
+    match IMPORT_PLAN_CANCELLATIONS.entry(request_id.clone()) {
+        dashmap::mapref::entry::Entry::Vacant(entry) => {
+            entry.insert(cancellation.clone());
+        }
+        dashmap::mapref::entry::Entry::Occupied(_) => {
+            return Err(crate::ErrorKind::InputError(
+                "Import plan request is already running".into(),
+            )
+            .into());
+        }
+    }
     tokio::spawn(async move {
         let result = run_import_plan(&request, &cancellation).await;
         IMPORT_PLAN_CANCELLATIONS.remove(&request.request_id);
@@ -136,9 +149,7 @@ pub fn start_import_plan(request: ImportPlanRequest) -> crate::Result<String> {
 }
 
 pub async fn cancel_import_plan(request_id: &str) -> crate::Result<()> {
-    if let Some((_, cancellation)) =
-        IMPORT_PLAN_CANCELLATIONS.remove(request_id)
-    {
+    if let Some(cancellation) = IMPORT_PLAN_CANCELLATIONS.get(request_id) {
         cancellation.cancel();
     }
     Ok(())
@@ -148,163 +159,38 @@ async fn run_import_plan(
     request: &ImportPlanRequest,
     cancellation: &CancellationToken,
 ) -> crate::Result<Option<ImportPlanSnapshot>> {
-    if cancellation.is_cancelled() {
-        return Ok(None);
-    }
-
-    let source = resolve_source(request)?;
-    let import_path = source.to_string_lossy().to_string();
-    let dotminecraft = if source.join(".minecraft").is_dir() {
-        source.join(".minecraft")
-    } else {
-        source.clone()
+    let mut snapshot = ImportPlanSnapshot {
+        request_id: request.request_id.clone(),
+        stage: ImportPlanStage::Resolving,
+        game_version: None,
+        loader: None,
+        loader_version: None,
+        import_path: String::new(),
+        minecraft_root: String::new(),
+        mod_count: 0,
+        cache: ImportPlanCounts::default(),
+        local: ImportPlanCounts::default(),
+        network: ImportPlanCounts::default(),
+        migrate: ImportPlanCounts::default(),
+        estimate_unavailable: false,
+        error: None,
     };
-    let local_source = LocalRuntimeSource::discover(&dotminecraft);
-    let minecraft_root = local_source
-        .as_ref()
-        .map(|source| source.root.to_string_lossy().to_string())
-        .unwrap_or_default();
-
-    let detected = detect_import_plan_info(&source, &dotminecraft);
-    let game_version = request
-        .game_version
-        .clone()
-        .filter(|version| !version.trim().is_empty())
-        .or_else(|| detected.vanilla_name.clone());
-    let mut loader = request
-        .loader
-        .map(|loader| loader.as_str().to_string())
-        .or_else(|| detected.loader.clone());
-    let mut loader_version = request
-        .loader_version
-        .clone()
-        .or_else(|| detected.loader_version.clone());
-    if let Some(loader_name) = loader.as_deref() {
-        let supported = matches!(
-            loader_name,
-            "forge"
-                | "neoforge"
-                | "fabric"
-                | "quilt"
-                | "optifine"
-                | "cleanroom"
-                | "lite_loader"
-                | "legacy_fabric"
-        );
-        if !supported {
-            loader = None;
-            loader_version = None;
-        }
-    }
-
-    emit_import_plan(&snapshot_for(
-        request,
-        ImportPlanStage::Resolving,
-        &import_path,
-        &minecraft_root,
-        None,
-        None,
-        None,
-        0,
-        ImportPlanCountsBySource::default(),
-        ImportPlanCounts::default(),
-        None,
-    ))
-    .await?;
-    if cancellation.is_cancelled() {
-        return Ok(None);
-    }
-
-    emit_import_plan(&snapshot_for(
-        request,
-        ImportPlanStage::Scanning,
-        &import_path,
-        &minecraft_root,
-        game_version.clone(),
-        loader.clone(),
-        loader_version.clone(),
-        0,
-        ImportPlanCountsBySource::default(),
-        ImportPlanCounts::default(),
-        None,
-    ))
-    .await?;
-    if cancellation.is_cancelled() {
-        return Ok(None);
-    }
-
-    let result = match scan_import_plan(
-        request,
-        &source,
-        &dotminecraft,
-        local_source.as_ref(),
-        &detected,
-        cancellation,
-    )
-    .await
-    {
-        Ok(result) => result,
-        Err(error) => {
-            if cancellation.is_cancelled() {
-                return Ok(None);
-            }
-            let snapshot = snapshot_for(
-                request,
-                ImportPlanStage::Error,
-                &import_path,
-                &minecraft_root,
-                None,
-                None,
-                None,
-                0,
-                ImportPlanCountsBySource::default(),
-                ImportPlanCounts::default(),
-                Some(error.to_string()),
-            );
-            emit_import_plan(&snapshot).await?;
-            return Err(error);
-        }
+    let result = tokio::select! {
+        biased;
+        _ = cancellation.cancelled() => return Ok(None),
+        result = scan_import_plan(request, &mut snapshot, cancellation) => result,
     };
-
     if cancellation.is_cancelled() {
         return Ok(None);
     }
-
-    for counts in &result.category_progress {
-        emit_import_plan(&snapshot_for(
-            request,
-            ImportPlanStage::Scanning,
-            &import_path,
-            &minecraft_root,
-            game_version.clone(),
-            loader.clone(),
-            loader_version.clone(),
-            result.mod_count,
-            *counts,
-            result.migrate,
-            None,
-        ))
-        .await?;
-        if cancellation.is_cancelled() {
-            return Ok(None);
-        }
+    if let Err(error) = result {
+        snapshot.stage = ImportPlanStage::Error;
+        snapshot.error = Some(error.to_string());
+        emit_import_plan(&snapshot).await?;
+        return Err(error);
     }
-
-    let snapshot = snapshot_for(
-        request,
-        ImportPlanStage::Done,
-        &import_path,
-        &minecraft_root,
-        game_version,
-        loader,
-        loader_version,
-        result.mod_count,
-        result.counts,
-        result.migrate,
-        None,
-    );
+    snapshot.stage = ImportPlanStage::Done;
     emit_import_plan(&snapshot).await?;
-
     Ok(Some(snapshot))
 }
 
@@ -340,14 +226,6 @@ impl std::ops::AddAssign for ImportPlanCountsBySource {
     }
 }
 
-#[derive(Debug, Clone, Default)]
-struct ImportPlanScanResult {
-    mod_count: u64,
-    migrate: ImportPlanCounts,
-    counts: ImportPlanCountsBySource,
-    category_progress: Vec<ImportPlanCountsBySource>,
-}
-
 #[derive(Debug, Clone)]
 struct RequiredArtifact {
     relative_path: PathBuf,
@@ -365,37 +243,7 @@ fn library_classifier_coordinate_is_native(library: &Library) -> bool {
         .is_some_and(|classifier| classifier.starts_with("natives-"))
 }
 
-fn snapshot_for(
-    request: &ImportPlanRequest,
-    stage: ImportPlanStage,
-    import_path: &str,
-    minecraft_root: &str,
-    game_version: Option<String>,
-    loader: Option<String>,
-    loader_version: Option<String>,
-    mod_count: u64,
-    counts: ImportPlanCountsBySource,
-    migrate: ImportPlanCounts,
-    error: Option<String>,
-) -> ImportPlanSnapshot {
-    ImportPlanSnapshot {
-        request_id: request.request_id.clone(),
-        stage,
-        game_version,
-        loader,
-        loader_version,
-        import_path: import_path.to_string(),
-        minecraft_root: minecraft_root.to_string(),
-        mod_count,
-        cache: counts.cache,
-        local: counts.local,
-        network: counts.network,
-        migrate,
-        error,
-    }
-}
-
-fn resolve_source(request: &ImportPlanRequest) -> crate::Result<PathBuf> {
+async fn resolve_source(request: &ImportPlanRequest) -> crate::Result<PathBuf> {
     let Some(instance_path) = &request.instance_path else {
         return Err(crate::ErrorKind::InputError(
             "Import source path is required".to_string(),
@@ -403,9 +251,12 @@ fn resolve_source(request: &ImportPlanRequest) -> crate::Result<PathBuf> {
         .into());
     };
     let source = PathBuf::from(instance_path);
-    if !source.is_dir() {
+    let metadata = tokio::fs::metadata(&source)
+        .await
+        .map_err(|error| crate::util::io::IOError::with_path(error, &source))?;
+    if !metadata.is_dir() {
         return Err(crate::ErrorKind::InputError(format!(
-            "Import source path does not exist: {}",
+            "Import source is not a directory: {}",
             source.display()
         ))
         .into());
@@ -477,19 +328,10 @@ fn read_axolotl_config(source: &Path) -> Option<AxolotlConfigMetadata> {
     (config.schema_version == Some(1)).then_some(config)
 }
 
-async fn scan_import_plan(
+fn resolve_versions(
     request: &ImportPlanRequest,
-    source: &Path,
-    dotminecraft: &Path,
-    local_source: Option<&LocalRuntimeSource>,
-    detected: &DetectedInstanceInfo,
-    cancellation: &CancellationToken,
-) -> crate::Result<ImportPlanScanResult> {
-    let import_path = source.to_string_lossy().to_string();
-    let minecraft_root = local_source
-        .map(|source| source.root.to_string_lossy().to_string())
-        .unwrap_or_default();
-    let state = State::get().await?;
+    detected: DetectedInstanceInfo,
+) -> crate::Result<(String, ModLoader, Option<String>)> {
     let game_version = request
         .game_version
         .clone()
@@ -545,56 +387,125 @@ async fn scan_import_plan(
         ))
         .into());
     }
+    Ok((game_version, loader, loader_version))
+}
+
+async fn scan_import_plan(
+    request: &ImportPlanRequest,
+    snapshot: &mut ImportPlanSnapshot,
+    cancellation: &CancellationToken,
+) -> crate::Result<()> {
+    emit_import_plan(snapshot).await?;
+    let modrinth = request.launcher_type == ImportLauncherType::ModrinthApp;
+    let (dotminecraft, local_source, game_version, loader, loader_version) =
+        if modrinth {
+            let profile = modrinth_app::resolve_profile(
+                &request.base_path,
+                &request.instance_folder,
+                request.instance_path.as_deref(),
+            )
+            .await?;
+            snapshot.import_path = profile.path.to_string_lossy().into_owned();
+            let local_source = profile.runtime_source();
+            (
+                profile.path,
+                local_source,
+                profile.game_version,
+                profile.loader,
+                profile.loader_version,
+            )
+        } else {
+            let source = resolve_source(request).await?;
+            snapshot.import_path = source.to_string_lossy().into_owned();
+            let dotminecraft = if source.join(".minecraft").is_dir() {
+                source.join(".minecraft")
+            } else {
+                source.clone()
+            };
+            let detected = detect_import_plan_info(&source, &dotminecraft);
+            let (game_version, loader, loader_version) =
+                resolve_versions(request, detected)?;
+            let local_source = LocalRuntimeSource::discover(&dotminecraft);
+            (
+                dotminecraft,
+                local_source,
+                game_version,
+                loader,
+                loader_version,
+            )
+        };
+    if let Some(source) = &local_source {
+        snapshot.minecraft_root = source.root.to_string_lossy().into_owned();
+    }
+    snapshot.stage = ImportPlanStage::Scanning;
+    snapshot.game_version = Some(game_version.clone());
+    snapshot.loader = Some(loader.as_str().to_string());
+    snapshot.loader_version = loader_version.clone();
+    emit_import_plan(snapshot).await?;
+    scan_counts_emitting(&dotminecraft, snapshot, cancellation).await?;
+    if cancellation.is_cancelled() {
+        return Ok(());
+    }
+
+    let state = State::get().await?;
     let requested_loader_version = loader_version
         .as_deref()
         .filter(|version| !version.is_empty() && *version != "latest");
-    let loader_name = loader.as_str().to_string();
-    let game_version_option = Some(game_version.clone());
-    let loader_option = Some(loader_name);
-    let (mod_count, migrate) = scan_counts_emitting(
-        request,
-        dotminecraft,
-        &import_path,
-        &minecraft_root,
-        &game_version_option,
-        &loader_option,
-        &loader_version,
-        cancellation,
-    )
-    .await?;
-    if cancellation.is_cancelled() {
-        return Ok(ImportPlanScanResult::default());
-    }
-
-    let categories = build_runtime_artifact_categories(
+    let categories = match build_runtime_artifact_categories(
         &state,
-        local_source,
+        local_source.as_ref(),
         &game_version,
         loader,
         requested_loader_version,
+        modrinth,
     )
-    .await?;
-    if cancellation.is_cancelled() {
-        return Ok(ImportPlanScanResult::default());
-    }
+    .await
+    {
+        Ok(categories) => categories,
+        Err(error) if modrinth && is_estimate_network_error(&error) => {
+            tracing::debug!(%error, "Modrinth import runtime estimate unavailable");
+            snapshot.estimate_unavailable = true;
+            return Ok(());
+        }
+        Err(error) => return Err(error),
+    };
 
     let mut counts = ImportPlanCountsBySource::default();
-    let mut category_progress = Vec::with_capacity(categories.len());
     for artifacts in categories {
         if cancellation.is_cancelled() {
             break;
         }
         counts +=
-            classify_artifacts(local_source, &artifacts, cancellation).await?;
-        category_progress.push(counts);
+            classify_artifacts(local_source.as_ref(), &artifacts, cancellation)
+                .await?;
+        snapshot.cache = counts.cache;
+        snapshot.local = counts.local;
+        snapshot.network = counts.network;
+        emit_import_plan(snapshot).await?;
     }
+    Ok(())
+}
 
-    Ok(ImportPlanScanResult {
-        mod_count,
-        migrate,
-        counts,
-        category_progress,
-    })
+fn is_estimate_network_error(error: &crate::Error) -> bool {
+    use crate::ErrorKind;
+
+    match error.raw.as_ref() {
+        ErrorKind::HttpError { status, .. } => {
+            matches!(*status, 408 | 429 | 500..=599)
+        }
+        ErrorKind::FetchError(error) => {
+            error.is_connect() || error.is_timeout() || error.is_body()
+        }
+        ErrorKind::LabrinthError(error) => error
+            .status
+            .is_some_and(|status| matches!(status, 408 | 429 | 500..=599)),
+        ErrorKind::NetworkError(_)
+        | ErrorKind::DownloadH2Error(_)
+        | ErrorKind::DownloadStreamStalled { .. }
+        | ErrorKind::DownloadTransferSlow
+        | ErrorKind::ApiIsDownError(_) => true,
+        _ => false,
+    }
 }
 
 async fn build_runtime_artifact_categories(
@@ -603,6 +514,7 @@ async fn build_runtime_artifact_categories(
     game_version: &str,
     loader: ModLoader,
     requested_loader_version: Option<&str>,
+    require_known_loader: bool,
 ) -> crate::Result<Vec<Vec<RequiredArtifact>>> {
     let (manifest, version_index) =
         crate::launcher::resolve_minecraft_manifest(game_version, state)
@@ -617,12 +529,19 @@ async fn build_runtime_artifact_categories(
     let loader_version = if loader == ModLoader::Vanilla {
         None
     } else {
-        crate::launcher::get_loader_version_from_profile(
+        let version = crate::launcher::get_loader_version_from_profile(
             game_version,
             loader,
             requested_loader_version,
         )
-        .await?
+        .await?;
+        if require_known_loader && version.is_none() {
+            return Err(crate::ErrorKind::InputError(format!(
+                "Could not resolve the {} loader version for Minecraft {game_version}",
+                loader.as_str()
+            )).into());
+        }
+        version
     };
     let version_info = crate::launcher::download::download_version_info(
         state,
@@ -940,15 +859,10 @@ async fn classify_artifacts(
 }
 
 async fn scan_counts_emitting(
-    request: &ImportPlanRequest,
     dotminecraft: &Path,
-    import_path: &str,
-    minecraft_root: &str,
-    game_version: &Option<String>,
-    loader: &Option<String>,
-    loader_version: &Option<String>,
+    snapshot: &mut ImportPlanSnapshot,
     cancellation: &CancellationToken,
-) -> crate::Result<(u64, ImportPlanCounts)> {
+) -> crate::Result<()> {
     // TODO(B2): when overrides change, recompute cache/local/network
     // incrementally without rescanning the full .minecraft tree.
     let excluded_roots = ["assets", "libraries", "versions"];
@@ -959,8 +873,6 @@ async fn scan_counts_emitting(
     let skip_json = format!("{dirname}.json");
     let skip_jar = format!("{dirname}.jar");
     let mods_dir = dotminecraft.join("mods");
-    let mut mod_count = 0u64;
-    let mut migrate = ImportPlanCounts::default();
     let mut stack = vec![dotminecraft.to_path_buf()];
     let mut processed = 0u64;
 
@@ -1001,34 +913,21 @@ async fn scan_counts_emitting(
                     continue;
                 }
             }
-            migrate.files += 1;
-            migrate.bytes += metadata.len();
+            snapshot.migrate.files += 1;
+            snapshot.migrate.bytes += metadata.len();
             if path.strip_prefix(&mods_dir).is_ok()
                 && path.extension().map(|ext| ext == "jar").unwrap_or(false)
             {
-                mod_count += 1;
+                snapshot.mod_count += 1;
             }
             processed += 1;
             if processed <= 64 || processed.is_multiple_of(16) {
-                emit_import_plan(&snapshot_for(
-                    request,
-                    ImportPlanStage::Scanning,
-                    import_path,
-                    minecraft_root,
-                    game_version.clone(),
-                    loader.clone(),
-                    loader_version.clone(),
-                    mod_count,
-                    ImportPlanCountsBySource::default(),
-                    migrate,
-                    None,
-                ))
-                .await?;
+                emit_import_plan(snapshot).await?;
             }
         }
     }
 
-    Ok((mod_count, migrate))
+    Ok(())
 }
 
 #[allow(unused_variables)]

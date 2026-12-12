@@ -1449,12 +1449,11 @@ export function useDropImport(options: DropImportOptions) {
 
     function chooseImportMethod(options: {
         instances: SymlinkMethodInstance[]
+        allowSkip?: boolean
     }): Promise<SymlinkMethodChoice[]> {
         return new Promise((resolve) => {
             symlinkChoiceResolve = resolve
-            symlinkCardsModal.value?.show({
-                instances: options.instances,
-            })
+            symlinkCardsModal.value?.show(options)
         })
     }
 

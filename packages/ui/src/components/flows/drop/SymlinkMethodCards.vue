@@ -18,7 +18,7 @@
                     formatMessage(messages.title)
                 }}</span>
                 <span class="text-sm text-[var(--color-text-tertiary)]">
-                    {{ formatMessage(messages.subtitle, { n: instances.length }) }}
+                    {{ formatMessage(messages.subtitle, { n: includedIndices.length }) }}
                 </span>
             </div>
 
@@ -40,6 +40,13 @@
                             </span>
                         </div>
                         <ProgressBar v-if="statsLoading" :progress="0" waiting full-width />
+                        <p
+                            v-if="estimateUnavailable"
+                            role="status"
+                            class="text-sm text-[var(--color-text-tertiary)]"
+                        >
+                            {{ formatMessage(messages.estimateUnavailable) }}
+                        </p>
                         <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
                             <div
                                 v-for="row in statRows"
@@ -74,7 +81,34 @@
                         class="flex min-w-0 flex-col gap-4"
                         :class="[pageAnimationClass, pageAnim ? 'overflow-hidden' : '']"
                     >
-                        <div class="flex flex-col gap-2">
+                        <dl
+                            v-if="sourceMetadataLocked"
+                            class="grid grid-cols-1 gap-3 sm:grid-cols-3"
+                        >
+                            <div>
+                                <dt>{{ formatMessage(messages.loaderLabel) }}</dt>
+                                <dd class="m-0 break-all">
+                                    {{
+                                        activeSnapshot?.loader
+                                            ? formatLoader(activeSnapshot.loader)
+                                            : '—'
+                                    }}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt>{{ formatMessage(messages.gameVersionLabel) }}</dt>
+                                <dd class="m-0 break-all">
+                                    {{ activeSnapshot?.gameVersion || '—' }}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt>{{ formatMessage(messages.loaderVersionLabel) }}</dt>
+                                <dd class="m-0 break-all">
+                                    {{ activeSnapshot?.loaderVersion || '—' }}
+                                </dd>
+                            </div>
+                        </dl>
+                        <div v-else class="flex flex-col gap-2">
                             <div class="relative flex items-center gap-2">
                                 <span
                                     class="text-sm font-semibold text-[var(--color-text-primary)]"
@@ -116,7 +150,10 @@
                             />
                         </div>
 
-                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div
+                            v-if="!sourceMetadataLocked"
+                            class="grid grid-cols-1 gap-3 sm:grid-cols-2"
+                        >
                             <div class="flex flex-col gap-2">
                                 <div class="relative flex items-center gap-2">
                                     <span
@@ -221,7 +258,7 @@
                                 </span>
                                 <StyledInput
                                     :model-value="
-                                        activeInstance?.path || formatMessage(messages.missingPath)
+                                        activeImportPath || formatMessage(messages.missingPath)
                                     "
                                     input-class="!pr-9"
                                     wrapper-class="w-full"
@@ -234,7 +271,10 @@
                                             <button
                                                 type="button"
                                                 class="pointer-events-auto flex h-6 w-6 items-center justify-center rounded-md text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)] disabled:opacity-50"
-                                                :disabled="!activeInstance?.path"
+                                                :aria-label="
+                                                    formatMessage(messages.importPathTooltip)
+                                                "
+                                                :disabled="!activeImportPath"
                                                 @click="openVersionPath"
                                             >
                                                 <FolderOpenIcon class="size-4" />
@@ -254,7 +294,9 @@
                                 <StyledInput
                                     :model-value="
                                         activeSnapshot?.minecraftRoot ||
-                                        (statsLoading ? formatMessage(messages.detecting) : '')
+                                        (scanning[activeIndex]
+                                            ? formatMessage(messages.detecting)
+                                            : '')
                                     "
                                     input-class="!pr-9"
                                     wrapper-class="w-full"
@@ -278,11 +320,29 @@
                             </div>
                         </div>
 
-                        <div v-if="planError" class="text-xs text-danger">{{ planError }}</div>
+                        <div v-if="planError" class="flex flex-wrap items-center gap-2">
+                            <p role="alert" class="flex-1 text-xs text-danger">
+                                {{ planError }}
+                            </p>
+                            <Button
+                                type="quiet"
+                                :disabled="!!pageAnim"
+                                @click="startPlan(activeIndex)"
+                                >{{ formatMessage(messages.retry) }}</Button
+                            >
+                            <Button
+                                v-if="allowSkip && instances.length > 1"
+                                type="quiet"
+                                :disabled="!!pageAnim"
+                                @click="skipActiveInstance"
+                            >
+                                {{ formatMessage(messages.skipInstance) }}
+                            </Button>
+                        </div>
                     </div>
 
                     <nav
-                        v-if="instances.length > 1"
+                        v-if="includedIndices.length > 1"
                         class="mt-auto flex justify-end"
                         :aria-label="formatMessage(messages.instance)"
                     >
@@ -291,8 +351,8 @@
                             class="instance-selector-track flex max-w-full items-center gap-2 overflow-x-auto"
                         >
                             <button
-                                v-for="(instance, index) in instances"
-                                :key="`${instance.name}-${instance.path ?? index}`"
+                                v-for="index in includedIndices"
+                                :key="index"
                                 type="button"
                                 class="shrink-0 rounded-full transition-all duration-150"
                                 :class="
@@ -307,7 +367,7 @@
                                 :aria-pressed="index === activeIndex"
                                 :aria-label="
                                     formatMessage(messages.instanceNavLabel, {
-                                        name: instance.name,
+                                        name: instances[index]?.name ?? '',
                                     })
                                 "
                                 :data-active="index === activeIndex"
@@ -332,7 +392,7 @@
                 </div>
                 <div class="flex items-center gap-2">
                     <TagItem
-                        v-if="warnings.hasWarnings"
+                        v-if="!sourceMetadataLocked && warnings.hasWarnings"
                         class="border !border-solid border-orange"
                         :style="{
                             '--_bg-color': 'var(--color-orange-bg)',
@@ -534,6 +594,18 @@ const messages = defineMessages({
         id: 'drop.symlink_method.plan_failed',
         defaultMessage: 'Import estimate failed',
     },
+    estimateUnavailable: {
+        id: 'drop.symlink_method.estimate_unavailable',
+        defaultMessage: 'The download estimate is unavailable. You can still import.',
+    },
+    retry: {
+        id: 'drop.symlink_method.retry',
+        defaultMessage: 'Retry',
+    },
+    skipInstance: {
+        id: 'drop.symlink_method.skip_instance',
+        defaultMessage: 'Skip this instance',
+    },
     cancel: {
         id: 'drop.symlink_method.cancel',
         defaultMessage: 'Cancel',
@@ -575,6 +647,8 @@ interface InstanceChoice {
 const modal = ref<InstanceType<typeof NewModal> | null>(null)
 const isOpen = ref(false)
 const instances = ref<SymlinkMethodInstance[]>([])
+const allowSkip = ref(false)
+const skippedInstances = ref(new Set<number>())
 const activeIndex = ref(0)
 const gameVersion = ref('')
 const loader = ref('vanilla')
@@ -605,6 +679,25 @@ const rescanTimers = new Map<number, number>()
 
 const activeInstance = computed(() => instances.value[activeIndex.value])
 const activeSnapshot = computed(() => snapshots.value[activeIndex.value] ?? null)
+const sourceMetadataLocked = computed(() => activeInstance.value?.launcherType === 'ModrinthApp')
+const activeImportPath = computed(() => {
+    const instance = activeInstance.value
+    return (
+        activeSnapshot.value?.importPath ||
+        (!sourceMetadataLocked.value || instance?.sourceKey
+            ? (instance?.versionPath ?? instance?.path)
+            : undefined)
+    )
+})
+const includedIndices = computed(() =>
+    instances.value.flatMap((_, index) => (skippedInstances.value.has(index) ? [] : [index])),
+)
+const nextIncludedIndex = computed(() =>
+    includedIndices.value.find((index) => index > activeIndex.value),
+)
+const estimateUnavailable = computed(() =>
+    includedIndices.value.some((index) => snapshots.value[index]?.estimateUnavailable),
+)
 const statsLoading = computed(() => Object.values(scanning.value).some(Boolean))
 const planError = computed(() => planErrors.value[activeIndex.value] ?? null)
 const pageAnimationClass = computed(() => (pageAnim.value ? `page-${pageAnim.value}` : ''))
@@ -633,14 +726,14 @@ const loaderVersionOptions = computed<ComboboxOption<string>[]>(() => {
 })
 
 async function loadLoaderVersions() {
+    const request = ++loaderVersionRequest
     const apiLoader = loaderApiName.value
     const version = gameVersion.value
-    if (loader.value === 'vanilla' || !apiLoader || !version) {
+    if (sourceMetadataLocked.value || loader.value === 'vanilla' || !apiLoader || !version) {
         loaderVersions.value = []
         return
     }
 
-    const request = ++loaderVersionRequest
     try {
         const versions = await instanceImport.getLoaderVersions(apiLoader, version)
         console.debug(
@@ -705,7 +798,9 @@ const instanceWarnings = computed(() => {
 })
 
 const canReset = computed(
-    () => touched.value.gameVersion || touched.value.loader || touched.value.loaderVersion,
+    () =>
+        !sourceMetadataLocked.value &&
+        (touched.value.gameVersion || touched.value.loader || touched.value.loaderVersion),
 )
 
 function resetChanges() {
@@ -737,7 +832,7 @@ async function openRootInFileManager() {
 }
 
 async function openVersionPath() {
-    const path = activeInstance.value?.path
+    const path = activeImportPath.value
     if (!path) return
     try {
         await instanceImport.openPath(path)
@@ -756,16 +851,16 @@ function formatFiles(count: number): string {
 }
 
 const totalCounts = computed(() => {
-    let hasAny = false
+    if (!includedIndices.value.length || !includedIndices.value.every(planReady)) return null
     const totals = {
         cache: { files: 0, bytes: 0 },
         local: { files: 0, bytes: 0 },
         network: { files: 0, bytes: 0 },
         migrate: { files: 0, bytes: 0 },
     }
-    for (const snapshot of Object.values(snapshots.value)) {
+    for (const index of includedIndices.value) {
+        const snapshot = snapshots.value[index]
         if (!snapshot) continue
-        hasAny = true
         totals.cache.files += snapshot.cache.files
         totals.cache.bytes += snapshot.cache.bytes
         totals.local.files += snapshot.local.files
@@ -775,7 +870,7 @@ const totalCounts = computed(() => {
         totals.migrate.files += snapshot.migrate.files
         totals.migrate.bytes += snapshot.migrate.bytes
     }
-    return hasAny ? totals : null
+    return totals
 })
 
 const statRows = computed(() =>
@@ -784,19 +879,19 @@ const statRows = computed(() =>
             key: 'cache',
             label: formatMessage(messages.statsCache),
             tooltip: formatMessage(messages.statsCacheTooltip),
-            counts: totalCounts.value?.cache,
+            counts: estimateUnavailable.value ? undefined : totalCounts.value?.cache,
         },
         {
             key: 'local',
             label: formatMessage(messages.statsLocal),
             tooltip: formatMessage(messages.statsLocalTooltip),
-            counts: totalCounts.value?.local,
+            counts: estimateUnavailable.value ? undefined : totalCounts.value?.local,
         },
         {
             key: 'network',
             label: formatMessage(messages.statsNetwork),
             tooltip: formatMessage(messages.statsNetworkTooltip),
-            counts: totalCounts.value?.network,
+            counts: estimateUnavailable.value ? undefined : totalCounts.value?.network,
         },
         {
             key: 'migrate',
@@ -812,7 +907,7 @@ const statRows = computed(() =>
 )
 
 const confirmLabel = computed(() =>
-    instances.value.length > 1 && activeIndex.value < instances.value.length - 1
+    nextIncludedIndex.value !== undefined
         ? formatMessage(messages.next)
         : formatMessage(messages.confirm),
 )
@@ -829,10 +924,10 @@ function planReady(index: number) {
 }
 
 const canConfirm = computed(() => {
-    if (!isOpen.value || pageAnim.value || !instances.value.length) return false
-    return activeIndex.value < instances.value.length - 1
+    if (!isOpen.value || pageAnim.value || !includedIndices.value.length) return false
+    return nextIncludedIndex.value !== undefined
         ? planReady(activeIndex.value)
-        : instances.value.every((_, index) => planReady(index))
+        : includedIndices.value.every(planReady)
 })
 
 function cancelPlan(index: number) {
@@ -848,7 +943,7 @@ function cancelPlan(index: number) {
 }
 
 function scheduleRescan(index = activeIndex.value) {
-    if (!isOpen.value || internalUpdating.value) return
+    if (!isOpen.value || internalUpdating.value || skippedInstances.value.has(index)) return
     if (index === activeIndex.value) saveCurrentChoices()
     cancelPlan(index)
     snapshots.value[index] = null
@@ -885,7 +980,6 @@ async function ensureListening() {
         } catch (error) {
             if (generation !== listenerGeneration) return
             console.error('[SymlinkMethodCards] listenImportPlan failed', error)
-            planErrors.value[activeIndex.value] = String(error)
             throw error
         } finally {
             if (generation === listenerGeneration) listeningPromise = null
@@ -925,7 +1019,7 @@ function resetActiveFields() {
 }
 
 async function startPlan(index = activeIndex.value) {
-    if (!isOpen.value) return
+    if (!isOpen.value || skippedInstances.value.has(index)) return
     cancelPlan(index)
     const instance = instances.value[index]
     if (!instance?.path) {
@@ -950,7 +1044,7 @@ async function startPlan(index = activeIndex.value) {
             requestId,
             launcherType: instance.launcherType ?? 'Generic',
             basePath: instance.basePath ?? '',
-            instanceFolder: instance.name,
+            instanceFolder: instance.sourceKey ?? instance.name,
             instancePath: instance.versionPath ?? instance.path,
             gameVersion: saved?.touched.gameVersion ? saved.gameVersion : null,
             loader: saved?.touched.loader ? saved.loader : null,
@@ -958,6 +1052,10 @@ async function startPlan(index = activeIndex.value) {
         }
         console.debug('[SymlinkMethodCards] start import plan', index, request)
         await instanceImport.startImportPlan(request)
+        if (requestIds.value[index] !== requestId) {
+            await instanceImport.cancelImportPlan(requestId)
+            return
+        }
         console.debug('[SymlinkMethodCards] import plan started', index, requestId)
     } catch (error) {
         console.error('[SymlinkMethodCards] start import plan failed', error)
@@ -982,20 +1080,20 @@ const pendingSnapshots = new Map<number, ImportPlanSnapshot>()
 let snapshotFlushPending = false
 
 function handleSnapshot(snapshot: ImportPlanSnapshot) {
-    let index = Object.entries(requestIds.value).findIndex(
+    const entry = Object.entries(requestIds.value).find(
         ([, requestId]) => requestId === snapshot.requestId,
     )
-    if (index === -1) {
-        index = instances.value.findIndex(
-            (instance) => instance.path && snapshot.importPath === instance.path,
-        )
-    }
-    if (index === -1 || requestIds.value[index] !== snapshot.requestId) return
+    if (!entry || !isOpen.value) return
+    const index = Number(entry[0])
+    const previous = pendingSnapshots.get(index) ?? snapshots.value[index] ?? null
+    if (reduceImportPlanSnapshot(previous, snapshot, snapshot.requestId) !== snapshot) return
 
     pendingSnapshots.set(index, snapshot)
     if (!snapshotFlushPending) {
         snapshotFlushPending = true
+        const generation = viewGeneration
         requestAnimationFrame(() => {
+            if (generation !== viewGeneration) return
             snapshotFlushPending = false
             const batch = [...pendingSnapshots.entries()]
             pendingSnapshots.clear()
@@ -1025,12 +1123,7 @@ function applyImportPlanSnapshot(index: number, snapshot: ImportPlanSnapshot) {
         }
     }
 
-    const merged = reduceImportPlanSnapshot(
-        snapshots.value[index] ?? null,
-        snapshot,
-        snapshot.requestId,
-    )
-    if (merged) snapshots.value[index] = merged
+    snapshots.value[index] = snapshot
     scanning.value[index] = snapshot.stage === 'resolving' || snapshot.stage === 'scanning'
     planErrors.value[index] =
         snapshot.stage === 'error' ? (snapshot.error ?? formatMessage(messages.planFailed)) : null
@@ -1059,7 +1152,8 @@ async function goTo(index: number) {
         pageAnim.value ||
         index === activeIndex.value ||
         index < 0 ||
-        index >= instances.value.length
+        index >= instances.value.length ||
+        skippedInstances.value.has(index)
     ) {
         return
     }
@@ -1138,18 +1232,32 @@ function handleLoaderVersionSearch(query: string) {
 
 function handleConfirm() {
     if (!canConfirm.value) return
-    if (instances.value.length > 1 && activeIndex.value < instances.value.length - 1) {
-        void goTo(activeIndex.value + 1)
+    if (nextIncludedIndex.value !== undefined) {
+        void goTo(nextIncludedIndex.value)
         return
     }
     saveCurrentChoices()
-    const choices: SymlinkMethodChoice[] = instances.value.map((instance, index) => {
+    const choices: SymlinkMethodChoice[] = includedIndices.value.map((index) => {
+        const instance = instances.value[index]
         const saved = instanceChoices.value[index]
         const snapshot = snapshots.value[index] ?? null
-        return {
+        const source = {
             instanceName: instance.name,
             instancePath: instance.versionPath ?? instance.path,
+            ...(allowSkip.value ? { instanceIndex: index } : {}),
             symlink: false,
+            gameDirOverride: null,
+        }
+        if (instance.launcherType === 'ModrinthApp') {
+            return {
+                ...source,
+                gameVersion: snapshot?.gameVersion ?? null,
+                loader: snapshot?.loader ?? null,
+                loaderVersion: snapshot?.loaderVersion ?? null,
+            }
+        }
+        return {
+            ...source,
             gameVersion:
                 (saved?.touched.gameVersion
                     ? saved.gameVersion
@@ -1162,7 +1270,6 @@ function handleConfirm() {
                 (saved?.touched.loaderVersion
                     ? saved.loaderVersion
                     : importPlanDefaultLoaderVersion(snapshot?.loaderVersion)) || null,
-            gameDirOverride: null,
         }
     })
 
@@ -1170,6 +1277,16 @@ function handleConfirm() {
     isOpen.value = false
     modal.value?.hide()
     emit('confirm', choices)
+}
+
+function skipActiveInstance() {
+    if (!allowSkip.value || !planError.value || pageAnim.value) return
+    const index = activeIndex.value
+    cancelPlan(index)
+    skippedInstances.value.add(index)
+    const next = nextIncludedIndex.value ?? includedIndices.value.at(-1)
+    if (next === undefined) handleCancel()
+    else void goTo(next)
 }
 
 function handleCancel() {
@@ -1186,7 +1303,7 @@ function onModalHide() {
     emit('cancel')
 }
 
-function show(options: { instances: SymlinkMethodInstance[] }) {
+function show(options: { instances: SymlinkMethodInstance[]; allowSkip?: boolean }) {
     console.debug('[SymlinkMethodCards] show', options)
     stopAllPlans()
     for (const timer of rescanTimers.values()) window.clearTimeout(timer)
@@ -1194,6 +1311,8 @@ function show(options: { instances: SymlinkMethodInstance[] }) {
     pendingSnapshots.clear()
     snapshotFlushPending = false
     instances.value = options.instances
+    allowSkip.value = options.allowSkip ?? false
+    skippedInstances.value.clear()
     instanceChoices.value = {}
     snapshots.value = {}
     detectedByInstance.value = {}

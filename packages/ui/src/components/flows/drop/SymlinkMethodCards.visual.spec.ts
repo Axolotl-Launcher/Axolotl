@@ -14,6 +14,7 @@ const plans = vi.hoisted(() => ({
     start: vi.fn(),
     cancel: vi.fn(),
     getLoaderVersions: vi.fn(),
+    openPath: vi.fn(),
 }))
 vi.mock('#ui/providers', async () => ({
     ...(await import('../../../providers/instance-import')),
@@ -23,6 +24,7 @@ vi.mock('#ui/providers', async () => ({
         startImportPlan: plans.start,
         cancelImportPlan: plans.cancel,
         getLoaderVersions: plans.getLoaderVersions,
+        openPath: plans.openPath,
     }),
 }))
 vi.mock('#ui/components/modal/NewModal.vue', () => ({
@@ -49,6 +51,7 @@ beforeEach(() => {
     vi.resetAllMocks()
     plans.cancel.mockResolvedValue(undefined)
     plans.getLoaderVersions.mockResolvedValue(['0.16.9'])
+    plans.openPath.mockResolvedValue(undefined)
 })
 
 afterEach(() => vi.unstubAllGlobals())
@@ -157,11 +160,11 @@ function holdSnapshots() {
     }
 }
 
-function mountCards() {
+function mountCards(stubStyledInput = true) {
     return mount(SymlinkMethodCards, {
         global: {
             directives: { tooltip: {} },
-            stubs: { Combobox: true, Chips: true, StyledInput: true },
+            stubs: { Combobox: true, Chips: true, StyledInput: stubStyledInput },
         },
     })
 }
@@ -505,6 +508,85 @@ it('does not start a native plan when its snapshot listener failed to register',
                 .find((button) => button.text() === 'Confirm')!
                 .attributes('disabled'),
         ).toBeDefined()
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it('retries one failed Modrinth scan and confirms only the remaining profile with a partial estimate', async () => {
+    const applyFrame = holdSnapshots()
+    let receive!: (value: ImportPlanSnapshot) => void
+    plans.listen.mockImplementation(async (callback) => {
+        receive = callback
+        return vi.fn()
+    })
+    plans.start.mockImplementation(async (request) => request.requestId)
+    const wrapper = mountCards(false)
+    const basePath = 'C:/Users/Steve/AppData/Roaming/ModrinthApp'
+    const profiles = ['missing-world', 'present-world'].map((key) => ({
+        name: 'Shared name',
+        path: `D:/Modrinth Data/profiles/${key}`,
+        sourceKey: key,
+        launcherType: 'ModrinthApp',
+        basePath,
+    }))
+    const buttonByName = (name: string) =>
+        wrapper.findAll('button').find((button) => button.text() === name)!
+    try {
+        wrapper.vm.show({ instances: profiles, allowSkip: true })
+        await flushPromises()
+        const [first, second] = plans.start.mock.calls.map(([request]) => request)
+        expect(first).toMatchObject({
+            instanceFolder: 'missing-world',
+            instancePath: profiles[0].path,
+        })
+        expect(second).toMatchObject({
+            instanceFolder: 'present-world',
+            instancePath: profiles[1].path,
+        })
+        expect(wrapper.findAllComponents({ name: 'Combobox' })).toHaveLength(0)
+        const result = {
+            ...snapshot(second.requestId, second.instancePath),
+            estimateUnavailable: true,
+        }
+        receive({
+            ...snapshot(first.requestId, first.instancePath, 'error'),
+            error: 'Profile directory is unavailable',
+        })
+        receive(result)
+        receive({ ...result, stage: 'scanning', estimateUnavailable: false })
+        await applyFrame()
+        expect(wrapper.get('[role="alert"]').text()).toBe('Profile directory is unavailable')
+        await buttonByName('Retry').trigger('click')
+        await flushPromises()
+        const retry = plans.start.mock.calls[2][0]
+        expect(retry).toMatchObject({ instanceFolder: first.instanceFolder })
+        expect(retry.requestId).not.toBe(first.requestId)
+        receive(snapshot(first.requestId, first.instancePath))
+        receive({
+            ...snapshot(retry.requestId, retry.instancePath, 'error'),
+            error: 'Profile is still unavailable',
+        })
+        await applyFrame()
+        expect(wrapper.get('[role="alert"]').text()).toBe('Profile is still unavailable')
+        await buttonByName('Skip this instance').trigger('click')
+        await vi.waitFor(() =>
+            expect(buttonByName('Confirm').attributes('disabled')).toBeUndefined(),
+        )
+        expect(wrapper.text()).toContain(
+            'The download estimate is unavailable. You can still import.',
+        )
+        expect(wrapper.text()).toContain('0.16.9')
+        await wrapper.get('button[aria-label="Import path"]').trigger('click')
+        expect(plans.openPath).toHaveBeenCalledWith(profiles[1].path)
+        await buttonByName('Confirm').trigger('click')
+        expect(wrapper.emitted('confirm')?.[0]?.[0]).toEqual([
+            expect.objectContaining({
+                instanceIndex: 1,
+                instancePath: profiles[1].path,
+                loader: 'fabric',
+            }),
+        ])
     } finally {
         wrapper.unmount()
     }

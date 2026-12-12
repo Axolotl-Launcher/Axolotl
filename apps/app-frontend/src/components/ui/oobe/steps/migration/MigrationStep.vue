@@ -198,7 +198,7 @@ function methodLocked(group: FoundGroup) {
 }
 
 function instanceId(instance: FoundInstance) {
-    return folderKey(instancePathOf(instance))
+    return instance.source_key ?? folderKey(instancePathOf(instance))
 }
 
 /** A version's own folder name, without the launcher's folder prefix. */
@@ -233,6 +233,7 @@ async function importSelected() {
                     path: group.launcher.path,
                     instanceName: instance.name,
                     instancePath: instancePathOf(instance),
+                    sourceKey: instance.source_key,
                 })),
         )
     importing.value = true

@@ -4616,6 +4616,15 @@
   "drop.symlink_method.plan_failed": {
     "message": "未能估算进度"
   },
+  "drop.symlink_method.estimate_unavailable": {
+    "message": "暂时无法估算下载量，仍可继续导入。"
+  },
+  "drop.symlink_method.retry": {
+    "message": "重试"
+  },
+  "drop.symlink_method.skip_instance": {
+    "message": "跳过此实例"
+  },
   "drop.symlink_method.unrecognized": {
     "message": "未识别"
   },

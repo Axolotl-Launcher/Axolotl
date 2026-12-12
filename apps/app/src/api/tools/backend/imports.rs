@@ -88,7 +88,9 @@ pub(super) async fn execute(
                     request_id: uuid::Uuid::new_v4().to_string(),
                     launcher_type,
                     base_path: base.clone(),
-                    instance_folder: candidate.name.clone(),
+                    instance_folder: candidate
+                        .source_key
+                        .unwrap_or_else(|| candidate.name.clone()),
                     instance_path: Some(path.to_string_lossy().into_owned()),
                     game_version: None,
                     loader: None,
@@ -140,7 +142,7 @@ pub(super) async fn execute(
                     .import_plans
                     .insert(&context.session_id, 1, source)?;
             Ok(
-                json!({"plan_id":handle,"game_version":snapshot.game_version,"loader":snapshot.loader,"loader_version":snapshot.loader_version,"mod_count":snapshot.mod_count,"cache":snapshot.cache,"local":snapshot.local,"network":snapshot.network,"migrate":snapshot.migrate,"mode":"copy","source_contents_frozen":false}),
+                json!({"plan_id":handle,"game_version":snapshot.game_version,"loader":snapshot.loader,"loader_version":snapshot.loader_version,"mod_count":snapshot.mod_count,"cache":(!snapshot.estimate_unavailable).then_some(snapshot.cache),"local":(!snapshot.estimate_unavailable).then_some(snapshot.local),"network":(!snapshot.estimate_unavailable).then_some(snapshot.network),"migrate":snapshot.migrate,"estimate_unavailable":snapshot.estimate_unavailable,"mode":"copy","source_contents_frozen":false}),
             )
         }
         Command::InstanceExecuteImport { plan_id } => {

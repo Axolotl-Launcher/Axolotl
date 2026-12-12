@@ -42,7 +42,7 @@ pub mod hmcl;
 pub mod hmcl_config;
 pub(crate) mod instance_json;
 pub mod mmc;
-mod modrinth_app;
+pub(crate) mod modrinth_app;
 mod pcl;
 pub use pcl::config_exists;
 pub use pcl::read_pcl_registry;
@@ -53,6 +53,9 @@ pub mod pe_info;
 pub struct ImportableInstance {
     pub name: String,
     pub path: String,
+    /// For database-backed imports, the key used to select the source record.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_key: Option<String>,
     /// Whether this instance qualifies for compatible mode import (single
     /// version with a shared `mods/` directory and no version isolation).
     #[serde(default)]
@@ -111,7 +114,7 @@ pub async fn get_importable_instances(
     let instances = match launcher_type {
         ImportLauncherType::Axolotl => get_axolotl_instances(&base_path).await,
         ImportLauncherType::ModrinthApp => {
-            get_modrinth_app_instances(&base_path).await
+            modrinth_app::discover(&base_path).await
         }
         ImportLauncherType::GDLauncher | ImportLauncherType::ATLauncher => {
             get_instances_subfolder_scan(&base_path, "instances", launcher_type)
@@ -238,30 +241,12 @@ async fn get_instances_subfolder_scan(
                 result.push(ImportableInstance {
                     path: path.to_string_lossy().to_string(),
                     name,
-                    compatible_mode: false,
-                    version_path: None,
+                    ..Default::default()
                 });
             }
         }
     }
     Ok(result)
-}
-
-/// Collects Modrinth launcher profiles from its internal database.
-async fn get_modrinth_app_instances(
-    base_path: &Path,
-) -> crate::Result<Vec<ImportableInstance>> {
-    let names =
-        modrinth_app::get_importable_instances(base_path.to_path_buf()).await?;
-    Ok(names
-        .into_iter()
-        .map(|n| ImportableInstance {
-            name: n.clone(),
-            path: n,
-            compatible_mode: false,
-            version_path: None,
-        })
-        .collect())
 }
 
 /// Collects PCL2 / PCL2CE instances from the registry and CE config,
@@ -326,8 +311,7 @@ async fn get_axolotl_instances(
         return Ok(vec![ImportableInstance {
             name,
             path: base_path.to_string_lossy().to_string(),
-            compatible_mode: false,
-            version_path: None,
+            ..Default::default()
         }]);
     }
 
@@ -356,8 +340,7 @@ async fn scan_axolotl_instances(
             instances.push(ImportableInstance {
                 name: name.to_string_lossy().to_string(),
                 path: path.to_string_lossy().to_string(),
-                compatible_mode: false,
-                version_path: None,
+                ..Default::default()
             });
         }
     }
@@ -405,8 +388,7 @@ async fn get_generic_instances(
                 instances.push(ImportableInstance {
                     name: name.to_string_lossy().to_string(),
                     path: path.to_string_lossy().to_string(),
-                    compatible_mode: false,
-                    version_path: None,
+                    ..Default::default()
                 });
             }
         }
@@ -483,13 +465,12 @@ async fn get_unknown_launcher_instances(
 
     // ModrinthApp: uses its internal SQLite database; query real physical
     // profile paths for accurate dedup.
-    for (iname, ipath) in modrinth_app::get_importable_instances_with_paths(
-        base_path.to_path_buf(),
-    )
-    .await
-    .unwrap_or_default()
+    for instance in modrinth_app::discover(base_path).await.unwrap_or_default()
     {
-        collector.push(iname, ipath);
+        collector.push(
+            instance.source_key.unwrap_or(instance.name),
+            PathBuf::from(instance.path),
+        );
     }
 
     collect_subfolder_launcher_instances(&mut collector, base_path).await;
@@ -508,8 +489,7 @@ async fn get_unknown_launcher_instances(
             collector.instances.push(ImportableInstance {
                 name,
                 path: path.to_string_lossy().to_string(),
-                compatible_mode: false,
-                version_path: None,
+                ..Default::default()
             });
         }
     }
@@ -570,8 +550,7 @@ async fn collect_launcher_instances(
             game_dir_instances.push(ImportableInstance {
                 name: iname,
                 path: ipath.to_string_lossy().to_string(),
-                compatible_mode: false,
-                version_path: None,
+                ..Default::default()
             });
         }
         for mut inst in game_dir_instances {
@@ -604,8 +583,7 @@ impl InstanceCollector {
         self.push_instance(ImportableInstance {
             name,
             path: path.to_string_lossy().to_string(),
-            compatible_mode: false,
-            version_path: None,
+            ..Default::default()
         });
     }
 
@@ -765,6 +743,43 @@ pub(crate) async fn import_instance_with_reporter(
     reporter: InstallProgressReporter,
     symlink: bool,
 ) -> crate::Result<()> {
+    if launcher_type == ImportLauncherType::ModrinthApp {
+        let source = modrinth_app::resolve_profile(
+            &base_path,
+            &instance_folder,
+            instance_path.as_deref(),
+        )
+        .await?;
+        if instance_path
+            .as_deref()
+            .is_some_and(|path| Path::new(path).is_absolute())
+            && (overrides
+                .game_version
+                .as_ref()
+                .is_some_and(|value| *value != source.game_version)
+                || overrides.loader.is_some_and(|value| value != source.loader)
+                || overrides.loader_version.as_ref().is_some_and(|value| {
+                    Some(value) != source.loader_version.as_ref()
+                }))
+        {
+            return Err(crate::ErrorKind::InputError(
+                "Modrinth profile versions changed. Select the instance again."
+                    .into(),
+            )
+            .into());
+        }
+        return modrinth_app::import_instance(
+            source,
+            instance_id,
+            reporter,
+            InstallPhaseDetails::Import {
+                launcher_type,
+                instance_folder,
+            },
+            symlink,
+        )
+        .await;
+    }
     let instance_path = PathBuf::from(instance_path.ok_or_else(|| {
         crate::ErrorKind::InputError(
             "Import source path is required".to_string(),
@@ -874,17 +889,6 @@ async fn import_via_launcher(
             )
             .await
         }
-        ImportLauncherType::ModrinthApp => {
-            modrinth_app::import_instance(
-                base_path.clone(),
-                instance_folder.clone(),
-                instance_id,
-                reporter.clone(),
-                details,
-                *symlink,
-            )
-            .await
-        }
         ImportLauncherType::PCL2 | ImportLauncherType::PCL2CE => {
             let (game_dir, version_path) =
                 split_generic_game_dir_and_version(instance_path);
@@ -938,7 +942,7 @@ async fn import_via_launcher(
             )
             .await
         }
-        ImportLauncherType::Unknown => {
+        ImportLauncherType::Unknown | ImportLauncherType::ModrinthApp => {
             unreachable!("handled by import_instance_inner")
         }
     }
@@ -1537,7 +1541,27 @@ pub(crate) async fn finish_import(
     symlink: bool,
 ) -> crate::Result<()> {
     let local_source = LocalRuntimeSource::discover(&dotminecraft);
+    finish_import_with_local_source(
+        instance_id,
+        dotminecraft,
+        io_semaphore,
+        reporter,
+        details,
+        symlink,
+        local_source,
+    )
+    .await
+}
 
+async fn finish_import_with_local_source(
+    instance_id: &str,
+    dotminecraft: PathBuf,
+    io_semaphore: &IoSemaphore,
+    reporter: InstallProgressReporter,
+    details: InstallPhaseDetails,
+    symlink: bool,
+    local_source: Option<LocalRuntimeSource>,
+) -> crate::Result<()> {
     // Respect an explicitly chosen game-dir override (the user's isolated /
     // not-isolated selection, already stored on the instance row at creation).
     // Only fall back to auto-detection for symlink imports that did not carry

@@ -58,6 +58,7 @@ pub(crate) mod lock_diagnostics;
 pub(crate) mod maintenance;
 pub(crate) mod minecraft_device_tokens;
 pub(crate) mod minecraft_users;
+pub(crate) mod modrinth_import;
 #[cfg(test)]
 pub(crate) mod modrinth_users;
 pub(crate) mod official_login_proof;

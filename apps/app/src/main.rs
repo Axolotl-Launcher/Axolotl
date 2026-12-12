@@ -19,7 +19,7 @@ use std::{
     time::Instant,
 };
 use tauri::{
-    Emitter, Listener, Manager,
+    Emitter, Manager,
     http::{Response, StatusCode, header},
 };
 use tauri_plugin_fs::FsExt;
@@ -982,6 +982,11 @@ fn main() {
     tracing::info!("Initialized tracing subscriber. Loading Axolotl Launcher!");
 
     let mut builder = tauri::Builder::default()
+        .manage(lightweight_mode::LightweightMode::with_opening_command(
+            std::env::args_os()
+                .nth(1)
+                .map(|arg| arg.to_string_lossy().into_owned()),
+        ))
         .register_uri_scheme_protocol(
             "axolotl-skin",
             move |context, request| {
@@ -1029,25 +1034,17 @@ fn main() {
 
     builder = builder
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            if let Some(payload) = args.get(1) {
-                tracing::info!(
-                    "Handling deep link from arg {}",
-                    api::utils::command_log_label(payload)
-                );
-                let payload = payload.clone();
-                tauri::async_runtime::spawn(api::utils::handle_command(
-                    payload,
-                ));
-            }
-
             // A second launch must restore the launcher UI. The main window
             // may be hidden or destroyed when the app is in lightweight mode,
             // so focusing it is not enough (see #490).
             let app = app.clone();
+            let commands = args.into_iter().skip(1).take(1).collect();
             tauri::async_runtime::spawn(async move {
-                let _ = app.state::<lightweight_mode::LightweightMode>()
-                    .exit(&app)
-                    .await;
+                if let Err(error) =
+                    lightweight_mode::open_commands(app, commands, true).await
+                {
+                    tracing::warn!(%error, "Could not handle the second launcher invocation");
+                }
             });
         }))
         .plugin(tauri_plugin_http::init())
@@ -1085,6 +1082,8 @@ fn main() {
             if webview.label() == "main" {
                 startup_phase(match payload.event() {
                     tauri::webview::PageLoadEvent::Started => {
+                        webview.state::<lightweight_mode::LightweightMode>()
+                            .begin_frontend_load();
                         "webview_page_load_started"
                     }
                     tauri::webview::PageLoadEvent::Finished => {
@@ -1111,46 +1110,6 @@ fn main() {
                 {
                     tracing::warn!(%error, "Could not schedule the fallback main window presentation");
                 }
-            });
-
-            #[cfg(target_os = "macos")]
-            {
-                let payload = macos::deep_link::get_or_init_payload(app);
-
-                let mtx_copy = payload.payload;
-                app.listen("deep-link://new-url", move |url| {
-                    let mtx_copy_copy = mtx_copy.clone();
-                    let request = url.payload().to_owned();
-
-                    tauri::async_runtime::spawn(async move {
-                        tracing::info!(
-                            "Handling deep link {}",
-                            api::utils::command_log_label(&request)
-                        );
-
-                        let mut payload = mtx_copy_copy.lock().await;
-                        if payload.is_none() {
-                            *payload =
-                                api::utils::command_strings(request.clone())
-                                    .into_iter()
-                                    .next();
-                        }
-
-                        let _ = api::utils::handle_command(request).await;
-                    });
-                });
-            };
-
-            #[cfg(not(target_os = "macos"))]
-            app.listen("deep-link://new-url", |url| {
-                let payload = url.payload().to_owned();
-                tracing::info!(
-                    "Handling deep link {}",
-                    api::utils::command_log_label(&payload)
-                );
-                tauri::async_runtime::spawn(api::utils::handle_command(
-                    payload,
-                ));
             });
 
             #[cfg(target_os = "macos")]
@@ -1416,25 +1375,20 @@ fn main() {
                 }
                 #[cfg(target_os = "macos")]
                 if let tauri::RunEvent::Opened { urls } = event {
-                    tracing::info!("Handling webview open");
-
-                    let file = urls
+                    // The deep-link plugin also emits these URLs as an event.
+                    // Process the native batch here, once for each OS delivery.
+                    let commands: Vec<_> = urls
                         .into_iter()
-                        .find_map(|url| url.to_file_path().ok());
-
-                    if let Some(file) = file {
-                        let payload =
-                            macos::deep_link::get_or_init_payload(app);
-
-                        let mtx_copy = payload.payload;
-                        let request = file.to_string_lossy().to_string();
+                        .filter_map(lightweight_mode::opened_url_command)
+                        .collect();
+                    if !commands.is_empty() {
+                        let app = app.clone();
                         tauri::async_runtime::spawn(async move {
-                            let mut payload = mtx_copy.lock().await;
-                            if payload.is_none() {
-                                *payload = Some(request.clone());
+                            if let Err(error) = lightweight_mode::open_commands(
+                                app, commands, false,
+                            ).await {
+                                tracing::warn!(%error, "Could not handle the native opening request");
                             }
-
-                            let _ = api::utils::handle_command(request).await;
                         });
                     }
                 }

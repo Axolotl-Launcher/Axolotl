@@ -184,12 +184,7 @@ import {
 import { resolveAllBindings } from '@/helpers/shortcut-bindings'
 import { getSidebarExpanded, setSidebarExpanded } from '@/helpers/sidebar-state.ts'
 import { createStartupProgress } from '@/helpers/startup-progress'
-import {
-    type DirectoryMoveWarning,
-    get_opening_command,
-    initialize_state,
-    set_discord_activity,
-} from '@/helpers/state'
+import { type DirectoryMoveWarning, initialize_state, set_discord_activity } from '@/helpers/state'
 import { applyThemeRuntime, reapplyThemeRuntime } from '@/helpers/theme-pack-runtime'
 import {
     createThemePackPagesRefresher,
@@ -591,6 +586,7 @@ const closeChoiceRemember = ref(false)
 const closeRequestInProgress = ref(false)
 let allowWindowClose = false
 let unlistenCloseRequested: (() => void) | undefined
+let unlistenCommand: (() => void) | undefined
 let unlistenLightweightModeError: (() => void) | undefined
 let unlistenSystemAccentColor: (() => void) | undefined
 let maximizedStateTimer: ReturnType<typeof setTimeout> | undefined
@@ -971,6 +967,7 @@ onUnmounted(async () => {
     window.removeEventListener('mousedown', handleShortcutMouse, true)
     window.removeEventListener('wheel', handleShortcutWheel, { capture: true })
     unlistenCloseRequested?.()
+    unlistenCommand?.()
     unlistenLightweightModeError?.()
     unlistenSystemAccentColor?.()
     document.body.removeEventListener('click', handleClick)
@@ -1810,7 +1807,7 @@ async function setupApp(directoryMoveWarning?: DirectoryMoveWarning | null) {
         }).id
     })
 
-    get_opening_command().then(handleCommand)
+    void connectOpeningCommands().catch(handleError)
 }
 
 type SystemAccentColorPayload = {
@@ -2483,35 +2480,40 @@ onMounted(() => {
     )
     setModpackAlreadyInstalledModal(modpackAlreadyInstalledModal.value)
     setServerAddServerToInstanceModal(addServerToInstanceModal.value)
-    void (async () => {
-        try {
-            const ready = await invoke<{
-                pending_crashes: { instance_id: string; uuid: string }[]
-                pending_commands: Parameters<typeof handleCommand>[0][]
-            }>('lightweight_mode_frontend_ready', { route: route.fullPath })
-            for (const pendingCrash of ready.pending_crashes) {
-                const instance = await getInstance(pendingCrash.instance_id).catch(() => null)
-                await minecraftCrashModal.value?.handleWarning({
-                    message: `Instance ${instance?.name || 'Minecraft'} has crashed`,
-                    kind: 'minecraft_crash',
-                    instance_id: pendingCrash.instance_id,
-                    instance_name: instance?.name || 'Minecraft',
-                })
-            }
-            for (const command of ready.pending_commands) await handleCommand(command)
-        } catch (error) {
-            handleError(error)
-        }
-    })()
 })
 
 const accounts = ref<InstanceType<typeof AccountsCard> | null>(null)
 provide('accountsCard', accounts)
 
-command_listener(handleCommand)
+async function connectOpeningCommands() {
+    const unlisten = await command_listener((command: AppCommand) => {
+        void handleCommand(command).catch(handleError)
+    })
+    if (appUnmounted) {
+        unlisten()
+        return
+    }
+    unlistenCommand = unlisten
 
-async function handleCommand(e: AppCommand | null) {
-    if (!e) return
+    // Subscribe before marking this webview ready to receive new commands.
+    const ready = await invoke<{
+        pending_crashes: { instance_id: string; uuid: string }[]
+        pending_commands: AppCommand[]
+    }>('lightweight_mode_frontend_ready', { route: route.fullPath })
+    if (appUnmounted) return
+    for (const pendingCrash of ready.pending_crashes) {
+        const instance = await getInstance(pendingCrash.instance_id).catch(() => null)
+        await minecraftCrashModal.value?.handleWarning({
+            message: `Instance ${instance?.name || 'Minecraft'} has crashed`,
+            kind: 'minecraft_crash',
+            instance_id: pendingCrash.instance_id,
+            instance_name: instance?.name || 'Minecraft',
+        })
+    }
+    for (const command of ready.pending_commands) await handleCommand(command).catch(handleError)
+}
+
+async function handleCommand(e: AppCommand) {
     if (e.event === 'OpenRoute') {
         const target = resolveOpenRoute(e.path ?? '', e.query ?? null)
         if (!target) {

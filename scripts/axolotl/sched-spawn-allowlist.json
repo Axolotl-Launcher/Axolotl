@@ -533,13 +533,12 @@
     {
       "file": "apps/app/src/lightweight_mode.rs",
       "form": "tauri::async_runtime::spawn",
-      "count": 9,
+      "count": 8,
       "reason": "phase-0 baseline: existing Tauri runtime spawn; moves to scheduler dispatch with the governed items (spec §5.6) or stays operation-scoped",
       "sites": [
         "handle_menu_event: tauri::async_runtime::spawn(async move {",
         "handle_menu_event: tauri::async_runtime::spawn(async move {",
         "handle_menu_event: tauri::async_runtime::spawn(async move {",
-        "init: tauri::async_runtime::spawn(async move {",
         "init: tauri::async_runtime::spawn(async move {",
         "lightweight_mode_enter: tauri::async_runtime::spawn(async move {",
         "process_event: tauri::async_runtime::spawn(async move {",
@@ -577,14 +576,11 @@
     {
       "file": "apps/app/src/main.rs",
       "form": "tauri::async_runtime::spawn",
-      "count": 8,
+      "count": 5,
       "reason": "phase-0 baseline: existing Tauri runtime spawn; moves to scheduler dispatch with the governed items (spec §5.6) or stays operation-scoped",
       "sites": [
         "initialize_state: tauri::async_runtime::spawn(async move {",
         "initialize_state: tauri::async_runtime::spawn(async {",
-        "main: tauri::async_runtime::spawn(api::utils::handle_command(",
-        "main: tauri::async_runtime::spawn(api::utils::handle_command(",
-        "main: tauri::async_runtime::spawn(async move {",
         "main: tauri::async_runtime::spawn(async move {",
         "main: tauri::async_runtime::spawn(async move {",
         "main: tauri::async_runtime::spawn(async move {"

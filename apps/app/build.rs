@@ -1075,7 +1075,6 @@ fn main() {
                         "export_launcher_logs",
                         "show_app_db_backups_folder",
                         "progress_bars_list",
-                        "get_opening_command",
                         "get_minecraft_news",
                     ])
                     .default_permission(

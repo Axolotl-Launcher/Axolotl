@@ -5,10 +5,7 @@
 use serde::{Deserialize, Serialize};
 use tauri::Runtime;
 use tauri_plugin_opener::OpenerExt;
-use theseus::{
-    handler,
-    prelude::{CommandPayload, DirectoryInfo, app_db_backup_dir},
-};
+use theseus::prelude::{DirectoryInfo, app_db_backup_dir};
 
 use crate::api::{Result, TheseusSerializableError};
 use async_zip::tokio::write::ZipFileWriter;
@@ -33,7 +30,6 @@ pub fn init<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
             export_launcher_logs,
             show_app_db_backups_folder,
             progress_bars_list,
-            get_opening_command,
             get_minecraft_news
         ])
         .build()
@@ -874,51 +870,6 @@ pub async fn show_app_db_backups_folder<R: Runtime>(
     Ok(())
 }
 
-// Get opening command
-// For example, if a user clicks on an .mrpack to open the app.
-// This should be called once and only when the app is done booting up and ready to receive a command
-// Returns a Command struct- see events.js
-#[tracing::instrument(skip_all, level = "info")]
-#[tauri::command]
-#[cfg(target_os = "macos")]
-pub async fn get_opening_command(
-    state: tauri::State<'_, crate::macos::deep_link::InitialPayload>,
-) -> Result<Option<CommandPayload>> {
-    let payload = state.payload.lock().await;
-    let cmd_arg = std::env::args_os()
-        .nth(1)
-        .map(|path| path.to_string_lossy().to_string());
-
-    return if let Some(payload) = payload.as_ref() {
-        tracing::info!("opening command {}", command_log_label(payload));
-
-        Ok(Some(handler::parse_command(payload).await?))
-    } else if let Some(cmd_arg) = cmd_arg {
-        tracing::info!("opening command received");
-
-        Ok(Some(handler::parse_command(&cmd_arg).await?))
-    } else {
-        Ok(None)
-    };
-}
-
-#[tracing::instrument(skip_all, level = "info")]
-#[tauri::command]
-#[cfg(not(target_os = "macos"))]
-pub async fn get_opening_command() -> Result<Option<CommandPayload>> {
-    // Tauri is not CLI, we use arguments as path to file to call
-    let cmd_arg = std::env::args_os().nth(1);
-
-    tracing::info!("opening command received");
-
-    let cmd_arg = cmd_arg.map(|path| path.to_string_lossy().to_string());
-    if let Some(cmd) = cmd_arg {
-        tracing::debug!("Opening command: {}", command_log_label(&cmd));
-        return Ok(Some(handler::parse_command(&cmd).await?));
-    }
-    Ok(None)
-}
-
 #[tracing::instrument(skip_all, level = "info")]
 #[tauri::command]
 pub async fn get_minecraft_news(
@@ -928,62 +879,6 @@ pub async fn get_minecraft_news(
         theseus::minecraft_news::get_minecraft_news(limit.unwrap_or(12))
             .await?,
     )
-}
-
-pub(crate) fn command_log_label(command: &str) -> &str {
-    if theseus::third_party_accounts::is_callback_candidate(command)
-        || serde_json::from_str::<Vec<String>>(command).is_ok_and(|commands| {
-            commands.iter().any(|command| {
-                theseus::third_party_accounts::is_callback_candidate(command)
-            })
-        })
-    {
-        "[OAuth callback]"
-    } else {
-        command
-    }
-}
-
-// Both protocol callbacks and file-opening commands arrive through this path.
-pub async fn handle_command(command: String) -> Result<()> {
-    let mut first_error = None;
-    for command in command_strings(command) {
-        tracing::info!("handle command: {}", command_log_label(&command));
-        if let Err(error) =
-            theseus::handler::parse_and_emit_command(&command).await
-        {
-            first_error.get_or_insert(error);
-        }
-    }
-    if let Some(error) = first_error {
-        return Err(error.into());
-    }
-    Ok(())
-}
-
-pub(crate) fn command_strings(command: String) -> Vec<String> {
-    serde_json::from_str::<Vec<String>>(&command)
-        .unwrap_or_else(|_| vec![command])
-}
-
-#[cfg(test)]
-mod command_tests {
-    use super::*;
-
-    #[test]
-    fn opening_events_preserve_every_command_in_order() {
-        assert_eq!(
-            command_strings("axolotl://browse/mod".into()),
-            ["axolotl://browse/mod"]
-        );
-        assert_eq!(
-            command_strings(
-                r#"["axolotl://browse/mod","example.mrpack"]"#.into()
-            ),
-            ["axolotl://browse/mod", "example.mrpack"]
-        );
-        assert!(command_strings("[]".into()).is_empty());
-    }
 }
 
 // Remove when (and if) https://github.com/tauri-apps/tauri/issues/12022 is implemented

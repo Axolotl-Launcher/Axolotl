@@ -61,8 +61,7 @@
     "theseus_gui::api::resources::REQUESTS",
     "theseus_gui::api::schematic_preview::REQUEST_CANCELLATIONS",
     "theseus_gui::api::schematic_preview::SESSIONS",
-    "theseus_gui::api::search_cancellation::SEARCH_CANCELLATIONS",
-    "theseus_gui::macos::deep_link::InitialPayload.payload"
+    "theseus_gui::api::search_cancellation::SEARCH_CANCELLATIONS"
   ],
   "G-4": [
     "theseus::util::download::h2_stream_budget::AUTHORITY_BUDGETS",

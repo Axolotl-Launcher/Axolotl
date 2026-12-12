@@ -69,9 +69,8 @@ struct LightweightModeState {
     route: String,
     running_processes: usize,
     pending_crashes: VecDeque<PendingCrash>,
-    pending_commands: VecDeque<CommandPayload>,
+    pending_commands: VecDeque<String>,
     frontend_ready: bool,
-    restoring: bool,
     running_instance_ids: HashSet<String>,
 }
 
@@ -84,9 +83,24 @@ impl Default for LightweightModeState {
             pending_crashes: VecDeque::new(),
             pending_commands: VecDeque::new(),
             frontend_ready: false,
-            restoring: false,
             running_instance_ids: HashSet::new(),
         }
+    }
+}
+
+impl LightweightModeState {
+    fn defer_commands(&mut self, commands: &mut Vec<String>) {
+        if !self.frontend_ready {
+            self.pending_commands.extend(commands.drain(..));
+        }
+    }
+
+    fn mark_frontend_ready(&mut self) -> (Vec<PendingCrash>, Vec<String>) {
+        self.frontend_ready = true;
+        (
+            self.pending_crashes.drain(..).collect(),
+            self.pending_commands.drain(..).collect(),
+        )
     }
 }
 
@@ -121,6 +135,23 @@ pub(crate) fn prevent_implicit_tray_exit(
 }
 
 impl LightweightMode {
+    pub fn with_opening_command(command: Option<String>) -> Self {
+        Self(
+            Mutex::new(LightweightModeState {
+                pending_commands: command.into_iter().collect(),
+                ..Default::default()
+            }),
+            Default::default(),
+            Default::default(),
+        )
+    }
+
+    pub fn begin_frontend_load(&self) {
+        if let Ok(mut state) = self.0.lock() {
+            state.frontend_ready = false;
+        }
+    }
+
     async fn enter(&self, app: &AppHandle) -> Result<(), String> {
         self.enter_internal(app, true).await
     }
@@ -187,18 +218,10 @@ impl LightweightMode {
                 return show_main_window(app);
             }
             state.frontend_ready = false;
-            state.restoring = true;
             state.route.clone()
         };
-        let result = wait_for_main_window_destruction(app)
-            .await
-            .and_then(|()| create_main_window(app, &route));
-        if let Err(error) = result {
-            if let Ok(mut state) = self.0.lock() {
-                state.restoring = false;
-            }
-            return Err(error);
-        }
+        wait_for_main_window_destruction(app).await?;
+        create_main_window(app, &route)?;
         if let Ok(mut state) = self.0.lock() {
             state.active = false;
             if let Some(theseus_state) = theseus::State::get_if_initialized() {
@@ -320,37 +343,50 @@ impl LightweightMode {
             state.route = route;
         }
     }
+}
 
-    fn mark_frontend_ready(&self) -> (Vec<PendingCrash>, Vec<CommandPayload>) {
-        self.0
-            .lock()
-            .map(|mut state| {
-                state.frontend_ready = true;
-                state.restoring = false;
-                (
-                    state.pending_crashes.drain(..).collect(),
-                    state.pending_commands.drain(..).collect(),
-                )
-            })
-            .unwrap_or_else(|_| (Vec::new(), Vec::new()))
+pub async fn open_commands(
+    app: AppHandle,
+    mut commands: Vec<String>,
+    focus_main_window: bool,
+) -> Result<(), String> {
+    let mode = app.state::<LightweightMode>();
+    let restore_window = {
+        let mut state = mode.0.lock().map_err(|error| error.to_string())?;
+        state.defer_commands(&mut commands);
+        state.active || focus_main_window
+    };
+
+    if restore_window && let Err(error) = mode.exit(&app).await {
+        tracing::warn!(%error, "Could not restore the launcher for an opening request");
     }
-
-    fn queue_command(&self, command: CommandPayload) {
-        if let Ok(mut state) = self.0.lock() {
-            state.pending_commands.push_back(command);
+    for command in commands {
+        if let Err(error) =
+            theseus::handler::parse_and_emit_command(&command).await
+        {
+            log_open_command_error(&command, &error);
         }
     }
+    Ok(())
+}
 
-    fn is_frontend_ready(&self) -> bool {
-        self.0
-            .lock()
-            .map(|state| state.frontend_ready)
-            .unwrap_or(false)
+fn log_open_command_error(command: &str, error: &theseus::Error) {
+    if theseus::third_party_accounts::is_callback_candidate(command) {
+        tracing::warn!("Failed to handle the OAuth callback");
+    } else {
+        tracing::warn!(%error, "Failed to handle a launcher opening request");
     }
+}
 
-    fn is_restoring(&self) -> bool {
-        self.0.lock().map(|state| state.restoring).unwrap_or(false)
+#[cfg(any(target_os = "macos", test))]
+pub fn opened_url_command(url: tauri::Url) -> Option<String> {
+    if url.scheme() == "file" {
+        return url
+            .to_file_path()
+            .ok()
+            .map(|path| path.to_string_lossy().into_owned());
     }
+    Some(url.into())
 }
 
 /// Runs the post-enter maintenance work off the caller's thread: stop idle
@@ -578,14 +614,25 @@ async fn rename_minecraft_window(
 
 #[tracing::instrument(skip_all, level = "info")]
 #[tauri::command]
-pub fn lightweight_mode_frontend_ready(
+pub async fn lightweight_mode_frontend_ready(
     app: AppHandle,
     route: String,
 ) -> Result<FrontendReadyPayload, String> {
     let state = app.state::<LightweightMode>();
     state.set_route(route);
-    let (pending_crashes, pending_commands) = state.mark_frontend_ready();
+    let (pending_crashes, commands) = state
+        .0
+        .lock()
+        .map_err(|error| error.to_string())?
+        .mark_frontend_ready();
     schedule_tray_menu_update(&app, TrayChange::Presentation);
+    let mut pending_commands = Vec::with_capacity(commands.len());
+    for command in commands {
+        match theseus::handler::parse_command(&command).await {
+            Ok(command) => pending_commands.push(command),
+            Err(error) => log_open_command_error(&command, &error),
+        }
+    }
     Ok(FrontendReadyPayload {
         pending_crashes,
         pending_commands,
@@ -772,7 +819,6 @@ fn handle_menu_event(app: &AppHandle, id: &str) {
 }
 
 pub fn init(app: &AppHandle) {
-    app.manage(LightweightMode::default());
     let tray = TrayIconBuilder::with_id(TRAY_ID)
         .icon(
             app.default_window_icon()
@@ -821,33 +867,56 @@ pub fn init(app: &AppHandle) {
     app.listen("settings", move |_| {
         schedule_tray_menu_update(&app_handle, TrayChange::Settings);
     });
-    let app_handle = app.clone();
-    app.listen("command", move |event| {
-        let Ok(command) =
-            serde_json::from_str::<CommandPayload>(event.payload())
-        else {
-            return;
-        };
-        let state = app_handle.state::<LightweightMode>();
-        if state.is_frontend_ready()
-            || (!state.is_active() && !state.is_restoring())
-        {
-            return;
-        }
-        state.queue_command(command);
-        if !state.is_active() {
-            return;
-        }
-        let app = app_handle.clone();
-        tauri::async_runtime::spawn(async move {
-            let _ = app.state::<LightweightMode>().exit(&app).await;
-        });
-    });
 }
 
 #[cfg(test)]
 mod tests {
-    use super::keep_running_on_exit;
+    use super::{LightweightMode, keep_running_on_exit, opened_url_command};
+
+    const WORLD_SHORTCUT: &str = "axolotl://launch?instance_id=local%3Aexample&server=example.org%3A25565";
+
+    #[test]
+    fn restoring_the_frontend_does_not_replay_the_startup_shortcut() {
+        let mode =
+            LightweightMode::with_opening_command(Some(WORLD_SHORTCUT.into()));
+        let (_, commands) = mode.0.lock().unwrap().mark_frontend_ready();
+        assert_eq!(commands, [WORLD_SHORTCUT]);
+
+        mode.begin_frontend_load();
+        let (_, commands) = mode.0.lock().unwrap().mark_frontend_ready();
+        assert!(commands.is_empty());
+
+        let mut new_click = vec![WORLD_SHORTCUT.into()];
+        mode.0.lock().unwrap().defer_commands(&mut new_click);
+        assert_eq!(new_click, [WORLD_SHORTCUT]);
+
+        mode.begin_frontend_load();
+        mode.0.lock().unwrap().defer_commands(&mut new_click);
+        assert!(new_click.is_empty());
+        let (_, commands) = mode.0.lock().unwrap().mark_frontend_ready();
+        assert_eq!(commands, [WORLD_SHORTCUT]);
+        let (_, commands) = mode.0.lock().unwrap().mark_frontend_ready();
+        assert!(commands.is_empty());
+    }
+
+    #[test]
+    fn native_opening_batch_preserves_file_paths_and_order() {
+        let file = std::env::temp_dir().join("Server Pack #1.mrpack");
+        let urls = [
+            WORLD_SHORTCUT.parse().unwrap(),
+            tauri::Url::from_file_path(&file).unwrap(),
+        ];
+        let mut commands =
+            urls.into_iter().filter_map(opened_url_command).collect();
+        let mode = LightweightMode::default();
+        let mut state = mode.0.lock().unwrap();
+        state.defer_commands(&mut commands);
+        assert!(commands.is_empty());
+        assert_eq!(
+            state.mark_frontend_ready().1,
+            [WORLD_SHORTCUT, &file.to_string_lossy()]
+        );
+    }
 
     #[test]
     fn implicit_exit_during_tray_mode_keeps_the_backend_alive() {

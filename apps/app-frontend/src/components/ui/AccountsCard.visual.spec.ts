@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Axolotl Team
 // SPDX-License-Identifier: GPL-3.0-only
 
+import { CheckIcon, CopyIcon } from '@modrinth/assets'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { defineComponent, h, Suspense } from 'vue'
@@ -169,6 +170,63 @@ it.each(['session_only', 'keyring'] as const)(
         }
     },
 )
+
+it('confirms a UUID copy only on the matching row for 2.5 seconds after the last write', async () => {
+    backend.users.mockResolvedValue([account('Alpha'), account('Beta', 'other-account')])
+    backend.heads.mockResolvedValue('data:image/png;base64,avatar')
+    const wrapper = mountCard()
+    await flushPromises()
+    const [alpha, beta] = wrapper.findAll('button[aria-label="Copy UUID"]')
+    const pending = deferred<void>()
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
+    cleanup.push(
+        () => write.mockRestore(),
+        () => vi.useRealTimers(),
+    )
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+
+    write.mockReturnValueOnce(pending.promise)
+    await beta.trigger('click')
+    expect(write).toHaveBeenCalledExactlyOnceWith('saved-id')
+    expect(beta.findComponent(CopyIcon).exists()).toBe(true)
+
+    pending.resolve()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(beta.findComponent(CheckIcon).exists()).toBe(true)
+    expect(alpha.findComponent(CopyIcon).exists()).toBe(true)
+
+    await beta.trigger('click')
+    await vi.advanceTimersByTimeAsync(2499)
+    expect(beta.findComponent(CheckIcon).exists()).toBe(true)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(beta.findComponent(CopyIcon).exists()).toBe(true)
+})
+
+it('clears UUID feedback when a retry fails and ignores a late success', async () => {
+    backend.users.mockResolvedValue([account('Player')])
+    backend.heads.mockResolvedValue('data:image/png;base64,avatar')
+    const wrapper = mountCard()
+    await flushPromises()
+    const button = wrapper.get('button[aria-label="Copy UUID"]')
+    const pending = deferred<void>()
+    const error = new Error('Clipboard unavailable')
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
+    cleanup.push(() => write.mockRestore())
+
+    await button.trigger('click')
+    await flushPromises()
+    expect(button.findComponent(CheckIcon).exists()).toBe(true)
+    write.mockReturnValueOnce(pending.promise).mockRejectedValueOnce(error)
+    await button.trigger('click')
+    await button.trigger('click')
+    await flushPromises()
+    expect(backend.error).toHaveBeenCalledWith(error)
+    expect(button.findComponent(CopyIcon).exists()).toBe(true)
+
+    pending.resolve()
+    await flushPromises()
+    expect(button.findComponent(CopyIcon).exists()).toBe(true)
+})
 
 it('shows an account selected outside the card without a restart', async () => {
     backend.defaultUser.mockResolvedValue(null)

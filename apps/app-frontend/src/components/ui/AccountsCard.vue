@@ -184,7 +184,11 @@
                                 class="button-base border-0 bg-transparent p-1.5 cursor-pointer text-[var(--color-text-tertiary)] hover:text-brand"
                                 @click="copyAccountUuid(account)"
                             >
-                                <CopyIcon />
+                                <CheckIcon
+                                    v-if="copiedAccountId === minecraftAccountId(account)"
+                                    class="text-green"
+                                />
+                                <CopyIcon v-else />
                             </button>
                             <button
                                 v-tooltip="formatMessage(messages.removeAccount)"
@@ -420,6 +424,7 @@
 
 <script setup lang="ts">
 import {
+    CheckIcon,
     CopyIcon,
     LogInIcon,
     PlusIcon,
@@ -445,6 +450,7 @@ import {
 } from '@modrinth/ui'
 import { useQueryClient } from '@tanstack/vue-query'
 import { listen } from '@tauri-apps/api/event'
+import { refAutoReset } from '@vueuse/core'
 import type { Ref } from 'vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -1419,9 +1425,17 @@ async function logout(account: MinecraftCredential) {
     trackEvent('AccountLogOut')
 }
 
+const copiedAccountId = refAutoReset<string | null>(null, 2500)
+let uuidCopyGeneration = 0
+
 async function copyAccountUuid(account: MinecraftCredential) {
+    const generation = ++uuidCopyGeneration
+    copiedAccountId.value = null
     try {
         await navigator.clipboard.writeText(account.profile.id)
+        if (generation === uuidCopyGeneration) {
+            copiedAccountId.value = minecraftAccountId(account)
+        }
     } catch (error) {
         handleError(error as Error)
     }

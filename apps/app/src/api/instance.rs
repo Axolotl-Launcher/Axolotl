@@ -106,6 +106,8 @@ pub fn init<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
             instance_remove_project,
             instance_remove_content_entry,
             instance_queue_content_change,
+            instance_get_content_changelog_sources,
+            instance_mark_content_baseline,
             instance_restore_pack_member_default,
             instance_update_managed_modrinth_version,
             instance_repair_managed_modrinth,
@@ -2003,6 +2005,28 @@ pub async fn instance_queue_content_change(
         display_icon,
     )
     .await?)
+}
+
+#[tracing::instrument(skip_all, level = "info")]
+#[tauri::command]
+pub async fn instance_get_content_changelog_sources(
+    instance_id: &str,
+) -> Result<theseus::instance::content_baselines::ContentChangelogSources> {
+    Ok(
+        theseus::instance::content_baselines::get_changelog_sources(
+            instance_id,
+        )
+        .await?,
+    )
+}
+
+#[tracing::instrument(skip_all, level = "info")]
+#[tauri::command]
+pub async fn instance_mark_content_baseline(instance_id: &str) -> Result<()> {
+    Ok(
+        theseus::instance::content_baselines::mark_baseline(instance_id)
+            .await?,
+    )
 }
 
 #[tracing::instrument(skip_all, level = "info")]

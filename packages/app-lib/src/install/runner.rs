@@ -524,6 +524,8 @@ pub async fn queue_content_change(
     display_title: String,
     display_icon: Option<String>,
 ) -> crate::Result<InstallJobSnapshot> {
+    crate::api::instance::content_baselines::record_before_update(&instance_id)
+        .await;
     start(InstallRequest::ChangeContent {
         instance_id,
         intent,
@@ -557,6 +559,8 @@ pub async fn update_managed_curseforge_modpack(
     instance_id: String,
     file_id: u32,
 ) -> crate::Result<InstallJobSnapshot> {
+    crate::api::instance::content_baselines::record_before_update(&instance_id)
+        .await;
     start(InstallRequest::UpdateManagedCurseForgeModpack {
         instance_id,
         file_id,

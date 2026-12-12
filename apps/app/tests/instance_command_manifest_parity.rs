@@ -321,6 +321,38 @@ fn instance_runtime_handlers_are_registered_in_build_manifest() {
 }
 
 #[test]
+fn content_changelog_commands_match_frontend_and_main_window_permissions() {
+    let runtime = runtime_commands(include_str!("../src/api/instance.rs"));
+    let manifest = manifest_commands(include_str!("../build.rs"), "instance");
+    let frontend = include_str!("../../app-frontend/src/helpers/instance.ts");
+    for command in [
+        "instance_get_content_changelog_sources",
+        "instance_mark_content_baseline",
+    ] {
+        assert!(
+            runtime.contains(command),
+            "runtime handler missing {command}"
+        );
+        assert!(
+            manifest.contains(command),
+            "build.rs manifest missing {command}"
+        );
+        assert!(frontend.contains(&format!("plugin:instance|{command}")));
+    }
+    let capability: serde_json::Value =
+        serde_json::from_str(include_str!("../capabilities/plugins.json"))
+            .unwrap();
+    assert_eq!(capability["webviews"], serde_json::json!(["main"]));
+    assert!(
+        capability["permissions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|permission| permission == "instance:default")
+    );
+}
+
+#[test]
 fn server_log_delta_is_registered_and_allowed_for_the_main_window() {
     let runtime = runtime_commands(include_str!("../src/api/servers.rs"));
     let manifest = manifest_commands(include_str!("../build.rs"), "servers");

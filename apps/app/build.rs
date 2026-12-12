@@ -798,6 +798,8 @@ fn main() {
                         "instance_remove_project",
                         "instance_remove_content_entry",
                         "instance_queue_content_change",
+                        "instance_get_content_changelog_sources",
+                        "instance_mark_content_baseline",
                         "instance_restore_pack_member_default",
                         "instance_update_managed_modrinth_version",
                         "instance_repair_managed_modrinth",

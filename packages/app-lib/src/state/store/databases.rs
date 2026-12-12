@@ -810,8 +810,11 @@ pub(super) fn known_absence_authorities() -> Vec<String> {
     paths
 }
 
-pub(super) const STANDALONE_AUTHORITIES: [&str; 2] =
-    [layout::INSTANCE_GROUPS, layout::FAVORITE_GROUPS];
+pub(super) const STANDALONE_AUTHORITIES: [&str; 3] = [
+    layout::INSTANCE_GROUPS,
+    layout::FAVORITE_GROUPS,
+    layout::CONTENT_BASELINES,
+];
 
 async fn backup_independent_files(
     root: &Path,

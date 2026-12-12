@@ -3596,6 +3596,81 @@
   "app.instance.confirm-delete.symlink-warning": {
     "message": "这是一个链接到“{path}”的共享实例。仅会删除链接，原始文件不会被删除。"
   },
+  "app.instance.content-changelog.compare-with": {
+    "message": "对比基线"
+  },
+  "app.instance.content-changelog.copy": {
+    "message": "复制"
+  },
+  "app.instance.content-changelog.file-filter": {
+    "message": "变更清单"
+  },
+  "app.instance.content-changelog.format.markdown": {
+    "message": "Markdown 格式"
+  },
+  "app.instance.content-changelog.format.text": {
+    "message": "纯文本"
+  },
+  "app.instance.content-changelog.include-pack": {
+    "message": "包含整合包内容"
+  },
+  "app.instance.content-changelog.kind.added": {
+    "message": "新增"
+  },
+  "app.instance.content-changelog.kind.disabled": {
+    "message": "禁用"
+  },
+  "app.instance.content-changelog.kind.enabled": {
+    "message": "启用"
+  },
+  "app.instance.content-changelog.kind.removed": {
+    "message": "移除"
+  },
+  "app.instance.content-changelog.kind.updated": {
+    "message": "更新"
+  },
+  "app.instance.content-changelog.mark": {
+    "message": "将当前内容设为基线"
+  },
+  "app.instance.content-changelog.no-baseline": {
+    "message": "此实例还没有记录过基线。"
+  },
+  "app.instance.content-changelog.no-changes": {
+    "message": "自此基线以来没有变化。"
+  },
+  "app.instance.content-changelog.preview-label": {
+    "message": "变更清单文本"
+  },
+  "app.instance.content-changelog.recorded-at": {
+    "message": "记录于 {time}"
+  },
+  "app.instance.content-changelog.save": {
+    "message": "保存为文件"
+  },
+  "app.instance.content-changelog.slot.marked": {
+    "message": "我的基线"
+  },
+  "app.instance.content-changelog.slot.pre-update": {
+    "message": "上次更新前"
+  },
+  "app.instance.content-changelog.title": {
+    "message": "内容变更清单"
+  },
+  "app.instance.content-changelog.type.datapack": {
+    "message": "数据包"
+  },
+  "app.instance.content-changelog.type.mod": {
+    "message": "模组"
+  },
+  "app.instance.content-changelog.type.resourcepack": {
+    "message": "资源包"
+  },
+  "app.instance.content-changelog.type.schematic": {
+    "message": "投影"
+  },
+  "app.instance.content-changelog.type.shaderpack": {
+    "message": "光影"
+  },
   "app.instance.content.check-failures": {
     "message": "{count} 项检查失败"
   },
@@ -4081,6 +4156,9 @@
   },
   "app.instance.mods.bulk-update.resolving-versions": {
     "message": "正在解析版本……"
+  },
+  "app.instance.mods.content-changelog": {
+    "message": "变更清单"
   },
   "app.instance.mods.content-history-warning.body": {
     "message": "本地内容仍然完整且可正常管理，回滚或清理详情可能暂时不可用。"

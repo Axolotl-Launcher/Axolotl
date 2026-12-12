@@ -22,6 +22,7 @@ use serde::Deserialize;
 use tokio_util::sync::CancellationToken;
 
 use crate::State;
+use crate::state::DownloadSourceMode;
 use crate::util::fetch::{
     self, ContentValidation, DownloadRequest, Integrity, ResourceClass,
     download_to_path, fetch_json,
@@ -65,6 +66,7 @@ async fn list_entries(
     game_version: &str,
 ) -> crate::Result<Vec<BmclapiOptifineEntry>> {
     let state = State::get().await?;
+    allow_optifine_download(state.minecraft_file_source())?;
     let entries: Vec<BmclapiOptifineEntry> = fetch_json(
         Method::GET,
         &format!("{BMCLAPI_OPTIFINE_BASE}/{game_version}"),
@@ -78,6 +80,17 @@ async fn list_entries(
         .into_iter()
         .filter(|entry| entry.mcversion == game_version)
         .collect())
+}
+
+pub(crate) fn allow_optifine_download(
+    mode: DownloadSourceMode,
+) -> crate::Result<()> {
+    if mode == DownloadSourceMode::OfficialOnly {
+        return Err(crate::ErrorKind::InputError(
+            "OptiFine downloads require the BMCLAPI mirror. Allow mirrors in the Minecraft files, loaders, and Java download source setting to continue.".into(),
+        ).into());
+    }
+    Ok(())
 }
 
 /// Lists installable OptiFine versions for a game version as loader versions,
@@ -598,6 +611,14 @@ mod tests {
     use super::*;
     use std::io::Write as _;
     use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[test]
+    fn optifine_download_requires_a_setting_that_allows_mirrors() {
+        assert!(allow_optifine_download(DownloadSourceMode::Auto).is_ok());
+        let error = allow_optifine_download(DownloadSourceMode::OfficialOnly)
+            .unwrap_err();
+        assert!(error.to_string().contains("BMCLAPI"));
+    }
 
     fn runtime_jar(entry: &str, payload: &[u8]) -> Vec<u8> {
         let mut archive = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));

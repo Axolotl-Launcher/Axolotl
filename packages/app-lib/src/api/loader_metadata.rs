@@ -389,6 +389,13 @@ pub(crate) async fn fetch_loader_manifest_official_first(
     fetch_semaphore: &FetchSemaphore,
     force_refresh: bool,
 ) -> crate::Result<CachedLoaderManifest> {
+    if loader == "optifine"
+        && let Some(state) = crate::State::get_if_initialized()
+    {
+        crate::launcher::optifine::allow_optifine_download(
+            state.minecraft_file_source(),
+        )?;
+    }
     if let Some(game_version) = game_version {
         let unsupported = match loader {
             "babric" => game_version != BABRIC_GAME_VERSION,

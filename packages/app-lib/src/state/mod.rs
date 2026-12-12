@@ -5,12 +5,12 @@
 //! Theseus state management system
 use crate::util::download::constants::MAX_CONCURRENT_INSTALL_JOBS;
 use crate::util::download::constants::{
-    AUTO_DOWNLOAD_CONCURRENCY_INITIAL, AUTO_DOWNLOAD_CONCURRENCY_MAX,
-    AUTO_DOWNLOAD_CONCURRENCY_MIN, AUTO_DOWNLOAD_CONCURRENCY_STEP,
-    AUTO_DOWNLOAD_EXPANSION_ERROR_RATE, AUTO_DOWNLOAD_PRESSURE_ERROR_RATE,
-    AUTO_DOWNLOAD_PRESSURE_WINDOWS, AUTO_DOWNLOAD_PROBE_COOLDOWN,
-    AUTO_DOWNLOAD_SAMPLE_INTERVAL, AUTO_DOWNLOAD_TRIAL_WINDOWS,
-    AUTO_DOWNLOAD_UTILIZATION_WINDOWS, DOWNLOAD_CONCURRENCY_HARD_MAX,
+    AUTO_DOWNLOAD_CONCURRENCY_MAX, AUTO_DOWNLOAD_CONCURRENCY_MIN,
+    AUTO_DOWNLOAD_CONCURRENCY_STEP, AUTO_DOWNLOAD_EXPANSION_ERROR_RATE,
+    AUTO_DOWNLOAD_PRESSURE_ERROR_RATE, AUTO_DOWNLOAD_PRESSURE_WINDOWS,
+    AUTO_DOWNLOAD_PROBE_COOLDOWN, AUTO_DOWNLOAD_SAMPLE_INTERVAL,
+    AUTO_DOWNLOAD_TRIAL_WINDOWS, AUTO_DOWNLOAD_UTILIZATION_WINDOWS,
+    DOWNLOAD_CONCURRENCY_HARD_MAX,
 };
 use crate::util::download::constants::{
     AUTO_DOWNLOAD_MIN_GAIN_PERCENT, AUTO_DOWNLOAD_PERCENT_BASE,
@@ -1233,28 +1233,22 @@ impl State {
         }
         self.auto_prefers_mirror
             .store(settings.auto_prefers_mirror(), Ordering::Relaxed);
-        let was_forced = self
-            .force_multiconnection_downloads
-            .swap(settings.force_multiconnection_downloads, Ordering::AcqRel);
+        self.force_multiconnection_downloads
+            .store(settings.force_multiconnection_downloads, Ordering::Release);
         let was_auto = self
             .auto_concurrent_downloads
             .swap(settings.auto_concurrent_downloads, Ordering::AcqRel);
         self.auto_concurrency_ceiling
             .store(AUTO_DOWNLOAD_CONCURRENCY_MAX, Ordering::Release);
-        if settings.force_multiconnection_downloads {
+        crate::util::download::native_budget::set_forced_capacity(
+            settings.forced_download_connection_limit(),
+        );
+        if !settings.auto_concurrent_downloads || !was_auto {
             self.resize_download_concurrency(
                 settings.effective_max_concurrent_downloads(),
             );
-        } else if settings.auto_concurrent_downloads {
-            if !was_auto || was_forced {
-                self.resize_download_concurrency(
-                    AUTO_DOWNLOAD_CONCURRENCY_INITIAL,
-                );
-            }
-        } else {
-            self.resize_download_concurrency(
-                settings.effective_max_concurrent_downloads(),
-            );
+        } else if crate::util::download::native_budget::forced_capacity_needs_shrink() {
+            self.resize_download_concurrency(self.download_concurrency());
         }
     }
 
@@ -1278,9 +1272,7 @@ impl State {
             crate::util::download::local_resources::sample_cpu().await;
             crate::util::download::h2_pool::observe_adaptive_connections()
                 .await;
-            if !self.auto_concurrent_downloads.load(Ordering::Acquire)
-                || self.force_multiconnection_downloads()
-            {
+            if !self.auto_concurrent_downloads.load(Ordering::Acquire) {
                 controller = AutoConcurrencyController::default();
                 trial_lease = None;
                 self.download_sample_bytes.swap(0, Ordering::AcqRel);
@@ -1378,10 +1370,6 @@ impl State {
         let target = target.clamp(1, DOWNLOAD_CONCURRENCY_HARD_MAX);
         self.download_concurrency_target
             .store(target, Ordering::Release);
-
-        if self.force_multiconnection_downloads() {
-            crate::util::download::native_budget::set_forced_capacity(target);
-        }
 
         grow_semaphore(
             &self.fetch_semaphore.0,
@@ -1553,11 +1541,7 @@ impl State {
         let download_concurrency =
             settings.effective_max_concurrent_downloads();
         crate::util::download::native_budget::set_forced_capacity(
-            if settings.force_multiconnection_downloads {
-                download_concurrency
-            } else {
-                settings.forced_max_concurrent_downloads
-            },
+            settings.forced_download_connection_limit(),
         );
         crate::util::download::native_budget::shrink_forced_capacity().await;
         let fetch_semaphore =

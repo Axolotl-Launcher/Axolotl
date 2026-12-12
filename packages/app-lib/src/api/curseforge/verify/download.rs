@@ -44,12 +44,14 @@ pub(crate) async fn download_curseforge_path(
     tracking: Option<(&InstallProgressReporter, &str)>,
     h2_range_concurrency: Option<usize>,
     allow_http1_segmented_download: bool,
+    remaining_batch_files: usize,
 ) -> crate::Result<crate::util::fetch::DownloadResult> {
     let state = State::get().await?;
     let mut request = DownloadRequest::new(url, ResourceClass::CurseForge)
         .with_candidate_urls(curseforge_candidate_urls(url)?)
         .with_integrity(curseforge_integrity(file, validation))
-        .with_http1_segmented_download(allow_http1_segmented_download);
+        .with_http1_segmented_download(allow_http1_segmented_download)
+        .with_experimental_batch(remaining_batch_files);
     if let Some(concurrency) = h2_range_concurrency {
         request = request.with_h2_range_concurrency(concurrency);
     }
@@ -100,6 +102,7 @@ pub(crate) async fn download_curseforge_archive(
         reporter.map(|reporter| (reporter, tracking_item_id.as_str())),
         curseforge_modpack_h2_range_concurrency(file.file_length),
         true,
+        0,
     )
     .await?;
     if let Some(reporter) = reporter {
@@ -138,6 +141,7 @@ pub(crate) struct DownloadInstalledFileRequest<'a> {
         Option<&'a mpsc::Sender<CurseForgeVerificationTask>>,
     pub(crate) pre_resolved_relative_path: Option<&'a str>,
     pub(crate) expected_file_name: Option<&'a str>,
+    pub(crate) remaining_mods: usize,
 }
 
 pub(crate) struct ActiveCurseForgeDownload {
@@ -186,6 +190,7 @@ pub(crate) async fn download_installed_file(
         verification_tx,
         pre_resolved_relative_path,
         expected_file_name,
+        remaining_mods,
     } = request;
     if file.mod_id != project_id || file.id != file_id {
         return Err(ErrorKind::InputError(
@@ -249,6 +254,7 @@ pub(crate) async fn download_installed_file(
             .map(|reporter| (reporter, relative_path.as_str())),
         None,
         false,
+        remaining_mods,
     )
     .await?;
     if let Some(download_metrics) = download_metrics {

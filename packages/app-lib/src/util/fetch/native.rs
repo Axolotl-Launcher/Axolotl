@@ -48,7 +48,7 @@ use super::routes::{
     sanitize_url_for_log, url_authority,
 };
 use super::segment::{
-    acquire_native_connection, allow_low_throughput_route_switch,
+    acquire_native_connection_for_mode, allow_low_throughput_route_switch,
     can_recover_file_ranges, native_first_byte_timeout,
     should_downgrade_slow_http2, should_use_segmented_download,
 };
@@ -156,11 +156,10 @@ async fn try_segmented_native_attempt(
             })
             && super::segment::range_concurrency_limit(request, semaphore) > 1;
         if (request.allow_http1_segmented_download || tail_recovery)
-            && (forced_ranges
-                || (!retry_with_single_thread
-                    && !session.single_thread_routes.contains(&route.url)))
-            && (forced_ranges
-                || (route.supports_range && range_splitting_allowed(route)))
+            && !session.single_thread_routes.contains(&route.url)
+            && (forced_ranges || !retry_with_single_thread)
+            && route.supports_range
+            && range_splitting_allowed(route)
             && request.integrity.size.is_some_and(|size| {
                 forced_ranges
                     || tail_recovery
@@ -269,13 +268,6 @@ async fn try_segmented_native_attempt(
                         None,
                         None,
                     );
-                    if forced_ranges {
-                        session.last_error = Some(ErrorKind::NetworkError(format!(
-                            "Forced multi-connection download rejected by {log_url}: {reason}"
-                        )).into());
-                        session.terminal_routes.insert(route.url.clone());
-                        return Ok(Some(NativeSegmentedAttempt::RetryRoute));
-                    }
                     tracing::debug!(
                         original_url = %log_url,
                         file_size = size,
@@ -284,6 +276,8 @@ async fn try_segmented_native_attempt(
                         "Falling back to a single connection"
                     );
                     if resource_validator_changed(reason) || disable_range {
+                        crate::util::download::h2_range::discard(part_path)
+                            .await?;
                         session.single_thread_routes.insert(route.url.clone());
                     }
                     if disable_range
@@ -301,15 +295,6 @@ async fn try_segmented_native_attempt(
                     if !request.integrity.has_hash()
                         || metadata_request.is_some()
                     {
-                        if forced_ranges {
-                            session.last_error = Some(ErrorKind::NetworkError(format!(
-                                "Forced multi-connection download has inconsistent size metadata from {log_url}"
-                            )).into());
-                            session.terminal_routes.insert(route.url.clone());
-                            return Ok(Some(
-                                NativeSegmentedAttempt::RetryRoute,
-                            ));
-                        }
                         session.single_thread_routes.insert(route.url.clone());
                         return Ok(None);
                     }
@@ -317,6 +302,58 @@ async fn try_segmented_native_attempt(
                     corrected.integrity.size = Some(size);
                     metadata_request = Some(corrected);
                     continue;
+                }
+                SegmentedDownloadOutcome::RateLimited(retry_after) => {
+                    let status = StatusCode::TOO_MANY_REQUESTS;
+                    let error = ErrorKind::HttpError {
+                        status: status.as_u16(),
+                        method: "GET".into(),
+                        url: log_url,
+                    }
+                    .into();
+                    if let Some(allocation) = &request.forced_allocation {
+                        allocation.set_remaining(0);
+                    }
+                    let can_switch = routes.iter().any(|candidate| {
+                        candidate != route
+                            && !session.terminal_routes.contains(&candidate.url)
+                            && !routes_share_effective_authority(
+                                route, candidate,
+                            )
+                    });
+                    if can_switch {
+                        session.terminal_routes.extend(
+                            routes
+                                .iter()
+                                .filter(|candidate| {
+                                    routes_share_effective_authority(
+                                        route, candidate,
+                                    )
+                                })
+                                .map(|candidate| candidate.url.clone()),
+                        );
+                    } else if session.attempts < session.file_attempt_budget {
+                        tokio::time::sleep(retry_after.unwrap_or_else(|| {
+                            fetch_retry_delay(session.attempts)
+                        }))
+                        .await;
+                    }
+                    record_download_attempt_failure(
+                        &mut session.attempt_history,
+                        route,
+                        session.attempts,
+                        &error,
+                        if can_switch {
+                            FETCH_COOLDOWN_AND_SWITCH
+                        } else {
+                            FETCH_COOLDOWN_THEN_RETRY
+                        },
+                        Some(status),
+                        None,
+                        None,
+                    );
+                    session.last_error = Some(error);
+                    return Ok(Some(NativeSegmentedAttempt::RetryRoute));
                 }
                 SegmentedDownloadOutcome::SourceFailed => {
                     record_route_failure(route, request.resource, None);
@@ -412,9 +449,6 @@ async fn try_segmented_native_attempt(
             }
         }
 
-        if forced_ranges {
-            return Ok(Some(NativeSegmentedAttempt::RetryRoute));
-        }
         return Ok(None);
     }
 }
@@ -662,6 +696,16 @@ async fn run_native_route_attempts(
         }
 
         let mut expected_size = request.integrity.size;
+        let single_thread = session.single_thread_routes.contains(&route.url);
+        let force_multiconnection = request.force_multiconnection
+            && !single_thread
+            && route.supports_range
+            && range_splitting_allowed(route);
+        if !force_multiconnection
+            && let Some(allocation) = &request.forced_allocation
+        {
+            allocation.set_remaining(0);
+        }
         let mut resume_offset = if route.supports_range
             && range_splitting_allowed(route)
             && request.integrity.supports_resume()
@@ -693,12 +737,16 @@ async fn run_native_route_attempts(
             DownloadItemStatus::WaitingForResource,
         )
         .await;
-        if request.force_multiconnection {
+        if force_multiconnection {
             super::segment::wait_for_forced_quota(request, semaphore).await?;
         }
         let permit_wait = tokio::time::timeout(
             RESOURCE_WAIT_TIMEOUT,
-            acquire_native_connection(route, semaphore),
+            acquire_native_connection_for_mode(
+                route,
+                semaphore,
+                force_multiconnection,
+            ),
         );
         let resource_wait_started = Instant::now();
         let permit = if let Some(cancellation) = request.cancellation.as_ref() {
@@ -745,7 +793,11 @@ async fn run_native_route_attempts(
         let (response, final_url) = match tokio::time::timeout(
             first_byte_timeout,
             async {
-                if request.prefer_http1 || batch_ranges_attempted {
+                if (request.prefer_http1
+                    && (!request.force_multiconnection
+                        || force_multiconnection))
+                    || batch_ranges_attempted
+                {
                     let clients = DownloadClients::for_request(
                         &HTTP1_NO_REDIRECT_REQWEST_CLIENT,
                         &HTTP1_DIRECT_REQWEST_CLIENT,
@@ -957,7 +1009,7 @@ async fn run_native_route_attempts(
             expected_size = Some(size);
         }
 
-        if request.force_multiconnection
+        if force_multiconnection
             && request.integrity.size.is_none()
             && server_size.is_some_and(|size| {
                 size
@@ -1286,7 +1338,7 @@ async fn run_native_route_attempts(
                     }
                     if (downgrade_slow_http2 || (allow_low_throughput_abort
                         && total_size >= SEGMENTED_DOWNLOAD_THRESHOLD))
-                        && !request.force_multiconnection
+                        && !force_multiconnection
                         && !alternate_probe_finished
                         && alternate_probe.is_none()
                         && let crate::util::download::native_slow::SlowDecision::Probe {

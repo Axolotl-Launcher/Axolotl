@@ -43,6 +43,7 @@ pub(super) async fn install_preloaded_modpack_file(
     project: &CurseForgeProject,
     file: &CurseForgeFile,
     download_metrics: Option<&CurseForgeDownloadMetrics>,
+    remaining_mods: usize,
 ) -> crate::Result<CurseForgeInstallResult> {
     if project.id != request.project_id
         || file.mod_id != request.project_id
@@ -99,6 +100,7 @@ pub(super) async fn install_preloaded_modpack_file(
             .pre_resolved_relative_path
             .as_deref(),
         expected_file_name: request.expected_file_name.as_deref(),
+        remaining_mods,
     })
     .await?;
     Ok(CurseForgeInstallResult {

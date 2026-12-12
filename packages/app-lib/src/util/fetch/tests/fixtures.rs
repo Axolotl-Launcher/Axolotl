@@ -34,6 +34,7 @@ pub(super) struct RangeServerBehavior {
     pub(super) slow_body: bool,
     pub(super) fail_first_range: bool,
     pub(super) fail_all_ranges: bool,
+    pub(super) rate_limit_first_range: bool,
     pub(super) delay_range_body: bool,
     pub(super) pause_range_after_prefix: bool,
     pub(super) fail_prefix_requests: usize,
@@ -106,6 +107,13 @@ pub(super) async fn spawn_observed_range_server(
                 let requested_range = request
                     .lines()
                     .find_map(|line| line.strip_prefix("range: bytes="));
+                if requested_range.is_some()
+                    && behavior.rate_limit_first_range
+                    && !failed_range.swap(true, Ordering::Relaxed)
+                {
+                    let _ = stream.write_all(b"HTTP/1.1 429 Too Many Requests\r\nRetry-After: 1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").await;
+                    return;
+                }
                 let (mut headers, body) = if let Some(range) =
                     requested_range.filter(|_| !behavior.ignore_range)
                 {

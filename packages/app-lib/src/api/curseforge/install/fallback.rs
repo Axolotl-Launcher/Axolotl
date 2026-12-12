@@ -92,6 +92,7 @@ pub(crate) async fn install_fixed_curseforge_content(
         verification_tx: None,
         pre_resolved_relative_path: None,
         expected_file_name: request.expected_file_name.as_deref(),
+        remaining_mods: 0,
     })
     .await?;
     result.installed.push(CurseForgeInstalledFile {

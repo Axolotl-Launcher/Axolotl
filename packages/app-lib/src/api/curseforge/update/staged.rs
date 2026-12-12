@@ -79,6 +79,7 @@ pub(crate) async fn stage_curseforge_upgrade_file(
         reporter.map(|reporter| (reporter, tracking.as_str())),
         None,
         true,
+        0,
     )
     .await?;
     verify_installed_curseforge_file(&path, &file, None, None).await?;

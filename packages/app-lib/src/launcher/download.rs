@@ -28,6 +28,9 @@ use crate::{
         emit::{emit_loading, loading_try_for_each_concurrent},
     },
     state::State,
+    util::download::constants::{
+        BULK_SEGMENTED_DOWNLOAD_THRESHOLD, MIN_EXPERIMENTAL_BATCH_FILES,
+    },
     util::download::h2_download::{
         ASSET_BATCH_CONCURRENCY, H2BatchAsset, download_asset_batch_via_h2,
     },
@@ -376,6 +379,7 @@ async fn download_minecraft_file(
         progress,
         context,
         &st.download_semaphore,
+        0,
     )
     .await
 }
@@ -392,6 +396,7 @@ async fn download_minecraft_file_with_semaphore(
     progress: Option<MinecraftDownloadProgress>,
     context: InstallErrorContext,
     semaphore: &FetchSemaphore,
+    remaining_batch_files: usize,
 ) -> crate::Result<DownloadResult> {
     let urls = minecraft_library_mirrors(url);
     download_minecraft_file_with_candidates(
@@ -406,6 +411,7 @@ async fn download_minecraft_file_with_semaphore(
         progress,
         context,
         semaphore,
+        remaining_batch_files,
     )
     .await
 }
@@ -422,6 +428,7 @@ async fn download_minecraft_file_with_candidates(
     progress: Option<MinecraftDownloadProgress>,
     context: InstallErrorContext,
     semaphore: &FetchSemaphore,
+    remaining_batch_files: usize,
 ) -> crate::Result<DownloadResult> {
     let Some(url) = urls.first() else {
         return Err(crate::ErrorKind::LauncherError(
@@ -448,7 +455,8 @@ async fn download_minecraft_file_with_candidates(
     };
     let mut request = DownloadRequest::new(url, resource)
         .with_candidate_urls(urls.iter().skip(1).cloned())
-        .with_integrity(integrity);
+        .with_integrity(integrity)
+        .with_experimental_batch(remaining_batch_files);
     if let Some(progress) = &progress {
         request = request.with_install_tracking(
             progress.reporter.clone(),
@@ -1923,6 +1931,7 @@ struct FallbackAsset {
     resource_path: PathBuf,
     legacy_resource_paths: Vec<PathBuf>,
     logical_items: u32,
+    needs_network: bool,
 }
 
 fn fallback_batch_asset(item: H2BatchAsset) -> FallbackAsset {
@@ -1940,6 +1949,7 @@ fn fallback_batch_asset(item: H2BatchAsset) -> FallbackAsset {
         resource_path: item.destination,
         legacy_resource_paths: item.legacy_destinations,
         logical_items: item.logical_items,
+        needs_network: true,
     }
 }
 
@@ -1965,6 +1975,7 @@ fn build_fallback_asset(
             ),
         ],
         logical_items: 1,
+        needs_network: false,
     }
 }
 
@@ -1981,6 +1992,7 @@ fn coalesce_fallback_assets(items: Vec<FallbackAsset>) -> Vec<FallbackAsset> {
             let existing = &mut coalesced[position];
             existing.logical_items =
                 existing.logical_items.saturating_add(item.logical_items);
+            existing.needs_network |= item.needs_network;
             for legacy in item.legacy_resource_paths.drain(..) {
                 if !existing.legacy_resource_paths.contains(&legacy) {
                     existing.legacy_resource_paths.push(legacy);
@@ -2100,8 +2112,21 @@ pub async fn download_assets(
 
     let mut batch_items = coalesce_batch_assets(batch_items);
 
-    if st.force_multiconnection_downloads() {
-        fallback_assets.extend(batch_items.drain(..).map(fallback_batch_asset));
+    if st.force_multiconnection_downloads()
+        && batch_items
+            .iter()
+            .filter(|item| item.size >= BULK_SEGMENTED_DOWNLOAD_THRESHOLD)
+            .take(MIN_EXPERIMENTAL_BATCH_FILES)
+            .count()
+            >= MIN_EXPERIMENTAL_BATCH_FILES
+    {
+        fallback_assets.extend(
+            batch_items
+                .extract_if(.., |item| {
+                    item.size >= BULK_SEGMENTED_DOWNLOAD_THRESHOLD
+                })
+                .map(fallback_batch_asset),
+        );
     }
 
     // Batch-download the object files over a single shared HTTP/2 connection:
@@ -2230,15 +2255,23 @@ pub async fn download_assets(
     // have already reported progress and never enter this path, even on force.
     let fallback_assets = coalesce_fallback_assets(fallback_assets);
     if !fallback_assets.is_empty() {
+        let mut remaining_network_assets = fallback_assets
+            .iter()
+            .filter(|item| item.needs_network)
+            .count();
         futures::stream::iter(fallback_assets)
-            .map(Ok::<FallbackAsset, crate::Error>)
-            .try_for_each_concurrent(st.download_concurrency().clamp(1, ASSET_BATCH_CONCURRENCY), |item| {
-                let progress = progress.clone();
-                let semaphore = if st.force_multiconnection_downloads() {
-                    &st.download_semaphore
+            .map(|item| {
+                let remaining = if item.needs_network {
+                    let remaining = remaining_network_assets;
+                    remaining_network_assets -= 1;
+                    remaining
                 } else {
-                    &asset_download_semaphore
+                    0
                 };
+                Ok::<_, crate::Error>((item, remaining))
+            })
+            .try_for_each_concurrent(st.download_concurrency().clamp(1, ASSET_BATCH_CONCURRENCY), |(item, remaining_batch_files)| {
+                let progress = progress.clone();
                 async move {
                     let resource_path = &item.resource_path;
                     let hash = &item.hash;
@@ -2285,7 +2318,8 @@ pub async fn download_assets(
                                     force,
                                     fetch_progress.clone(),
                                     context,
-                                    semaphore,
+                                    &st.download_semaphore,
+                                    remaining_batch_files,
                                 )
                             },
                         )
@@ -2626,6 +2660,7 @@ pub async fn download_libraries(
                                     progress.clone(),
                                     context,
                                     &st.download_semaphore,
+                                    0,
                                 )
                             },
                         )
@@ -2804,6 +2839,7 @@ pub async fn download_libraries(
                                         progress.clone(),
                                         context,
                                         &st.download_semaphore,
+                                        0,
                                     )
                                 },
                             )
@@ -3400,6 +3436,7 @@ mod tests {
             resource_path: destination.clone(),
                 legacy_resource_paths,
                 logical_items: 1,
+                needs_network: false,
             }
         };
 
@@ -3463,6 +3500,7 @@ mod tests {
             resource_path: destination.clone(),
             legacy_resource_paths: Vec::new(),
             logical_items: 1,
+            needs_network: false,
         };
 
         assert_eq!(

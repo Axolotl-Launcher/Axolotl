@@ -103,6 +103,7 @@ pub(crate) struct SegmentedDownloadSuccess {
 pub(crate) enum SegmentedDownloadOutcome {
     Success(SegmentedDownloadSuccess),
     MetadataSizeChanged(u64),
+    RateLimited(Option<time::Duration>),
     FallbackSingle {
         disable_range: bool,
         reason: &'static str,
@@ -116,6 +117,7 @@ pub(crate) enum SegmentedDownloadOutcome {
 pub(crate) enum SegmentDownloadError {
     Protocol(&'static str),
     MetadataSizeChanged(u64),
+    RateLimited(Option<time::Duration>),
     Transport,
     ExhaustedRange(usize),
     Yielded(usize),
@@ -272,6 +274,11 @@ pub(crate) async fn download_segment(
                 FETCH_SERVER_RETURNED_HTTP_416_FOR_RANGE_REQUEST,
             ));
         }
+        if response.status() == StatusCode::TOO_MANY_REQUESTS {
+            return Err(SegmentDownloadError::RateLimited(
+                super::policy::retry_after(&response),
+            ));
+        }
         if response.status() != StatusCode::PARTIAL_CONTENT {
             if attempt < SEGMENT_RETRY_ATTEMPTS {
                 tokio::time::sleep(fetch_retry_delay(attempt)).await;
@@ -377,7 +384,7 @@ pub(crate) async fn download_segment(
                         // sched-order: theseus::util::fetch::throttle::TAIL_HEDGE_SEMAPHORE
                         let global_permit = TAIL_HEDGE_SEMAPHORE.try_acquire();
                         let connection_permit =
-                            try_acquire_native_connection(route, semaphore);
+                            try_acquire_native_connection(route, semaphore, request.force_multiconnection);
                         if let (Ok(_global_permit), Some(_connection_permit)) =
                             (global_permit, connection_permit)
                         {
@@ -468,25 +475,15 @@ pub(crate) async fn download_segment(
                                     );
                                     break;
                                 }
-                                Err(SegmentDownloadError::Fatal(error)) => {
-                                    return Err(SegmentDownloadError::Fatal(
-                                        error,
-                                    ));
-                                }
-                                Err(SegmentDownloadError::Protocol(reason)) => {
-                                    return Err(
-                                        SegmentDownloadError::Protocol(reason),
-                                    );
-                                }
                                 Err(
-                                    SegmentDownloadError::MetadataSizeChanged(
-                                        size,
-                                    ),
-                                ) => {
-                                    return Err(SegmentDownloadError::MetadataSizeChanged(size));
-                                }
-                                Err(SegmentDownloadError::Transport | SegmentDownloadError::Yielded(_) |
-SegmentDownloadError::ExhaustedRange(_)) => {}
+                                    error @ (SegmentDownloadError::Fatal(_)
+                                    | SegmentDownloadError::Protocol(_)
+                                    | SegmentDownloadError::MetadataSizeChanged(_)
+                                    | SegmentDownloadError::RateLimited(_)),
+                                ) => return Err(error),
+                                Err(SegmentDownloadError::Transport
+                                    | SegmentDownloadError::Yielded(_)
+                                    | SegmentDownloadError::ExhaustedRange(_)) => {}
                             }
                         } else {
                             hedge_active.store(false, Ordering::Release);
@@ -935,7 +932,7 @@ pub(crate) async fn try_segmented_download(
         super::segment::forced_range_cap(
             remaining_size,
             configured_limit,
-            crate::util::download::native_budget::capacity(route),
+            crate::util::download::native_budget::forced_capacity(),
         )
     } else {
         route_segmented_concurrency_cap(route, configured_limit, remaining_size)
@@ -1011,6 +1008,7 @@ pub(crate) async fn try_segmented_download(
             route,
             semaphore,
             requested_initial_count,
+            request.force_multiconnection,
         )
         .await
         {
@@ -1316,7 +1314,7 @@ pub(crate) async fn try_segmented_download(
                 // for the entire transfer after local pressure has cleared.
                 concurrency_cap = if request.force_multiconnection {
                     super::segment::forced_range_cap(remaining_bytes, configured_limit,
-                        crate::util::download::native_budget::capacity(route))
+                        crate::util::download::native_budget::forced_capacity())
                         .min(request.forced_allocation.as_ref().map_or(configured_limit, |allocation| allocation.quota(configured_limit)))
                 } else { adaptive_range_cap(
                     remaining_size,
@@ -1327,7 +1325,7 @@ pub(crate) async fn try_segmented_download(
                 ) };
                 while downloads.len() < concurrency_cap {
                     let Some(&index) = pending_ranges.front() else { break; };
-                    let Some(permit) = try_acquire_native_connection(route, semaphore) else { break; };
+                    let Some(permit) = try_acquire_native_connection(route, semaphore, request.force_multiconnection) else { break; };
                     pending_ranges.pop_front();
                     let range = ranges[index].clone();
                     // sched-order: theseus::util::fetch::segment::DownloadRange.state temporary
@@ -1462,7 +1460,7 @@ pub(crate) async fn try_segmented_download(
                         .filter(|range| range.is_active() && range_recoveries[range.index] == 0)
                         .max_by_key(|range| range.remaining())
                         .cloned() else { break; };
-                    let Some(permit) = try_acquire_native_connection(route, semaphore) else { break; };
+                    let Some(permit) = try_acquire_native_connection(route, semaphore, request.force_multiconnection) else { break; };
                     let new_range = if request.force_multiconnection {
                         range.split_remaining_in_half(next_range_index,
                             crate::util::download::constants::FORCED_MIN_SEGMENT_SIZE)
@@ -1591,6 +1589,22 @@ pub(crate) async fn try_segmented_download(
                 }
                 cleanup_guard.disarm();
                 SegmentedDownloadOutcome::MetadataSizeChanged(size)
+            }
+            SegmentDownloadError::RateLimited(retry_after) => {
+                super::policy::record_route_failure(
+                    route,
+                    request.resource,
+                    Some(
+                        retry_after
+                            .unwrap_or_else(|| fetch_retry_delay(attempt)),
+                    ),
+                );
+                super::policy::record_native_status_failure(
+                    route,
+                    StatusCode::TOO_MANY_REQUESTS,
+                    retry_after,
+                );
+                SegmentedDownloadOutcome::RateLimited(retry_after)
             }
             SegmentDownloadError::Fatal(error) => {
                 SegmentedDownloadOutcome::Fatal(error)

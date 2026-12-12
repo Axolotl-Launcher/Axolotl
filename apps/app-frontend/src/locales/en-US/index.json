@@ -17535,7 +17535,7 @@
     "message": "Force multi-connection downloads"
   },
   "app.settings.resources.force-multiconnection-description": {
-    "message": "Uses more aggressive download logic that may improve your download speed. Consider enabling this option if you encounter problems."
+    "message": "Uses extra connections for large files in batches of modpack mods or Minecraft assets."
   },
   "app.settings.resources.forced-connection-limit": {
     "message": "Experimental connection limit"
@@ -17544,7 +17544,7 @@
     "message": "Custom"
   },
   "app.settings.resources.forced-connection-limit-description": {
-    "message": "Connections are shared across files in proportion to their remaining size. Default: 72. A lower manual download limit still applies. Higher limits may increase network load and retries."
+    "message": "Eligible downloads share this limit. The default is 72. A lower manual download limit still applies."
   },
   "app.settings.resources.ignore-ssl-errors": {
     "message": "Ignore SSL certificate errors"
@@ -17556,7 +17556,7 @@
     "message": "Maximum concurrent downloads"
   },
   "app.settings.resources.maximum-downloads-description": {
-    "message": "Automatic mode adjusts the connection limit. Forced multi-connection downloads use the experimental connection limit, or a lower manual limit. Manual changes apply immediately."
+    "message": "Automatic mode adjusts the connection limit. A manual limit applies to all downloads."
   },
   "app.settings.resources.maximum-writes": {
     "message": "Maximum concurrent writes"

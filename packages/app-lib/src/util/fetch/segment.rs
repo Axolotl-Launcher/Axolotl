@@ -255,16 +255,23 @@ pub(crate) async fn acquire_initial_segment_permits<'a>(
     route: &DownloadRoute,
     semaphore: &'a FetchSemaphore,
     count: usize,
+    forced: bool,
 ) -> crate::Result<Vec<NativeConnectionPermit<'a>>> {
     let queue_started = Instant::now();
     // Start with the available share instead of waiting for an entire batch.
     // The scheduler retains its configured ceiling and grows as slots return.
     let count = count
-        .min(crate::util::download::native_budget::available(route).max(1))
+        .min(
+            crate::util::download::native_budget::available_for_mode(
+                route, forced,
+            )
+            .max(1),
+        )
         .min(semaphore.0.available_permits().max(1));
-    let native_permits =
-        crate::util::download::native_budget::acquire_many(route, count)
-            .await?;
+    let native_permits = crate::util::download::native_budget::acquire_many(
+        route, count, forced,
+    )
+    .await?;
     let mut permits = Vec::with_capacity(native_permits.len());
     for native in native_permits {
         let global = if permits.is_empty() {
@@ -297,7 +304,17 @@ pub(crate) async fn acquire_native_connection<'a>(
     route: &DownloadRoute,
     semaphore: &'a FetchSemaphore,
 ) -> crate::Result<NativeConnectionPermit<'a>> {
-    let native = crate::util::download::native_budget::acquire(route).await?;
+    acquire_native_connection_for_mode(route, semaphore, false).await
+}
+
+pub(crate) async fn acquire_native_connection_for_mode<'a>(
+    route: &DownloadRoute,
+    semaphore: &'a FetchSemaphore,
+    forced: bool,
+) -> crate::Result<NativeConnectionPermit<'a>> {
+    let native =
+        crate::util::download::native_budget::acquire_for_mode(route, forced)
+            .await?;
     let global = semaphore.0.acquire().await?;
     Ok(NativeConnectionPermit {
         _global: global,
@@ -308,9 +325,12 @@ pub(crate) async fn acquire_native_connection<'a>(
 pub(crate) fn try_acquire_native_connection<'a>(
     route: &DownloadRoute,
     semaphore: &'a FetchSemaphore,
+    forced: bool,
 ) -> Option<NativeConnectionPermit<'a>> {
-    let native =
-        crate::util::download::native_budget::try_acquire(route).ok()?;
+    let native = crate::util::download::native_budget::try_acquire_for_mode(
+        route, forced,
+    )
+    .ok()?;
     let global = semaphore.0.try_acquire().ok()?;
     Some(NativeConnectionPermit {
         _global: global,
@@ -323,10 +343,7 @@ pub(crate) fn range_concurrency_limit(
     semaphore: &FetchSemaphore,
 ) -> usize {
     if request.force_multiconnection {
-        crate::State::get_if_initialized().map_or(
-            crate::util::download::constants::FORCED_DOWNLOAD_CONCURRENCY_DEFAULT,
-            |state| state.download_concurrency().min(crate::util::download::constants::FORCED_DOWNLOAD_CONCURRENCY_MAX),
-        )
+        crate::util::download::native_budget::forced_capacity()
     } else {
         super::throttle::configured_semaphore_limit(semaphore)
     }

@@ -7350,7 +7350,7 @@
     "message": "強制多連線下載"
   },
   "app.settings.resources.force-multiconnection-description": {
-    "message": "使用更積極的下載邏輯，可能會改善你的下載速度。當你遇到問題時，請考慮啟用這個選項。"
+    "message": "批次下載模組包模組或 Minecraft 資源時，為其中的大型檔案使用額外連線。"
   },
   "app.settings.resources.forced-connection-limit": {
     "message": "實驗性連線數上限"
@@ -7359,13 +7359,13 @@
     "message": "自訂"
   },
   "app.settings.resources.forced-connection-limit-description": {
-    "message": "依各檔案剩餘大小的比例分配連線，預設 72。手動下載額度較低時仍遵守該值。提高上限可能增加網路負載與重試。通常來說，上限越高下載速度越快。如果你認為下載速度不夠快，請酌情提升該值。如果起到反作用，請降低該值。"
+    "message": "符合條件的下載共用此連線上限，預設為 72。手動下載上限較低時，依手動設定值執行。"
   },
   "app.settings.resources.maximum-downloads": {
     "message": "最大同時下載數"
   },
   "app.settings.resources.maximum-downloads-description": {
-    "message": "自動模式會調整連線額度。強制多連線下載使用實驗性連線數上限；手動設定較低額度時遵守該值。手動調整會立即生效。"
+    "message": "自動模式會調整連線數上限。手動設定的上限適用於所有下載。"
   },
   "app.settings.resources.maximum-writes": {
     "message": "最大同時寫入數"

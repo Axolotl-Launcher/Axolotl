@@ -1110,6 +1110,7 @@ async fn forced_multiconnection_fills_small_file_budget_and_recovers_disconnects
 
 #[tokio::test]
 async fn forced_multiconnection_discovers_size_before_splitting() {
+    let _guard = fixtures::RANGE_SPLITTING_TEST_LOCK.lock().await;
     let data = Arc::new(vec![49; 1024 * 1024]);
     let (url, requests, normal_requests, server) =
         spawn_range_server(data.clone(), RangeServerBehavior::default()).await;
@@ -1140,6 +1141,7 @@ async fn forced_multiconnection_discovers_size_before_splitting() {
 
 #[tokio::test]
 async fn forced_multiconnection_accepts_an_empty_verified_file() {
+    let _guard = fixtures::RANGE_SPLITTING_TEST_LOCK.lock().await;
     let data = Arc::new(Vec::new());
     let (url, _, _, server) =
         spawn_range_server(data.clone(), RangeServerBehavior::default()).await;
@@ -1169,14 +1171,91 @@ async fn forced_multiconnection_accepts_an_empty_verified_file() {
 }
 
 #[tokio::test]
-async fn forced_multiconnection_never_falls_back_after_transport_or_range_failures()
+async fn standalone_loader_download_ignores_the_experimental_batch_setting() {
+    use std::io::Write as _;
+
+    let mut archive = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    archive
+        .start_file(
+            "Loader.class",
+            zip::write::SimpleFileOptions::default()
+                .compression_method(zip::CompressionMethod::Stored),
+        )
+        .unwrap();
+    archive.write_all(&vec![24; 128 * 1024]).unwrap();
+    let data = Arc::new(archive.finish().unwrap().into_inner());
+    let (url, requests, normal_requests, server) = spawn_range_server(
+        data.clone(),
+        RangeServerBehavior {
+            vary_range_validators: true,
+            ..Default::default()
+        },
+    )
+    .await;
+    let directory = tempfile::tempdir().unwrap();
+    let destination = directory.path().join("loader.jar");
+    let mut request = DownloadRequest::new(&url, ResourceClass::Loader)
+        .with_integrity(
+            Integrity::default()
+                .with_content_validation(ContentValidation::Jar),
+        );
+    request.enable_experimental_ranges(true);
+    download_to_path(
+        request,
+        &destination,
+        &FetchSemaphore(Semaphore::new(8)),
+        None,
+    )
+    .await
+    .unwrap();
+    assert_eq!(requests.load(Ordering::Relaxed), 1);
+    assert_eq!(normal_requests.load(Ordering::Relaxed), 1);
+    assert_eq!(tokio::fs::read(destination).await.unwrap(), *data);
+    server.abort();
+}
+
+#[tokio::test]
+async fn forced_multiconnection_retries_transport_failures_without_losing_ranges()
  {
     let _guard = fixtures::RANGE_SPLITTING_TEST_LOCK.lock().await;
-    for behavior in [
+    let data = Arc::new(vec![71; 128 * 1024]);
+    let (url, requests, normal_requests, server) = spawn_range_server(
+        data.clone(),
         RangeServerBehavior {
             fail_all_ranges: true,
             ..Default::default()
         },
+    )
+    .await;
+    let directory = tempfile::tempdir().unwrap();
+    let destination = directory.path().join("rejected.bin");
+    let mut request = DownloadRequest::new(&url, ResourceClass::Other)
+        .with_integrity(
+            Integrity::sha1(sha1_smol::Sha1::from(&data[..]).hexdigest())
+                .with_size(data.len() as u64),
+        );
+    request.force_multiconnection = true;
+    assert!(
+        download_to_path(
+            request,
+            &destination,
+            &FetchSemaphore(Semaphore::new(2)),
+            None,
+        )
+        .await
+        .is_err()
+    );
+    assert_eq!(normal_requests.load(Ordering::Relaxed), 0);
+    assert!(requests.load(Ordering::Relaxed) > 6);
+    assert!(!destination.exists());
+    server.abort();
+}
+
+#[tokio::test]
+async fn forced_multiconnection_falls_back_to_a_verified_whole_get_when_ranges_are_rejected()
+ {
+    let _guard = fixtures::RANGE_SPLITTING_TEST_LOCK.lock().await;
+    for behavior in [
         RangeServerBehavior {
             ignore_range: true,
             ..Default::default()
@@ -1186,7 +1265,7 @@ async fn forced_multiconnection_never_falls_back_after_transport_or_range_failur
             ..Default::default()
         },
     ] {
-        let data = Arc::new(vec![71; 128 * 1024]);
+        let data = Arc::new(vec![71; 10_000_000]);
         let (url, requests, normal_requests, server) =
             spawn_range_server(data.clone(), behavior).await;
         let directory = tempfile::tempdir().unwrap();
@@ -1197,34 +1276,72 @@ async fn forced_multiconnection_never_falls_back_after_transport_or_range_failur
                     sha1_async(Bytes::copy_from_slice(&data)).await.unwrap(),
                 )
                 .with_size(data.len() as u64),
-            );
-        request.force_multiconnection = true;
+            )
+            .with_experimental_batch(4);
+        request.enable_experimental_ranges(true);
         let result = download_to_path(
             request,
             &destination,
             &FetchSemaphore(Semaphore::new(2)),
             None,
         )
-        .await;
-        assert!(result.is_err());
+        .await
+        .unwrap();
         assert_eq!(
             normal_requests.load(Ordering::Relaxed),
-            0,
-            "forced retries must never send an unsegmented request"
+            1,
+            "the recovery must really send one GET without a Range header"
         );
-        if behavior.fail_all_ranges {
-            assert!(
-                requests.load(Ordering::Relaxed) > 6,
-                "transport retries must span multiple rounds"
-            );
-        }
-        assert!(!destination.exists());
+        assert_eq!(
+            result.verified_sha1,
+            Some(sha1_smol::Sha1::from(&data[..]).hexdigest())
+        );
+        assert_eq!(tokio::fs::read(destination).await.unwrap(), *data);
+        assert!(requests.load(Ordering::Relaxed) >= 2);
         server.abort();
     }
 }
 
 #[tokio::test]
+async fn range_rate_limit_waits_for_retry_after_before_starting_another_attempt()
+ {
+    let _guard = fixtures::RANGE_SPLITTING_TEST_LOCK.lock().await;
+    let data = Arc::new(vec![42; 128 * 1024]);
+    let (url, requests, normal_requests, server) = spawn_range_server(
+        data.clone(),
+        RangeServerBehavior {
+            rate_limit_first_range: true,
+            ..Default::default()
+        },
+    )
+    .await;
+    let directory = tempfile::tempdir().unwrap();
+    let destination = directory.path().join("throttled.bin");
+    let mut request = DownloadRequest::new(&url, ResourceClass::Other)
+        .with_integrity(
+            Integrity::sha1(sha1_smol::Sha1::from(&data[..]).hexdigest())
+                .with_size(data.len() as u64),
+        );
+    request.force_multiconnection = true;
+    let started = Instant::now();
+    download_to_path(
+        request,
+        &destination,
+        &FetchSemaphore(Semaphore::new(2)),
+        None,
+    )
+    .await
+    .unwrap();
+    assert!(started.elapsed() >= Duration::from_secs(1));
+    assert!(requests.load(Ordering::Relaxed) > 2);
+    assert_eq!(normal_requests.load(Ordering::Relaxed), 0);
+    assert_eq!(tokio::fs::read(destination).await.unwrap(), *data);
+    server.abort();
+}
+
+#[tokio::test]
 async fn forced_multiconnection_keeps_expanded_ranges_productive() {
+    let _guard = fixtures::RANGE_SPLITTING_TEST_LOCK.lock().await;
     BENCHMARK_TIMING.scope((), async {
         let clients = DownloadClients::build(
             &crate::util::proxy::ProxyConfig {
@@ -1289,6 +1406,7 @@ async fn forced_multiconnection_keeps_expanded_ranges_productive() {
 
 #[tokio::test]
 async fn forced_multiconnection_waits_for_busy_slots_and_fills_them() {
+    let _guard = fixtures::RANGE_SPLITTING_TEST_LOCK.lock().await;
     BENCHMARK_TIMING
         .scope((), async {
             let clients = DownloadClients::build(
@@ -1357,6 +1475,7 @@ async fn forced_multiconnection_waits_for_busy_slots_and_fills_them() {
 
 #[tokio::test]
 async fn forced_multiconnection_shares_the_pool_by_remaining_file_size() {
+    let _guard = fixtures::RANGE_SPLITTING_TEST_LOCK.lock().await;
     BENCHMARK_TIMING
         .scope((), async {
             let clients = DownloadClients::build(
@@ -1470,6 +1589,7 @@ async fn forced_multiconnection_shares_the_pool_by_remaining_file_size() {
 #[tokio::test]
 async fn forced_multiconnection_reclaims_connections_and_flushes_partial_ranges()
  {
+    let _guard = fixtures::RANGE_SPLITTING_TEST_LOCK.lock().await;
     BENCHMARK_TIMING.scope((), async {
             let clients = DownloadClients::build(&crate::util::proxy::ProxyConfig {
                 mode: crate::util::proxy::ProxyMode::None,

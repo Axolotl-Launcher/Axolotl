@@ -230,6 +230,7 @@ async fn modpack_manifest_imports_world_archives_and_preserves_existing_saves_on
             None,
             None,
             Some((project.clone(), file.clone())),
+            0,
         ),
     )
     .await

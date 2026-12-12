@@ -37,7 +37,6 @@ pub(crate) fn forced_capacity_needs_shrink() -> bool {
 }
 
 pub(crate) async fn shrink_forced_capacity() {
-    super::h2_pool::evict_idle_connections(None).await;
     crate::state::shrink_semaphore(
         &FORCED_CONNECTIONS,
         &FORCED_CAPACITY,
@@ -62,11 +61,6 @@ pub(crate) struct NativeBudgetPermit {
     _regular: Option<OwnedSemaphorePermit>,
     _authority: Option<OwnedSemaphorePermit>,
     _global: OwnedSemaphorePermit,
-}
-
-fn forced_connections() -> bool {
-    crate::State::get_if_initialized()
-        .is_some_and(|state| state.force_multiconnection_downloads())
 }
 
 fn regular_budget(
@@ -150,14 +144,21 @@ async fn evict_idle_for_budget(route: &DownloadRoute, forced: bool) {
 pub(crate) async fn acquire(
     route: &DownloadRoute,
 ) -> Result<NativeBudgetPermit, tokio::sync::AcquireError> {
-    acquire_with_global(route, &PHYSICAL_CONNECTIONS).await
+    acquire_for_mode(route, false).await
+}
+
+pub(crate) async fn acquire_for_mode(
+    route: &DownloadRoute,
+    forced: bool,
+) -> Result<NativeBudgetPermit, tokio::sync::AcquireError> {
+    acquire_with_global(route, forced, &PHYSICAL_CONNECTIONS).await
 }
 
 async fn acquire_with_global(
     route: &DownloadRoute,
+    forced: bool,
     global: &Arc<Semaphore>,
 ) -> Result<NativeBudgetPermit, tokio::sync::AcquireError> {
-    let forced = forced_connections();
     let regular_budget = regular_budget(route, forced);
     let authority_budget = budget(route, forced, &FORCED_CONNECTIONS);
     let regular = match regular_budget {
@@ -192,11 +193,12 @@ async fn acquire_with_global(
 pub(crate) async fn acquire_many(
     route: &DownloadRoute,
     count: usize,
+    forced: bool,
 ) -> Result<Vec<NativeBudgetPermit>, tokio::sync::AcquireError> {
     acquire_many_with_mode(
         route,
         count,
-        forced_connections(),
+        forced,
         &PHYSICAL_CONNECTIONS,
         &FORCED_CONNECTIONS,
     )
@@ -284,7 +286,13 @@ async fn acquire_many_with_mode(
 pub(crate) fn try_acquire(
     route: &DownloadRoute,
 ) -> Result<NativeBudgetPermit, TryAcquireError> {
-    let forced = forced_connections();
+    try_acquire_for_mode(route, false)
+}
+
+pub(crate) fn try_acquire_for_mode(
+    route: &DownloadRoute,
+    forced: bool,
+) -> Result<NativeBudgetPermit, TryAcquireError> {
     let regular = regular_budget(route, forced)
         .map(|budget| budget.try_acquire_owned())
         .transpose()?;
@@ -296,7 +304,7 @@ pub(crate) fn try_acquire(
 pub(crate) fn try_acquire_recovery(
     route: &DownloadRoute,
 ) -> Result<NativeBudgetPermit, TryAcquireError> {
-    try_acquire_recovery_with_mode(route, forced_connections())
+    try_acquire_recovery_with_mode(route, false)
 }
 
 fn try_acquire_recovery_with_mode(
@@ -314,38 +322,31 @@ fn try_acquire_recovery_with_mode(
 }
 
 pub(crate) fn available(route: &DownloadRoute) -> usize {
-    let forced = forced_connections();
+    available_for_mode(route, false)
+}
+
+pub(crate) fn available_for_mode(route: &DownloadRoute, forced: bool) -> usize {
     budget(route, forced, &FORCED_CONNECTIONS)
         .map(|budget| budget.available_permits())
-        .unwrap_or_else(|| capacity_with_mode(route, forced))
+        .unwrap_or_else(|| capacity(route))
         .min(PHYSICAL_CONNECTIONS.available_permits())
 }
 
 pub(crate) fn in_use(route: &DownloadRoute) -> usize {
-    let forced = forced_connections();
-    budget(route, forced, &FORCED_CONNECTIONS).map_or(0, |budget| {
-        let capacity = if forced {
-            FORCED_CAPACITY.load(Ordering::Acquire)
-        } else {
-            MAX_CONNECTIONS_PER_AUTHORITY
-        };
-        capacity.saturating_sub(budget.available_permits())
+    budget(route, false, &FORCED_CONNECTIONS).map_or(0, |budget| {
+        MAX_CONNECTIONS_PER_AUTHORITY.saturating_sub(budget.available_permits())
     })
 }
 
 /// Admission changes with active transfers; it must not permanently reduce a
 /// file's growth ceiling when that file starts during a busy batch.
 pub(crate) fn capacity(route: &DownloadRoute) -> usize {
-    capacity_with_mode(route, forced_connections())
+    MAX_CONNECTIONS_PER_AUTHORITY
+        - usize::from(regular_budget(route, false).is_some())
 }
 
-fn capacity_with_mode(route: &DownloadRoute, forced: bool) -> usize {
-    if forced {
-        FORCED_TARGET.load(Ordering::Acquire)
-    } else {
-        MAX_CONNECTIONS_PER_AUTHORITY
-            - usize::from(regular_budget(route, false).is_some())
-    }
+pub(crate) fn forced_capacity() -> usize {
+    FORCED_TARGET.load(Ordering::Acquire)
 }
 
 #[cfg(test)]
@@ -489,13 +490,16 @@ mod tests {
     async fn global_physical_budget_bounds_multiple_authorities_and_releases_after_drop()
      {
         let global = Arc::new(Semaphore::new(2));
+        let forced = Arc::new(Semaphore::new(1));
         let mut first = route();
         first.url = "https://global-first.invalid/file".into();
         let mut second = first.clone();
         second.url = "https://global-second.invalid/file".into();
-        let a = acquire_with_global(&first, &global).await.unwrap();
-        let b = acquire_with_global(&second, &global).await.unwrap();
-        let pending = acquire_with_global(&first, &global);
+        let a = acquire_many_with_mode(&first, 1, true, &global, &forced)
+            .await
+            .unwrap();
+        let b = acquire_with_global(&second, false, &global).await.unwrap();
+        let pending = acquire_with_global(&first, false, &global);
         tokio::pin!(pending);
         assert!(futures::poll!(pending.as_mut()).is_pending());
         drop(a);

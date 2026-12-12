@@ -523,7 +523,7 @@ const messages = defineMessages({
     forceMulticonnectionDescription: {
         id: 'app.settings.resources.force-multiconnection-description',
         defaultMessage:
-            'Uses more aggressive download logic that may improve your download speed. Consider enabling this option if you encounter problems.',
+            'Uses extra connections for large files in batches of modpack mods or Minecraft assets.',
     },
     forcedConnectionLimit: {
         id: 'app.settings.resources.forced-connection-limit',
@@ -532,7 +532,7 @@ const messages = defineMessages({
     forcedConnectionLimitDescription: {
         id: 'app.settings.resources.forced-connection-limit-description',
         defaultMessage:
-            'Connections are shared across files in proportion to their remaining size. Default: 72. A lower manual download limit still applies. Higher limits may increase network load and retries.',
+            'Eligible downloads share this limit. The default is 72. A lower manual download limit still applies.',
     },
     forcedConnectionLimitCustom: {
         id: 'app.settings.resources.forced-connection-limit-custom',
@@ -558,7 +558,7 @@ const messages = defineMessages({
     maximumDownloadsDescription: {
         id: 'app.settings.resources.maximum-downloads-description',
         defaultMessage:
-            'Automatic mode adjusts the connection limit. Forced multi-connection downloads use the experimental connection limit, or a lower manual limit. Manual changes apply immediately.',
+            'Automatic mode adjusts the connection limit. A manual limit applies to all downloads.',
     },
     manualConcurrency: {
         id: 'app.settings.resources.concurrency.manual',
@@ -837,18 +837,6 @@ const forcedConnectionLimit = computed({
                 Math.max(1, Math.trunc(value)),
             )
         }
-    },
-})
-const manualDownloadConcurrency = computed({
-    get: () =>
-        Math.min(
-            settings.value.max_concurrent_downloads,
-            settings.value.force_multiconnection_downloads
-                ? settings.value.forced_max_concurrent_downloads
-                : 256,
-        ),
-    set: (value) => {
-        settings.value.max_concurrent_downloads = value
     },
 })
 const proxyModeOptions = computed(() => [
@@ -1421,13 +1409,9 @@ function validateMinecraftDirectory(_value) {
                         <Slider
                             v-if="!settings.auto_concurrent_downloads"
                             id="max-downloads"
-                            v-model="manualDownloadConcurrency"
+                            v-model="settings.max_concurrent_downloads"
                             :min="1"
-                            :max="
-                                settings.force_multiconnection_downloads
-                                    ? settings.forced_max_concurrent_downloads
-                                    : 256
-                            "
+                            :max="256"
                             :step="1"
                         />
                     </div>

@@ -461,6 +461,7 @@ async fn resume_checkpointed_download(
                     }
                     super::segmented::SegmentedDownloadOutcome::Fatal(error) => return Err(error),
                     super::segmented::SegmentedDownloadOutcome::SourceFailed
+                    | super::segmented::SegmentedDownloadOutcome::RateLimited(_)
                     | super::segmented::SegmentedDownloadOutcome::SwitchRoute(_) => H2DownloadOutcome::Fallback {
                         failure: H2DownloadFailure::Connect, preserve_partial: true,
                     },
@@ -576,29 +577,26 @@ async fn download_to_path_tracked_inner(
     semaphore: &FetchSemaphore,
     mut progress: Option<&mut FetchProgressFn<'_>>,
 ) -> crate::Result<DownloadResult> {
-    request.force_multiconnection |= crate::State::get_if_initialized()
-        .is_some_and(|state| state.force_multiconnection_downloads());
-    if request.force_multiconnection
-        && request.resource != ResourceClass::Metadata
-    {
-        request.allow_segmented_download = true;
-        request.allow_http1_segmented_download = true;
-        request.prefer_http1 = true;
-    } else {
-        request.force_multiconnection = false;
-    }
+    let state = crate::State::get_if_initialized();
+    request.enable_experimental_ranges(
+        state
+            .as_ref()
+            .is_some_and(|state| state.force_multiconnection_downloads())
+            && crate::util::download::native_budget::forced_capacity() > 1,
+    );
+    request.force_multiconnection &=
+        request.resource != ResourceClass::Metadata;
     if request.force_multiconnection {
-        let pool = crate::State::get_if_initialized()
-            .map_or(std::ptr::from_ref(semaphore) as usize, |_| 0);
-        request.forced_allocation =
-            Some(super::weighted::ForcedDownload::register(
-                pool,
-                request.integrity.size,
-            ));
-        request.forced_allocation.as_ref().unwrap().quota(
-            super::segment::range_concurrency_limit(&request, semaphore),
+        let pool = state.map_or(std::ptr::from_ref(semaphore) as usize, |_| 0);
+        let allocation = super::weighted::ForcedDownload::register(
+            pool,
+            request.integrity.size,
         );
-        // Let other ready files join the shared budget before admitting ranges.
+        allocation.quota(super::segment::range_concurrency_limit(
+            &request, semaphore,
+        ));
+        request.forced_allocation = Some(allocation);
+        // Let the other ready files register before assigning the first shares.
         tokio::task::yield_now().await;
     }
     let _endpoint_registration =
@@ -636,6 +634,16 @@ async fn download_to_path_tracked_inner(
             .await?
     {
         return Ok(attach_verified_integrity(result, &request.integrity).await);
+    }
+    request.force_multiconnection &= routes
+        .iter()
+        .any(|route| route.supports_range && range_splitting_allowed(route));
+    if request.force_multiconnection {
+        request.allow_segmented_download = true;
+        request.allow_http1_segmented_download = true;
+        request.prefer_http1 = true;
+    } else {
+        request.forced_allocation = None;
     }
     if let Some(result) = resume_checkpointed_download(
         &request,

@@ -248,7 +248,7 @@ async fn segmented_permits_wait_for_one_slot_instead_of_falling_back() {
             tokio::time::sleep(Duration::from_millis(50)).await;
             drop(held);
         },
-        acquire_initial_segment_permits(&route, &semaphore, 4,),
+        acquire_initial_segment_permits(&route, &semaphore, 4, false),
     );
     let permits = permits.unwrap();
     assert_eq!(permits.len(), 1);

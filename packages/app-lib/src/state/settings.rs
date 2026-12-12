@@ -959,20 +959,22 @@ impl Settings {
     }
 
     pub fn effective_max_concurrent_downloads(&self) -> usize {
-        if self.force_multiconnection_downloads {
-            let forced = self
-                .forced_max_concurrent_downloads
-                .clamp(1, FORCED_DOWNLOAD_CONCURRENCY_MAX);
-            if self.auto_concurrent_downloads {
-                forced
-            } else {
-                self.max_concurrent_downloads.clamp(1, forced)
-            }
-        } else if self.auto_concurrent_downloads {
+        if self.auto_concurrent_downloads {
             AUTO_DOWNLOAD_CONCURRENCY_INITIAL
         } else {
             self.max_concurrent_downloads
                 .clamp(1, DOWNLOAD_CONCURRENCY_HARD_MAX)
+        }
+    }
+
+    pub(crate) fn forced_download_connection_limit(&self) -> usize {
+        let limit = self
+            .forced_max_concurrent_downloads
+            .clamp(1, FORCED_DOWNLOAD_CONCURRENCY_MAX);
+        if self.auto_concurrent_downloads {
+            limit
+        } else {
+            self.max_concurrent_downloads.clamp(1, limit)
         }
     }
 
@@ -1507,18 +1509,24 @@ mod tests {
         settings.force_multiconnection_downloads = true;
         assert_eq!(
             settings.effective_max_concurrent_downloads(),
-            FORCED_DOWNLOAD_CONCURRENCY_DEFAULT
+            AUTO_DOWNLOAD_CONCURRENCY_INITIAL
         );
         for limit in [72, 100, 128, 256] {
             settings.forced_max_concurrent_downloads = limit;
-            assert_eq!(settings.effective_max_concurrent_downloads(), limit);
+            assert_eq!(settings.forced_download_connection_limit(), limit);
+            assert_eq!(
+                settings.effective_max_concurrent_downloads(),
+                AUTO_DOWNLOAD_CONCURRENCY_INITIAL
+            );
         }
         settings.forced_max_concurrent_downloads = 72;
         settings.auto_concurrent_downloads = false;
         settings.max_concurrent_downloads = 80;
-        assert_eq!(settings.effective_max_concurrent_downloads(), 72);
+        assert_eq!(settings.effective_max_concurrent_downloads(), 80);
+        assert_eq!(settings.forced_download_connection_limit(), 72);
         settings.max_concurrent_downloads = 32;
         assert_eq!(settings.effective_max_concurrent_downloads(), 32);
+        assert_eq!(settings.forced_download_connection_limit(), 32);
         settings.forced_max_concurrent_downloads = 128;
         let restored = Settings::from_record(settings.to_record().unwrap());
         assert_eq!(restored.forced_max_concurrent_downloads, 128);

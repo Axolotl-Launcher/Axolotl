@@ -32,6 +32,7 @@ pub(crate) const FORCED_DOWNLOAD_CONCURRENCY_MAX: usize = 256;
 pub(crate) const ADAPTIVE_RANGE_BYTES: u64 = 4 * 1024 * 1024;
 pub(crate) const BULK_ADAPTIVE_RANGE_BYTES: u64 = 1024 * 1024;
 pub(crate) const BULK_SEGMENTED_DOWNLOAD_THRESHOLD: u64 = 10_000_000;
+pub(crate) const MIN_EXPERIMENTAL_BATCH_FILES: usize = 4;
 pub(crate) const DOWNLOAD_RANGE_TARGET_TIME: Duration = Duration::from_secs(35);
 pub(crate) const DOWNLOAD_RANGE_CONNECTION_FLOOR: usize = 16;
 pub(crate) const DOWNLOAD_RANGE_RECOVERY_INTERVAL: Duration =

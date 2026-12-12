@@ -128,14 +128,36 @@ pub(super) async fn install_pack_files(
         database_tx.clone(),
     );
 
+    let is_downloadable_mod = |entry: &CurseForgeManifestFile| {
+        projects.get(&entry.project_id).is_some_and(|project| {
+            project_type_for_class(project.class_id) == "mod"
+                && (state.bypass_curseforge_download_restrictions()
+                    || project.allow_mod_distribution != Some(false))
+        }) && file_meta.contains_key(&entry.file_id)
+    };
+    let mut remaining_mods = selected_files
+        .iter()
+        .filter(|entry| is_downloadable_mod(entry))
+        .count();
+    let selected_files = selected_files.into_iter().map(|entry| {
+        let remaining = if is_downloadable_mod(&entry) {
+            let remaining = remaining_mods;
+            remaining_mods -= 1;
+            remaining
+        } else {
+            0
+        };
+        (entry, remaining)
+    });
+
     let download_result = loading_try_for_each_concurrent(
-        stream::iter(selected_files.into_iter().map(Ok::<_, crate::Error>)),
+        stream::iter(selected_files.map(Ok::<_, crate::Error>)),
         Some(state.download_concurrency()),
         None,
         1.0,
         total_files,
         None,
-        |manifest_file| {
+        |(manifest_file, remaining_mods)| {
             let content = content.clone();
             let projects = projects.clone();
             let file_meta = file_meta.clone();
@@ -219,6 +241,7 @@ pub(super) async fn install_pack_files(
                         Some(verification_tx.clone()),
                         Some(pre_resolved_relative_path),
                         Some((project.clone(), meta.clone())),
+                        remaining_mods,
                     )
                     .await;
                 active_download.finish();
@@ -450,6 +473,7 @@ pub(crate) async fn retry_modpack_file_install(
     verification_tx: Option<mpsc::Sender<CurseForgeVerificationTask>>,
     pre_resolved_relative_path: Option<String>,
     preloaded: Option<(CurseForgeProject, CurseForgeFile)>,
+    remaining_mods: usize,
 ) -> (
     Option<CurseForgeInstallResult>,
     Option<CurseForgeInstallResult>,
@@ -501,6 +525,7 @@ pub(crate) async fn retry_modpack_file_install(
                     project,
                     file,
                     download_metrics,
+                    remaining_mods,
                 )
                 .await
             }

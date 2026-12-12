@@ -35,6 +35,7 @@ use crate::util::download::constants::FETCH_RETRY_JITTER_MIN;
 use crate::util::download::constants::FINALIZE_WAIT_TIMEOUT;
 use crate::util::download::constants::ITEM_FAILURE_REASON_CHAR_LIMIT;
 use crate::util::download::constants::LIVE_PROGRESS_MAX_WAIT;
+use crate::util::download::constants::MIN_EXPERIMENTAL_BATCH_FILES;
 use crate::util::download::constants::NATIVE_CONTENT_FINALIZE_CONCURRENCY;
 use crate::util::download::constants::OVERRIDE_EXTRACTION_CONCURRENCY;
 use crate::util::fetch::{
@@ -506,6 +507,48 @@ struct ModpackContentInstallContext {
     existing_paths_by_original: Arc<HashMap<String, String>>,
     num_files: usize,
     content_total_bytes: u64,
+}
+
+async fn pending_mod_transfers(
+    tasks: &[(usize, PackFile)],
+    context: &ModpackContentInstallContext,
+    skipped_paths: &HashSet<String>,
+) -> HashSet<usize> {
+    let candidates: Vec<_> = tasks
+        .iter()
+        .filter_map(|(index, file)| {
+            let path = context.resolve_install_path(file);
+            (path.starts_with("mods/")
+                && !file.downloads.is_empty()
+                && !skipped_paths.contains(&path)
+                && !file.env.as_ref().is_some_and(|env| {
+                    env.get(&EnvType::Client) == Some(&SideType::Unsupported)
+                }))
+            .then_some((*index, path))
+        })
+        .collect();
+    futures::stream::iter(candidates)
+        .map(|(index, path)| async move {
+            let target =
+                io::join_within_root(&context.instance_full_path, &path)
+                    .ok()?;
+            // A reusable local file is checked by the downloader. Count only
+            // definite misses for the experimental scheduling decision.
+            if !matches!(tokio::fs::try_exists(&target).await, Ok(false))
+                || !matches!(
+                    tokio::fs::try_exists(mrpack_staged_download_path(&target))
+                        .await,
+                    Ok(false)
+                )
+            {
+                return None;
+            }
+            Some(index)
+        })
+        .buffer_unordered(NATIVE_CONTENT_FINALIZE_CONCURRENCY)
+        .filter_map(futures::future::ready)
+        .collect()
+        .await
 }
 
 /// Resolves Modrinth file metadata by SHA-1 hash. All completions share a
@@ -1379,6 +1422,32 @@ pub(crate) async fn install_zipped_mrpack_files_with_reporter(
             .iter()
             .map(|&index| (index, pack_files[index].clone()))
             .collect::<Vec<_>>();
+        let pending_mods = if state.force_multiconnection_downloads()
+            && tasks.len() >= MIN_EXPERIMENTAL_BATCH_FILES
+        {
+            pending_mod_transfers(
+                &tasks,
+                &content_context,
+                &skipped_missing_content_paths,
+            )
+            .await
+        } else {
+            HashSet::new()
+        };
+        let mut remaining_mods = pending_mods.len();
+        let tasks = tasks
+            .into_iter()
+            .map(|(index, file)| {
+                let remaining = if pending_mods.contains(&index) {
+                    let remaining = remaining_mods;
+                    remaining_mods -= 1;
+                    remaining
+                } else {
+                    0
+                };
+                (index, file, remaining)
+            })
+            .collect::<Vec<_>>();
         let finalize_semaphore =
             Arc::new(Semaphore::new(NATIVE_CONTENT_FINALIZE_CONCURRENCY));
         let (completion_tx, mut completion_rx) =
@@ -1654,7 +1723,7 @@ pub(crate) async fn install_zipped_mrpack_files_with_reporter(
             collect_required_file_failures_concurrently(
         tasks,
         Some(state.download_concurrency()),
-        |(manifest_index, project)| {
+        |(manifest_index, project, remaining_mods)| {
             let content_context = content_context.clone();
             let skipped_missing_content_paths =
                 skipped_missing_content_paths.clone();
@@ -1810,6 +1879,7 @@ pub(crate) async fn install_zipped_mrpack_files_with_reporter(
                             content_context.download_meta.clone(),
                         )
                         .with_batch_download_policy()
+                        .with_experimental_batch(remaining_mods)
                         .with_install_tracking(
                             content_context.reporter.clone(),
                             project_path.clone(),

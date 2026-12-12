@@ -21752,6 +21752,9 @@
   "minecraft-account.add-third-party-account": {
     "message": "Add third-party account"
   },
+  "minecraft-account.copied-uuid": {
+    "message": "UUID copied"
+  },
   "minecraft-account.copy-uuid": {
     "message": "Copy UUID"
   },

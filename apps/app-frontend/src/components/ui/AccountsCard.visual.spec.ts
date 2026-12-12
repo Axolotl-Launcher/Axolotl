@@ -194,12 +194,38 @@ it('confirms a UUID copy only on the matching row for 2.5 seconds after the last
     await vi.advanceTimersByTimeAsync(1000)
     expect(beta.findComponent(CheckIcon).exists()).toBe(true)
     expect(alpha.findComponent(CopyIcon).exists()).toBe(true)
+    expect(wrapper.get('[role="status"]').text()).toBe('UUID copied')
 
     await beta.trigger('click')
     await vi.advanceTimersByTimeAsync(2499)
     expect(beta.findComponent(CheckIcon).exists()).toBe(true)
     await vi.advanceTimersByTimeAsync(1)
     expect(beta.findComponent(CopyIcon).exists()).toBe(true)
+    expect(wrapper.get('[role="status"]').text()).toBe('')
+})
+
+it('ignores a late clipboard failure after a more recent UUID copy succeeds', async () => {
+    backend.users.mockResolvedValue([account('Player')])
+    backend.heads.mockResolvedValue('data:image/png;base64,avatar')
+    const wrapper = mountCard()
+    await flushPromises()
+    const button = wrapper.get('button[aria-label="Copy UUID"]')
+    const pending = deferred<void>()
+    const write = vi
+        .spyOn(navigator.clipboard, 'writeText')
+        .mockReturnValueOnce(pending.promise)
+        .mockResolvedValueOnce(undefined)
+    cleanup.push(() => write.mockRestore())
+
+    await button.trigger('click')
+    await button.trigger('click')
+    await flushPromises()
+    expect(button.findComponent(CheckIcon).exists()).toBe(true)
+
+    pending.reject(new Error('Clipboard unavailable'))
+    await flushPromises()
+    expect(backend.error).not.toHaveBeenCalled()
+    expect(button.findComponent(CheckIcon).exists()).toBe(true)
 })
 
 it('clears UUID feedback when a retry fails and ignores a late success', async () => {

@@ -21506,6 +21506,9 @@
   "minecraft-account.add-third-party-account": {
     "message": "添加第三方账号"
   },
+  "minecraft-account.copied-uuid": {
+    "message": "已复制 UUID"
+  },
   "minecraft-account.copy-uuid": {
     "message": "复制 UUID"
   },

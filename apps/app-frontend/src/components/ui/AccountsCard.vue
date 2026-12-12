@@ -3,6 +3,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 
 <template>
+    <span class="sr-only" role="status">{{
+        copiedAccountId !== null ? formatMessage(messages.copiedUuid) : ''
+    }}</span>
     <div
         v-if="offline"
         class="flex flex-col gap-1 bg-highlight-orange border border-solid border-orange rounded-xl p-3 mt-2"
@@ -1437,7 +1440,7 @@ async function copyAccountUuid(account: MinecraftCredential) {
             copiedAccountId.value = minecraftAccountId(account)
         }
     } catch (error) {
-        handleError(error as Error)
+        if (generation === uuidCopyGeneration) handleError(error as Error)
     }
 }
 
@@ -1619,6 +1622,10 @@ const messages = defineMessages({
     createOfflineAccount: {
         id: 'minecraft-account.offline-modal.create',
         defaultMessage: 'Create account',
+    },
+    copiedUuid: {
+        id: 'minecraft-account.copied-uuid',
+        defaultMessage: 'UUID copied',
     },
     copyUuid: {
         id: 'minecraft-account.copy-uuid',

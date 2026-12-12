@@ -16,6 +16,7 @@ import { fetch as tauriFetch } from '@tauri-apps/plugin-http'
 import { inject, nextTick, ref, watch } from 'vue'
 
 import UpdateAnnouncementHistory from '@/components/ui/announcement/UpdateAnnouncementHistory.vue'
+import AppUpdateButton from '@/components/ui/app-update-button/index.vue'
 import {
     getUpdateChannel,
     getUpdatePreferences,
@@ -255,11 +256,13 @@ async function saveUpdatePreferences() {
 }
 
 async function checkForUpdates() {
+    const channel = selectedChannel.value
     checking.value = true
     checkResult.value = null
 
     try {
-        checkResult.value = await checkForAppUpdate()
+        const result = await checkForAppUpdate()
+        if (selectedChannel.value === channel) checkResult.value = result
     } catch (error) {
         checkResult.value = 'failed'
         handleError(error)
@@ -384,7 +387,7 @@ async function checkForUpdates() {
                         {{ formatMessage(messages.security) }}
                     </p>
                 </div>
-                <div class="flex flex-wrap gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                     <Button
                         type="colored"
                         color="brand"
@@ -394,6 +397,10 @@ async function checkForUpdates() {
                         <RefreshCwIcon :class="{ 'animate-spin': checking }" />
                         {{ formatMessage(checking ? messages.checking : messages.check) }}
                     </Button>
+                    <AppUpdateButton
+                        v-if="checkResult === 'available' && !updatePreferences.updatesPaused"
+                        in-settings
+                    />
                     <Button
                         v-if="isDevEnvironment && previewUpdateAnnouncement"
                         type="outlined"

@@ -723,6 +723,7 @@ fn main() {
                 InlinedPlugin::new()
                     .commands(&[
                         "instance_remove",
+                        "instance_preview_removal",
                         "instance_get_backup_repository_status",
                         "instance_move_backup_repository",
                         "instance_get_backup_config",
@@ -734,6 +735,8 @@ fn main() {
                         "instance_cancel_backup",
                         "instance_list_backup_operations",
                         "instance_list_backups",
+                        "instance_list_retained_backups",
+                        "instance_export_retained_backup",
                         "instance_delete_backup",
                         "instance_get_backup_restore_preview",
                         "instance_restore_backup",

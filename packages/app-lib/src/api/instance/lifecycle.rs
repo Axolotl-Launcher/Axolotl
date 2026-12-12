@@ -189,11 +189,57 @@ pub async fn edit_icon(
 
 #[tracing::instrument(skip_all, level = "info")]
 pub async fn remove(instance_id: &str) -> crate::Result<()> {
+    remove_and_emit(instance_id, Removal::Internal).await
+}
+
+pub async fn preview_removal(
+    instance_id: &str,
+) -> crate::Result<Option<String>> {
+    let state = State::get().await?;
+    crate::state::instances::commands::preview_instance_removal(
+        instance_id,
+        &state,
+    )
+    .await
+}
+
+pub async fn remove_confirmed(
+    instance_id: &str,
+    missing_profile_confirmation: Option<&str>,
+) -> crate::Result<()> {
+    remove_and_emit(
+        instance_id,
+        Removal::Confirmed(missing_profile_confirmation),
+    )
+    .await
+}
+
+enum Removal<'a> {
+    Internal,
+    Confirmed(Option<&'a str>),
+}
+
+async fn remove_and_emit(
+    instance_id: &str,
+    removal: Removal<'_>,
+) -> crate::Result<()> {
     let state = State::get().await?;
     let instance =
         instance_rows::get_instance_display_info(instance_id, &state.pool)
             .await?;
-    crate::state::remove_instance(instance_id, &state).await?;
+    match removal {
+        Removal::Internal => {
+            crate::state::remove_instance(instance_id, &state).await?
+        }
+        Removal::Confirmed(confirmation) => {
+            crate::state::instances::commands::remove_confirmed_instance(
+                instance_id,
+                &state,
+                confirmation,
+            )
+            .await?
+        }
+    }
 
     if let Some(instance) = instance {
         emit_instance(&instance.id, InstancePayloadType::Removed).await?;

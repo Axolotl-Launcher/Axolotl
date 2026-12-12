@@ -689,6 +689,26 @@ pub(crate) async fn preserve_instance_before_removal(
     .await
 }
 
+pub(crate) async fn detach_instance_before_removal(
+    pool: &sqlx::SqlitePool,
+    instance_id: &str,
+) -> crate::Result<()> {
+    let mut connection = pool.acquire().await?;
+    if active(&mut connection).await? {
+        mark_detached_owner(&mut connection, instance_id).await?;
+    }
+    Ok(())
+}
+
+async fn mark_detached_owner(
+    connection: &mut SqliteConnection,
+    instance_id: &str,
+) -> crate::Result<()> {
+    sqlx::query("INSERT OR IGNORE INTO main.operation_detached_owners(instance_id) VALUES(?)")
+        .bind(instance_id).execute(connection).await?;
+    Ok(())
+}
+
 async fn preserve_instance_before_removal_with_hook<F, Fut>(
     pool: &sqlx::SqlitePool,
     instance_id: &str,
@@ -704,8 +724,7 @@ where
         if !active(&mut transaction).await? {
             return Ok(());
         }
-        sqlx::query("INSERT OR IGNORE INTO main.operation_detached_owners(instance_id) VALUES(?)")
-            .bind(instance_id).execute(&mut *transaction).await?;
+        mark_detached_owner(&mut transaction, instance_id).await?;
         let settings_root = root(&mut transaction).await?;
         let records = removal_records(&mut transaction, instance_id).await?;
         transaction.commit().await?;

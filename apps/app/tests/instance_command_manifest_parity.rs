@@ -4,6 +4,47 @@
 use std::collections::BTreeSet;
 
 #[test]
+fn instance_removal_and_retained_backup_commands_are_available_from_the_main_window()
+ {
+    let runtime = runtime_commands(include_str!("../src/api/instance.rs"));
+    assert_eq!(
+        runtime,
+        manifest_commands(include_str!("../build.rs"), "instance")
+    );
+    for (command, frontend) in [
+        (
+            "instance_preview_removal",
+            include_str!("../../app-frontend/src/helpers/instance.ts"),
+        ),
+        (
+            "instance_list_retained_backups",
+            include_str!("../../app-frontend/src/helpers/instance-backup.ts"),
+        ),
+        (
+            "instance_export_retained_backup",
+            include_str!("../../app-frontend/src/helpers/instance-backup.ts"),
+        ),
+    ] {
+        assert!(runtime.contains(command));
+        assert!(frontend.contains(&format!("plugin:instance|{command}")));
+    }
+    let frontend = include_str!("../../app-frontend/src/helpers/instance.ts");
+    assert!(frontend.contains("{ instanceId, missingProfileConfirmation }"));
+    let capability: serde_json::Value =
+        serde_json::from_str(include_str!("../capabilities/plugins.json"))
+            .unwrap();
+    assert_eq!(capability["webviews"], serde_json::json!(["main"]));
+    assert!(capability.get("windows").is_none());
+    assert!(
+        capability["permissions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|permission| permission == "instance:default")
+    );
+}
+
+#[test]
 fn storage_scan_commands_match_frontend_and_main_window_permissions() {
     let runtime = runtime_commands(include_str!("../src/api/storage.rs"));
     assert_eq!(

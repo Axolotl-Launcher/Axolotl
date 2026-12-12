@@ -11,6 +11,7 @@ import GridDisplay from './GridDisplay.vue'
 
 const backend = vi.hoisted(() => ({
     remove: vi.fn(),
+    previewInstanceRemoval: vi.fn(async () => null),
     instances: [] as string[],
     processes: vi.fn(async () => []),
     processListener: vi.fn(async () => () => {}),
@@ -19,6 +20,7 @@ const backend = vi.hoisted(() => ({
 }))
 vi.mock('@/helpers/instance', () => ({
     remove: backend.remove,
+    previewInstanceRemoval: backend.previewInstanceRemoval,
     kill: vi.fn(),
     run: vi.fn(),
     set_pinned: vi.fn(),
@@ -173,7 +175,7 @@ vi.mock('@modrinth/ui', async () => {
                     }),
         }),
         ConfirmActionModal: defineComponent({
-            props: ['confirmAction', 'confirmLabel'],
+            props: ['confirmAction', 'confirmLabel', 'confirmDisabled'],
             setup: (props, { slots, expose }) => {
                 const visible = ref(false)
                 const busy = ref(false)
@@ -192,9 +194,9 @@ vi.mock('@modrinth/ui', async () => {
                               h(
                                   'button',
                                   {
-                                      disabled: busy.value,
+                                      disabled: busy.value || props.confirmDisabled,
                                       onClick: async () => {
-                                          if (busy.value) return
+                                          if (busy.value || props.confirmDisabled) return
                                           busy.value = true
                                           try {
                                               await props.confirmAction()
@@ -226,6 +228,7 @@ vi.mock('@modrinth/ui', async () => {
             clearButton: { defaultMessage: 'Clear' },
             deleteLabel: { defaultMessage: 'Delete' },
             cancelButton: { defaultMessage: 'Cancel' },
+            retryButton: { defaultMessage: 'Retry' },
         },
         defineMessages: (messages: unknown) => messages,
         formatLoader: (_: unknown, loader: string) => loader,
@@ -312,6 +315,7 @@ it('clears hidden selections and deletes only the named visible target', async (
     await wrapper.get('input[type="text"]').setValue('Alpha')
     expect(wrapper.get('aside').text()).toContain('1 selected')
     await button(wrapper, 'Delete').trigger('click')
+    await flushPromises()
     expect(wrapper.get('dialog').text()).toContain('Alpha')
     expect(wrapper.get('dialog').text()).not.toContain('Beta')
     await button(wrapper, 'Delete instance').trigger('click')
@@ -325,6 +329,7 @@ it('keeps the confirmed target fixed when the search and selection change', asyn
     const wrapper = await library()
     await wrapper.get<HTMLInputElement>('input[aria-label="Alpha"]').trigger('click')
     await button(wrapper, 'Delete').trigger('click')
+    await flushPromises()
     await wrapper.get('input[type="text"]').setValue('Beta')
     await wrapper.get<HTMLInputElement>('input[aria-label="Beta"]').trigger('click')
     expect(wrapper.get('dialog').text()).toContain('Alpha')
@@ -352,6 +357,7 @@ it('lists every batch target and preserves a failed deletion for retry', async (
         backend.instances = backend.instances.filter((existing) => existing !== id)
     })
     await button(wrapper, 'Delete').trigger('click')
+    await flushPromises()
     expect(wrapper.get('dialog').text()).toContain('Alpha')
     expect(wrapper.get('dialog').text()).toContain('Beta')
     expect(wrapper.get('dialog').text()).toContain('2 instances')

@@ -281,7 +281,7 @@ pub(super) async fn execute(
             }
             let preview =
                 backend.deletions.take(&context.session_id, preview_id, 0)?;
-            theseus::instance::remove(&preview.instance_id)
+            theseus::instance::remove_confirmed(&preview.instance_id, None)
                 .await
                 .map_err(business_error)?;
             Ok(

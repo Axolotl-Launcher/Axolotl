@@ -3599,11 +3599,29 @@
   "app.instance.confirm-delete.batch-header": {
     "message": "Delete instances"
   },
+  "app.instance.confirm-delete.checking": {
+    "message": "Checking instance folders…"
+  },
   "app.instance.confirm-delete.delete-button": {
     "message": "Delete instance"
   },
   "app.instance.confirm-delete.header": {
     "message": "Delete instance"
+  },
+  "app.instance.confirm-delete.missing-from-batch": {
+    "message": "Folder missing. The launcher entry will be removed and backups will be kept."
+  },
+  "app.instance.confirm-delete.missing-header": {
+    "message": "{count, plural, one {Instance folder missing} other {Instance folders missing}}"
+  },
+  "app.instance.confirm-delete.preview-failed": {
+    "message": "Could not check the instance folder"
+  },
+  "app.instance.confirm-delete.remove-missing-body": {
+    "message": "{count, plural, one {The instance folder is missing. Remove this instance from the launcher? Its backups will be kept.} other {The instance folders are missing. Remove these instances from the launcher? Their backups will be kept.}}"
+  },
+  "app.instance.confirm-delete.remove-missing-button": {
+    "message": "Remove {count, plural, one {instance} other {# instances}}"
   },
   "app.instance.confirm-delete.symlink-warning": {
     "message": "This is a shared instance linked to \"{path}\". Only the link will be removed; the original files will not be deleted."
@@ -21986,6 +22004,12 @@
   "settings.backups.repository.description": {
     "message": "Deduplicated instance backup data and its independent index database."
   },
+  "settings.backups.repository.export": {
+    "message": "Export files"
+  },
+  "settings.backups.repository.exported": {
+    "message": "Backup files exported"
+  },
   "settings.backups.repository.location": {
     "message": "Location"
   },
@@ -21997,6 +22021,15 @@
   },
   "settings.backups.repository.moving-progress": {
     "message": "Moving repository: {processed} of {total}"
+  },
+  "settings.backups.repository.open-export": {
+    "message": "Open exported folder"
+  },
+  "settings.backups.repository.retained": {
+    "message": "Backups of removed instances"
+  },
+  "settings.backups.repository.skipped-links": {
+    "message": "{count, plural, one {# symbolic link was skipped.} other {# symbolic links were skipped.}}"
   },
   "settings.backups.repository.title": {
     "message": "Backup repository"

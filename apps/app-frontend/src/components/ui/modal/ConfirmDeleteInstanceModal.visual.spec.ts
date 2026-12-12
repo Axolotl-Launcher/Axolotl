@@ -1,13 +1,18 @@
 // SPDX-FileCopyrightText: 2026 Axolotl Team
 // SPDX-License-Identifier: GPL-3.0-only
 
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
+import IntlMessageFormat from 'intl-messageformat'
 import { expect, it, vi } from 'vitest'
 
 import ConfirmDeleteInstanceModal from './ConfirmDeleteInstanceModal.vue'
 
-const { handleError } = vi.hoisted(() => ({ handleError: vi.fn() }))
+const { handleError, previewInstanceRemoval } = vi.hoisted(() => ({
+    handleError: vi.fn(),
+    previewInstanceRemoval: vi.fn<(id: string) => Promise<string | null>>(),
+}))
 
+vi.mock('@/helpers/instance', () => ({ previewInstanceRemoval }))
 vi.mock('@/helpers/instance-backup', () => ({ getBackupDeleteSummary: async () => null }))
 vi.mock('@/components/ui/InstanceIcon.vue', async () => {
     const { defineComponent, h } = await import('vue')
@@ -22,7 +27,7 @@ vi.mock('@modrinth/ui', async () => {
     const { defineComponent, h } = await import('vue')
     const container = defineComponent({
         name: 'ConfirmActionModal',
-        props: ['confirmAction'],
+        props: ['confirmAction', 'confirmLabel', 'confirmDisabled'],
         setup: (_, { slots, expose }) => {
             expose({ show: () => {} })
             return () => h('div', slots.default?.())
@@ -31,12 +36,81 @@ vi.mock('@modrinth/ui', async () => {
     return {
         ConfirmActionModal: container,
         Admonition: container,
+        Button: container,
+        commonMessages: { retryButton: { defaultMessage: 'Retry' } },
         defineMessages: (value: unknown) => value,
         injectNotificationManager: () => ({ handleError }),
         useFormatBytes: () => String,
         useVIntl: () => ({
-            formatMessage: (message: { defaultMessage: string }) => message.defaultMessage,
+            formatMessage: (
+                message: { defaultMessage: string },
+                args?: Record<string, string | number>,
+            ) => new IntlMessageFormat(message.defaultMessage, 'en').format(args),
         }),
+    }
+})
+
+it('only removes the missing profile record after explicit confirmation', async () => {
+    previewInstanceRemoval.mockResolvedValueOnce('profile-confirmation')
+    const deleteAction = vi.fn().mockResolvedValue(undefined)
+    const wrapper = mount(ConfirmDeleteInstanceModal, {
+        props: { instanceId: 'missing', deleteAction },
+    })
+    try {
+        wrapper.vm.show()
+        await flushPromises()
+        const modal = wrapper.findComponent({ name: 'ConfirmActionModal' })
+        expect(modal.props('confirmLabel')).toBe('Remove instance')
+        expect(wrapper.text()).toContain('The instance folder is missing.')
+        expect(deleteAction).not.toHaveBeenCalled()
+        await modal.props('confirmAction')()
+        expect(deleteAction).toHaveBeenCalledExactlyOnceWith(
+            new Map([['missing', 'profile-confirmation']]),
+        )
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it('keeps deletion disabled when the operating system rejects access', async () => {
+    previewInstanceRemoval.mockRejectedValueOnce({ message: 'Access is denied (os error 5)' })
+    const deleteAction = vi.fn()
+    const wrapper = mount(ConfirmDeleteInstanceModal, {
+        props: { instanceId: 'inaccessible', deleteAction },
+    })
+    try {
+        wrapper.vm.show()
+        await flushPromises()
+        const modal = wrapper.findComponent({ name: 'ConfirmActionModal' })
+        expect(modal.props('confirmDisabled')).toBe(true)
+        expect(wrapper.get('[role="alert"]').text()).toContain('Access is denied')
+        await modal.props('confirmAction')()
+        expect(deleteAction).not.toHaveBeenCalled()
+    } finally {
+        wrapper.unmount()
+    }
+})
+
+it('shows a new file deletion warning when a missing profile is restored before confirmation', async () => {
+    previewInstanceRemoval.mockResolvedValueOnce('profile-confirmation').mockResolvedValueOnce(null)
+    const rejection = new Error('The instance folder or storage changed')
+    const deleteAction = vi.fn().mockRejectedValueOnce(rejection)
+    const wrapper = mount(ConfirmDeleteInstanceModal, {
+        props: { instanceId: 'restored', deleteAction },
+    })
+    try {
+        wrapper.vm.show()
+        await flushPromises()
+        const modal = wrapper.findComponent({ name: 'ConfirmActionModal' })
+        expect(modal.props('confirmLabel')).toBe('Remove instance')
+        await expect(modal.props('confirmAction')()).rejects.toBe(rejection)
+        expect(modal.props('confirmLabel')).toBe('Delete instance')
+        expect(wrapper.text()).toContain('will be permanently deleted')
+        expect(deleteAction).toHaveBeenCalledExactlyOnceWith(
+            new Map([['restored', 'profile-confirmation']]),
+        )
+    } finally {
+        wrapper.unmount()
     }
 })
 

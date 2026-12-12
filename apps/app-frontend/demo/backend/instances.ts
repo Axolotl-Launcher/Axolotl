@@ -172,10 +172,12 @@ export function byId(id: unknown) {
 
 export const instanceHandlers: Handlers = {
     'plugin:instance|instance_list': () => structuredClone(instances),
+    'plugin:instance|instance_preview_removal': () => null,
     'plugin:instance|instance_get': ({ instanceId }) => structuredClone(byId(instanceId)),
     'plugin:instance|instance_get_many': ({ instanceIds }) =>
         structuredClone((instanceIds as string[]).map(byId).filter(Boolean)),
     'plugin:instance|instance_list_backup_operations': () => [],
+    'plugin:instance|instance_list_retained_backups': () => [],
     'plugin:instance|instance_get_full_path': ({ instanceId }) => byId(instanceId)?.path ?? null,
     // No instance has run in this page, so there is no protocol to report and no log yet.
     'plugin:worlds|get_instance_protocol_version': () => null,

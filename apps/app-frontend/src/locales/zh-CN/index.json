@@ -3599,11 +3599,29 @@
   "app.instance.confirm-delete.batch-header": {
     "message": "删除实例"
   },
+  "app.instance.confirm-delete.checking": {
+    "message": "正在检查实例文件夹…"
+  },
   "app.instance.confirm-delete.delete-button": {
     "message": "删除实例"
   },
   "app.instance.confirm-delete.header": {
     "message": "删除实例"
+  },
+  "app.instance.confirm-delete.missing-from-batch": {
+    "message": "文件夹已不存在。将移除启动器中的记录并保留备份。"
+  },
+  "app.instance.confirm-delete.missing-header": {
+    "message": "{count, plural, =1 {实例文件夹已不存在} other {实例文件夹已不存在}}"
+  },
+  "app.instance.confirm-delete.preview-failed": {
+    "message": "无法检查实例文件夹"
+  },
+  "app.instance.confirm-delete.remove-missing-body": {
+    "message": "实例文件夹已不存在。是否从启动器移除{count, plural, =1 {此实例} other {这 # 个实例}}？已有备份会保留。"
+  },
+  "app.instance.confirm-delete.remove-missing-button": {
+    "message": "移除{count, plural, =1 {实例} other { # 个实例}}"
   },
   "app.instance.confirm-delete.symlink-warning": {
     "message": "这是一个链接到“{path}”的共享实例。仅会删除链接，原始文件不会被删除。"
@@ -21734,6 +21752,12 @@
   "settings.backups.repository.description": {
     "message": "存放去重后的实例备份数据及其独立索引数据库。"
   },
+  "settings.backups.repository.export": {
+    "message": "导出文件"
+  },
+  "settings.backups.repository.exported": {
+    "message": "已导出备份文件"
+  },
   "settings.backups.repository.location": {
     "message": "位置"
   },
@@ -21745,6 +21769,15 @@
   },
   "settings.backups.repository.moving-progress": {
     "message": "正在移动备份仓库：已处理 {processed}，共 {total}"
+  },
+  "settings.backups.repository.open-export": {
+    "message": "打开导出文件夹"
+  },
+  "settings.backups.repository.retained": {
+    "message": "已移除实例的备份"
+  },
+  "settings.backups.repository.skipped-links": {
+    "message": "已跳过 {count} 个符号链接。"
   },
   "settings.backups.repository.title": {
     "message": "备份文件仓库"

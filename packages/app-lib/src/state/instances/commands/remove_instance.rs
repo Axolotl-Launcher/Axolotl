@@ -2,40 +2,90 @@
 // SPDX-FileCopyrightText: 2026 Axolotl Team
 // SPDX-License-Identifier: GPL-3.0-only
 
-use crate::state::State;
 use crate::state::instances::adapters::sqlite::instance_rows;
 use crate::state::instances::config_sync;
+use crate::state::{Instance, State};
 use crate::util::io;
+use cap_fs_ext::{DirExt, MetadataExt};
+use cap_std::fs::Dir;
+use sha2::{Digest, Sha256};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+
+#[derive(Clone, Copy)]
+enum Removal<'a> {
+    Internal,
+    PreserveExternalFiles,
+    AbandonedModpack,
+    Confirmed(Option<&'a str>),
+}
 
 pub(crate) async fn remove_instance(
     instance_id: &str,
     state: &State,
 ) -> crate::Result<()> {
-    remove_instance_with_policy(instance_id, state, false, false).await
+    remove_instance_with_policy(instance_id, state, Removal::Internal).await
 }
 
 pub(crate) async fn remove_instance_preserving_external_files(
     instance_id: &str,
     state: &State,
 ) -> crate::Result<()> {
-    remove_instance_with_policy(instance_id, state, true, false).await
+    remove_instance_with_policy(
+        instance_id,
+        state,
+        Removal::PreserveExternalFiles,
+    )
+    .await
 }
 
 pub(crate) async fn remove_abandoned_modpack_instance(
     instance_id: &str,
     state: &State,
 ) -> crate::Result<()> {
-    remove_instance_with_policy(instance_id, state, false, true).await
+    remove_instance_with_policy(instance_id, state, Removal::AbandonedModpack)
+        .await
+}
+
+pub(crate) async fn preview_instance_removal(
+    instance_id: &str,
+    state: &State,
+) -> crate::Result<Option<String>> {
+    crate::state::store::recovery_mode::ensure_writable(&state.pool)?;
+    let Some(instance) =
+        instance_rows::get_instance_by_id(instance_id, &state.pool).await?
+    else {
+        return Ok(None);
+    };
+    missing_profile_confirmation(&instance, state).await
+}
+
+pub(crate) async fn remove_confirmed_instance(
+    instance_id: &str,
+    state: &State,
+    missing_profile: Option<&str>,
+) -> crate::Result<()> {
+    remove_instance_with_policy(
+        instance_id,
+        state,
+        Removal::Confirmed(missing_profile),
+    )
+    .await
 }
 
 async fn remove_instance_with_policy(
     instance_id: &str,
     state: &State,
-    preserve_external_files: bool,
-    require_abandoned_modpack: bool,
+    removal: Removal<'_>,
 ) -> crate::Result<()> {
     crate::state::store::recovery_mode::ensure_writable(&state.pool)?;
+    let interactive = matches!(removal, Removal::Confirmed(_));
+    let _admission = if interactive {
+        crate::install::runner::interactive_content_guard(state, instance_id)
+            .await?
+    } else {
+        None
+    };
     let _maintenance_guard =
         crate::api::instance::lock_instance_maintenance(instance_id).await;
     if crate::state::instance_has_running_process(instance_id, state).await? {
@@ -44,15 +94,32 @@ async fn remove_instance_with_policy(
         )
         .into());
     }
-    crate::api::instance::begin_instance_deletion(instance_id, state).await?;
+    if interactive
+        && crate::api::instance::has_active_instance_operation(instance_id)
+    {
+        return Err(crate::ErrorKind::InputError(
+            "Wait for the active backup operation before removing this instance".into(),
+        ).into());
+    }
+    let record_only = matches!(removal, Removal::Confirmed(Some(_)));
+    if matches!(removal, Removal::Confirmed(None))
+        && preview_instance_removal(instance_id, state)
+            .await?
+            .is_some()
+    {
+        return Err(profile_changed());
+    }
+    if !record_only {
+        crate::api::instance::begin_instance_deletion(instance_id, state)
+            .await?;
+    }
     state.content_refresh.invalidate(instance_id).await;
-    let result = remove_instance_files_and_state_checked(
-        instance_id,
-        state,
-        preserve_external_files,
-        require_abandoned_modpack,
-    )
-    .await;
+    let result =
+        remove_instance_files_and_state_checked(instance_id, state, removal)
+            .await;
+    if record_only {
+        return result;
+    }
     if let Err(error) = result {
         if let Err(cancel_error) =
             crate::api::instance::cancel_instance_deletion(instance_id, state)
@@ -78,8 +145,11 @@ async fn remove_instance_files_and_state(
     remove_instance_files_and_state_checked(
         instance_id,
         state,
-        preserve_external_files,
-        false,
+        if preserve_external_files {
+            Removal::PreserveExternalFiles
+        } else {
+            Removal::Internal
+        },
     )
     .await
 }
@@ -87,8 +157,7 @@ async fn remove_instance_files_and_state(
 async fn remove_instance_files_and_state_checked(
     instance_id: &str,
     state: &State,
-    preserve_external_files: bool,
-    require_abandoned_modpack: bool,
+    removal: Removal<'_>,
 ) -> crate::Result<()> {
     let _synced_options_lock = state.lock_synced_options().await;
     let _instance_lock = state.lock_instance_content(instance_id).await;
@@ -107,15 +176,18 @@ async fn remove_instance_files_and_state_checked(
     };
 
     let managed_path = state.directories.instances_dir().join(&instance.path);
-    let missing_managed_profile = !instance.is_direct_linked()
-        && instance.symlink_target.is_none()
-        && instance.game_dir_override.is_none()
-        && managed_profile_is_missing(
-            &managed_path,
-            &state.directories.instances_dir(),
-        )
-        .await?;
-    if require_abandoned_modpack
+    let missing_managed_profile = if let Removal::Confirmed(expected) = removal
+    {
+        verify_profile_confirmation(&instance, state, expected).await?
+    } else {
+        has_managed_profile(&instance)
+            && managed_profile_is_missing(
+                &managed_path,
+                &state.directories.instances_dir(),
+            )
+            .await?
+    };
+    if matches!(removal, Removal::AbandonedModpack)
         && (!missing_managed_profile
             || instance.install_stage
                 != crate::state::InstanceInstallStage::MinecraftInstalling
@@ -144,7 +216,9 @@ async fn remove_instance_files_and_state_checked(
     // version directory is the instance itself, so removal deliberately
     // deletes the externally managed content in place. Keep the shared
     // `.minecraft` root (assets/libraries/other versions) intact.
-    let path = if preserve_external_files || instance.symlink_target.is_some() {
+    let path = if matches!(removal, Removal::PreserveExternalFiles)
+        || instance.symlink_target.is_some()
+    {
         managed_path
     } else if instance.is_direct_linked() {
         crate::launcher::DirectLinkedLaunch::from_instance(&instance)?
@@ -174,12 +248,17 @@ async fn remove_instance_files_and_state_checked(
         missing_managed_profile,
     )
     .await?;
-    crate::state::store::recovery_documents::preserve_instance_before_removal(
-        &state.pool,
-        instance_id,
-        &path,
-    )
-    .await?;
+    let record_only = matches!(removal, Removal::Confirmed(Some(_)));
+    if record_only {
+        crate::state::store::recovery_documents::detach_instance_before_removal(&state.pool, instance_id).await?;
+    } else {
+        crate::state::store::recovery_documents::preserve_instance_before_removal(
+            &state.pool,
+            instance_id,
+            &path,
+        )
+        .await?;
+    }
     // Fence both recovery copies before the first destructive file operation.
     // A failed deletion retains its intent and the previous shards for inspection.
     let revision =
@@ -188,13 +267,26 @@ async fn remove_instance_files_and_state_checked(
             instance_id,
         )
         .await?;
-    crate::state::instances::manifest::tombstone(
-        &state.directories,
-        &state.pool,
-        instance_id,
-        revision,
-    )
-    .await?;
+    if let Removal::Confirmed(expected) = removal {
+        verify_profile_confirmation(&instance, state, expected).await?;
+    }
+    if record_only {
+        crate::state::instances::manifest::tombstone_preserving_backups(
+            &state.directories,
+            &state.pool,
+            instance_id,
+            revision,
+        )
+        .await?;
+    } else {
+        crate::state::instances::manifest::tombstone(
+            &state.directories,
+            &state.pool,
+            instance_id,
+            revision,
+        )
+        .await?;
+    }
 
     let watched_path = crate::launcher::linked_game_dir(&instance)
         .or_else(|| instance.linked_dot_minecraft.as_deref().map(PathBuf::from))
@@ -205,9 +297,14 @@ async fn remove_instance_files_and_state_checked(
         &state.file_watcher,
     )
     .await;
-    crate::api::instance::remove_generated_instance_files(instance_id, state)
+    if !record_only {
+        crate::api::instance::remove_generated_instance_files(
+            instance_id,
+            state,
+        )
         .await?;
-    io::remove_dir_all(&path).await?;
+        io::remove_dir_all(&path).await?;
+    }
     instance_rows::delete_instance_by_id(
         &instance.id,
         &state.pool,
@@ -228,7 +325,10 @@ async fn remove_instance_files_and_state_checked(
     };
     forget_sync_rows(&instance.id, state).await;
     forget_derived_rows(&instance.id, state.resource_cache()).await;
-    config_sync::remove_config_file(&state.directories, &instance.path).await?;
+    if !record_only {
+        config_sync::remove_config_file(&state.directories, &instance.path)
+            .await?;
+    }
     for job in jobs {
         if let Err(error) =
             crate::install::events::emit_install_job(&job.snapshot()).await
@@ -240,6 +340,155 @@ async fn remove_instance_files_and_state_checked(
     }
 
     Ok(())
+}
+
+fn profile_changed() -> crate::Error {
+    crate::ErrorKind::InputError(
+        "The instance folder or storage changed. Review the removal again."
+            .into(),
+    )
+    .into()
+}
+
+async fn verify_profile_confirmation(
+    instance: &Instance,
+    state: &State,
+    expected: Option<&str>,
+) -> crate::Result<bool> {
+    let current = missing_profile_confirmation(instance, state).await?;
+    if current.as_deref() != expected {
+        return Err(profile_changed());
+    }
+    Ok(current.is_some())
+}
+
+fn has_managed_profile(instance: &Instance) -> bool {
+    !instance.is_direct_linked()
+        && instance.symlink_target.is_none()
+        && instance.game_dir_override.is_none()
+}
+
+async fn missing_profile_confirmation(
+    instance: &Instance,
+    state: &State,
+) -> crate::Result<Option<String>> {
+    if !has_managed_profile(instance) {
+        return Ok(None);
+    }
+    let instances = state.directories.instances_dir();
+    let profile = io::safe_relative_join(&instances, &instance.path)?;
+    if profile.parent() != Some(instances.as_path())
+        || instance.path.contains(['/', '\\'])
+    {
+        return Err(crate::ErrorKind::InputError(
+            "The instance folder is outside managed storage".into(),
+        )
+        .into());
+    }
+    let settings = state.directories.settings_dir.clone();
+    let storage = state.directories.config_dir.clone();
+    let Some(identity) = tokio::task::spawn_blocking(move || {
+        probe_managed_profile(&settings, &storage, &profile)
+    })
+    .await
+    .map_err(std::io::Error::other)??
+    else {
+        return Ok(None);
+    };
+    let evidence = serde_json::to_vec(&(
+        &instance.id,
+        &instance.created,
+        &instance.path,
+        identity,
+    ))?;
+    Ok(Some(format!("{:x}", Sha256::digest(evidence))))
+}
+
+type DirectoryIdentity = [u64; 2];
+
+fn probe_managed_profile(
+    settings: &Path,
+    storage: &Path,
+    profile: &Path,
+) -> crate::Result<Option<(DirectoryIdentity, Option<DirectoryIdentity>)>> {
+    let open = |path: &Path| {
+        Dir::open_ambient_dir(path, cap_std::ambient_authority())
+            .map_err(|error| storage_error(path, error))
+    };
+    let root = open(storage)?;
+    let root_metadata = root
+        .dir_metadata()
+        .map_err(|error| storage_error(storage, error))?;
+    let root_id = [root_metadata.dev(), root_metadata.ino()];
+    let profiles = profile.parent().expect("checked managed folder");
+    let profiles_name = crate::state::INSTANCES_FOLDER_NAME;
+    match root.symlink_metadata(profiles_name) {
+        Ok(metadata) => validate_managed_directory(&metadata, profiles)?,
+        Err(error) if error.kind() == ErrorKind::NotFound => {
+            let settings_metadata = open(settings)?
+                .dir_metadata()
+                .map_err(|error| storage_error(settings, error))?;
+            if [settings_metadata.dev(), settings_metadata.ino()] == root_id {
+                return Ok(Some((root_id, None)));
+            }
+            return Err(storage_error(profiles, error));
+        }
+        Err(error) => return Err(storage_error(profiles, error)),
+    }
+    let directory = root
+        .open_dir_nofollow(profiles_name)
+        .map_err(|error| storage_error(profiles, error))?;
+    let metadata = directory
+        .dir_metadata()
+        .map_err(|error| storage_error(profiles, error))?;
+    validate_managed_directory(&metadata, profiles)?;
+    let name = profile.file_name().expect("checked managed folder");
+    match directory.symlink_metadata(name) {
+        Err(error) if error.kind() == ErrorKind::NotFound => {
+            let mut entries = directory
+                .entries()
+                .map_err(|error| storage_error(profiles, error))?;
+            entries
+                .next()
+                .transpose()
+                .map_err(|error| storage_error(profiles, error))?;
+            Ok(Some((root_id, Some([metadata.dev(), metadata.ino()]))))
+        }
+        Err(error) => Err(io::IOError::with_path(error, profile).into()),
+        Ok(metadata) => {
+            validate_managed_directory(&metadata, profile)?;
+            Ok(None)
+        }
+    }
+}
+
+fn validate_managed_directory(
+    metadata: &cap_std::fs::Metadata,
+    path: &Path,
+) -> crate::Result<()> {
+    #[cfg(windows)]
+    if cap_std::fs::MetadataExt::file_attributes(metadata) & 0x400 != 0 {
+        return Err(crate::ErrorKind::InputError(format!(
+            "The folder at {} is a directory link or reparse point",
+            path.display()
+        ))
+        .into());
+    }
+    if !metadata.is_dir() || metadata.is_symlink() {
+        return Err(crate::ErrorKind::InputError(format!(
+            "The folder at {} is a link or is not a directory",
+            path.display()
+        ))
+        .into());
+    }
+    Ok(())
+}
+
+fn storage_error(path: &Path, error: std::io::Error) -> crate::Error {
+    crate::ErrorKind::InputError(format!(
+        "Cannot verify the instance storage at {}. Check that the drive is connected and the folder is accessible. {error}",
+        path.display(),
+    )).into()
 }
 
 async fn forget_sync_rows(instance_id: &str, state: &State) {
@@ -558,6 +807,113 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+        state.pool.close().await;
+    }
+
+    #[tokio::test]
+    async fn confirmed_missing_profile_removes_only_the_record_and_preserves_backups()
+     {
+        let (_temp, state) = state_with_one_instance().await;
+        let profile = state.directories.instances_dir().join("example");
+        tokio::fs::remove_dir(&profile).await.unwrap();
+        let backups = state.directories.config_dir.join("Backups");
+        tokio::fs::write(&backups, b"unavailable backup directory")
+            .await
+            .unwrap();
+
+        let confirmation = preview_instance_removal("instance", &state)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(
+            remove_confirmed_instance("instance", &state, None)
+                .await
+                .is_err()
+        );
+        remove_confirmed_instance("instance", &state, Some(&confirmation))
+            .await
+            .unwrap();
+        assert!(
+            instance_rows::get_instance_by_id("instance", &state.pool)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            crate::state::instances::manifest::preserves_backups(
+                &state.directories.settings_dir,
+                "instance"
+            )
+            .await
+            .unwrap()
+        );
+        assert_eq!(
+            tokio::fs::read(&backups).await.unwrap(),
+            b"unavailable backup directory"
+        );
+        assert!(!profile.exists());
+        state.pool.close().await;
+    }
+
+    #[tokio::test]
+    async fn missing_profile_confirmation_refuses_a_restored_folder_or_changed_storage()
+     {
+        let (_temp, state) = state_with_one_instance().await;
+        let profiles = state.directories.instances_dir();
+        let profile = profiles.join("example");
+        tokio::fs::remove_dir(&profile).await.unwrap();
+        let confirmation = preview_instance_removal("instance", &state)
+            .await
+            .unwrap()
+            .unwrap();
+
+        tokio::fs::create_dir(&profile).await.unwrap();
+        let file = profile.join("keep.txt");
+        tokio::fs::write(&file, b"restored").await.unwrap();
+        assert!(
+            remove_confirmed_instance("instance", &state, Some(&confirmation))
+                .await
+                .is_err()
+        );
+        assert_eq!(tokio::fs::read(&file).await.unwrap(), b"restored");
+
+        let moved_profiles = profiles.with_file_name("other-profiles");
+        tokio::fs::rename(&profiles, &moved_profiles).await.unwrap();
+        tokio::fs::create_dir(&profiles).await.unwrap();
+        assert!(
+            remove_confirmed_instance("instance", &state, Some(&confirmation))
+                .await
+                .is_err()
+        );
+        assert!(
+            instance_rows::get_instance_by_id("instance", &state.pool)
+                .await
+                .unwrap()
+                .is_some()
+        );
+        assert!(
+            !crate::state::instances::manifest::preserves_backups(
+                &state.directories.settings_dir,
+                "instance"
+            )
+            .await
+            .unwrap()
+        );
+        state.pool.close().await;
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn missing_profile_preview_refuses_a_dangling_profiles_link() {
+        let (_temp, state) = state_with_one_instance().await;
+        let profiles = state.directories.instances_dir();
+        tokio::fs::remove_dir_all(&profiles).await.unwrap();
+        std::os::unix::fs::symlink(
+            profiles.with_file_name("offline"),
+            &profiles,
+        )
+        .unwrap();
+        assert!(preview_instance_removal("instance", &state).await.is_err());
         state.pool.close().await;
     }
 

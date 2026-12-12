@@ -16,6 +16,7 @@
 //! - `atom_` runs the same verb inside an atomic unit, so a group of writes
 //!   lands together or not at all.
 
+pub(crate) mod backup_repository;
 pub(crate) mod cache;
 pub(crate) mod compatibility;
 pub(crate) mod configuration;

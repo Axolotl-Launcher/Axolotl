@@ -46,16 +46,18 @@ pub use self::backup::{
     BackupDeleteSummary, BackupExclusion, BackupExclusionKind, BackupOperation,
     BackupOperationState, BackupOperationType, BackupRepositoryStatus,
     BackupRestorePreview, BackupSnapshot, InstanceBackupConfig,
-    InstanceBackupEligibility, cancel_backup,
+    InstanceBackupEligibility, RetainedBackupExport, cancel_backup,
     delete_snapshot as delete_backup_snapshot, disable as disable_backups,
     enable as enable_backups,
     exclusion_from_absolute_path as get_backup_exclusion_from_path,
+    export_retained_snapshot as export_retained_backup,
     has_active_operations as has_active_backup_operations,
     has_active_repository_move as has_active_backup_repository_move,
     instance_config as get_backup_config,
     instance_delete_summary as get_backup_delete_summary,
     interrupt_active_operations as interrupt_active_backup_operations,
     list_operations as list_backup_operations,
+    list_retained_snapshots as list_retained_backups,
     list_snapshots as list_backup_snapshots,
     maintain_repository as maintain_backup_repository,
     recover_repository as recover_backup_repository,
@@ -94,8 +96,8 @@ pub use self::home::{
 pub use self::install::get_optimal_jre_key;
 pub(crate) use self::lifecycle::create;
 pub use self::lifecycle::{
-    cache_icon, create_with_direct_link, edit, edit_icon, remove,
-    sync_direct_links,
+    cache_icon, create_with_direct_link, edit, edit_icon, preview_removal,
+    remove, remove_confirmed, sync_direct_links,
 };
 pub use self::paths::{
     full_path_for_instance, get_full_path, get_mod_full_path,

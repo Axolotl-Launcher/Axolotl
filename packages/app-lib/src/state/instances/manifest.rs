@@ -404,22 +404,96 @@ pub(crate) async fn tombstone(
         }
     }
     for document in targets {
-        let id = id.to_owned();
-        let generation = database_generation.clone();
-        document
-            .update(move |data| {
-                ensure_supported(data)?;
-                data.insert("instance_id".into(), json!(id));
-                data.insert("database_generation".into(), json!(generation));
-                data.insert("deleted".into(), json!(true));
-                data.insert("deletion_intent".into(), json!(true));
-                data.insert("database_revision".into(), json!(revision));
-                data.entry("shards").or_insert_with(|| json!([]));
-                Ok(())
-            })
-            .await?;
+        write_tombstone(
+            document,
+            id,
+            database_generation.clone(),
+            revision,
+            false,
+        )
+        .await?;
     }
     Ok(())
+}
+
+pub(crate) async fn tombstone_preserving_backups(
+    dirs: &DirectoryInfo,
+    pool: &SqlitePool,
+    id: &str,
+    revision: i64,
+) -> crate::Result<()> {
+    write_tombstone(
+        head(&dirs.settings_dir, id),
+        id,
+        manifest_rows::generation(pool).await?,
+        revision,
+        true,
+    )
+    .await
+}
+
+async fn write_tombstone(
+    document: crate::state::persistence::document::Document,
+    id: &str,
+    generation: String,
+    revision: i64,
+    preserve_backups: bool,
+) -> crate::Result<()> {
+    let id = id.to_owned();
+    document
+        .update(move |data| {
+            ensure_supported(data)?;
+            data.insert("instance_id".into(), json!(id));
+            data.insert("database_generation".into(), json!(generation));
+            data.insert("deleted".into(), json!(true));
+            data.insert("deletion_intent".into(), json!(true));
+            data.insert("database_revision".into(), json!(revision));
+            if preserve_backups {
+                data.insert("preserve_backups".into(), json!(true));
+            } else {
+                data.remove("preserve_backups");
+            }
+            data.entry("shards").or_insert_with(|| json!([]));
+            Ok(())
+        })
+        .await?;
+    Ok(())
+}
+
+pub(crate) async fn preserves_backups(
+    root: &Path,
+    id: &str,
+) -> crate::Result<bool> {
+    let read = head(root, id).read().await?;
+    match read.availability {
+        Availability::Missing => Ok(false),
+        Availability::Ready | Availability::Recovered => {
+            let snapshot = read.snapshot.expect("readable head");
+            let data = snapshot.data().expect("readable payload");
+            ensure_supported(data)?;
+            match data.get("preserve_backups") {
+                None => Ok(false),
+                Some(Value::Bool(true))
+                    if data.get("deleted") == Some(&json!(true))
+                        && data.get("deletion_intent")
+                            == Some(&json!(true))
+                        && data.get("instance_id").and_then(Value::as_str)
+                            == Some(id) =>
+                {
+                    Ok(true)
+                }
+                Some(Value::Bool(false)) => Ok(false),
+                Some(_) => Err(crate::ErrorKind::InputError(
+                    "Unknown instance backup retention setting".into(),
+                )
+                .into()),
+            }
+        }
+        _ => Err(crate::ErrorKind::FSError(
+            "Instance backup retention record is unavailable".into(),
+        )
+        .into()),
+    }
 }
 
 /// Existing symlinks below a managed profile must not redirect recovery writes

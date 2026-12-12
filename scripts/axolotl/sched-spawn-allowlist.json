@@ -2397,6 +2397,15 @@
       ]
     },
     {
+      "file": "packages/app-lib/src/state/instances/commands/remove_instance.rs",
+      "form": "spawn_blocking",
+      "count": 1,
+      "reason": "Reviewed awaited no-follow directory and volume identity probe for an interactive deletion. Uses read-only directory handles and exits before recovery publication or any database transaction.",
+      "sites": [
+        "missing_profile_confirmation: let Some(identity) = tokio::task::spawn_blocking(move || {"
+      ]
+    },
+    {
       "file": "packages/app-lib/src/state/instances/commands/sync_content_files.rs",
       "form": "spawn_blocking",
       "count": 2,

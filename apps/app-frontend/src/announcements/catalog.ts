@@ -30,6 +30,73 @@ export const ANNOUNCEMENT_CHANGE_TYPES: readonly AnnouncementChangeType[] = [
 
 export const launcherAnnouncements: readonly LauncherAnnouncement[] = [
     {
+        id: 'launcher-1.11.5',
+        version: '1.11.5',
+        publishedAt: '2026-12-13',
+        title: {
+            'en-US': 'Axolotl Launcher 1.11.5',
+            'zh-CN': 'Axolotl Launcher 1.11.5',
+        },
+        changes: {
+            added: [
+                {
+                    'en-US':
+                        'You can now remove an instance whose folder is missing and export its retained backups from Storage & backups.',
+                    'zh-CN':
+                        '现在可以移除文件夹已不存在的实例，并在「存储与备份」中导出保留的备份。',
+                },
+            ],
+            changed: [
+                {
+                    'en-US':
+                        'When importing multiple instances from the Modrinth App, you can retry or skip a failed scan and continue without a download size estimate.',
+                    'zh-CN':
+                        '从 Modrinth App 批量导入实例时，可以单独重试或跳过扫描失败的实例，无法估算下载量时也能继续导入。',
+                },
+                {
+                    'en-US':
+                        'Forced multi-connection downloads now apply only to eligible large files in batches of modpack mods or Minecraft assets.',
+                    'zh-CN':
+                        '强制多连接下载现在只用于批量下载整合包模组或 Minecraft 资源时符合条件的大文件。',
+                },
+                {
+                    'en-US':
+                        'When mirrors are disabled, the launcher now explains that OptiFine downloads require BMCLAPI.',
+                    'zh-CN': '禁用镜像时，启动器会提示下载 OptiFine 需要使用 BMCLAPI 镜像。',
+                },
+            ],
+            fixed: [
+                {
+                    'en-US':
+                        'Fixed the launcher showing a saved Java installation as usable even when it could not start.',
+                    'zh-CN': '修复已配置的 Java 无法启动却仍显示为可用的问题。',
+                },
+                {
+                    'en-US':
+                        'Fixed Minecraft launching again when the launcher window reopened after a game started from a shortcut had closed.',
+                    'zh-CN': '修复通过快捷方式启动游戏后，退出游戏并恢复启动器窗口时游戏再次启动的问题。',
+                },
+                {
+                    'en-US': 'Fixed cache cleanup failing on Windows when two paths referred to the same database.',
+                    'zh-CN': '修复 Windows 下同一数据库的路径写法不同时缓存清理失败的问题。',
+                },
+                {
+                    'en-US':
+                        'Fixed misplaced window controls during setup on macOS and missing controls in full screen.',
+                    'zh-CN': '修复 macOS 初始设置时窗口按钮错位以及全屏时按钮消失的问题。',
+                },
+                {
+                    'en-US': 'Fixed the launcher font failing to load after a redirect from Modrinth.',
+                    'zh-CN': '修复 Modrinth 重定向字体请求后启动器字体加载失败的问题。',
+                },
+                {
+                    'en-US': 'Fixed LogShare version details overlapping the export buttons in short windows.',
+                    'zh-CN': '修复窗口高度较小时 LogShare 版本信息与导出按钮重叠的问题。',
+                },
+            ],
+        },
+    },
+    {
         id: 'launcher-1.11.4',
         version: '1.11.4',
         publishedAt: '2026-12-06',

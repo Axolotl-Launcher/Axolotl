@@ -49,9 +49,9 @@ export const launcherAnnouncements: readonly LauncherAnnouncement[] = [
             changed: [
                 {
                     'en-US':
-                        'When importing multiple instances from the Modrinth App, you can retry or skip a failed scan and continue without a download size estimate.',
+                        'When importing multiple instances from Modrinth, you can retry or skip a failed scan and continue without a download size estimate.',
                     'zh-CN':
-                        '从 Modrinth App 批量导入实例时，可以单独重试或跳过扫描失败的实例，无法估算下载量时也能继续导入。',
+                        '从 Modrinth 批量导入实例时，可以单独重试或跳过扫描失败的实例，无法估算下载量时也能继续导入。',
                 },
                 {
                     'en-US':
@@ -74,10 +74,12 @@ export const launcherAnnouncements: readonly LauncherAnnouncement[] = [
                 {
                     'en-US':
                         'Fixed Minecraft launching again when the launcher window reopened after a game started from a shortcut had closed.',
-                    'zh-CN': '修复通过快捷方式启动游戏后，退出游戏并恢复启动器窗口时游戏再次启动的问题。',
+                    'zh-CN':
+                        '修复通过快捷方式启动游戏后，退出游戏并恢复启动器窗口时游戏再次启动的问题。',
                 },
                 {
-                    'en-US': 'Fixed cache cleanup failing on Windows when two paths referred to the same database.',
+                    'en-US':
+                        'Fixed cache cleanup failing on Windows when two paths referred to the same database.',
                     'zh-CN': '修复 Windows 下同一数据库的路径写法不同时缓存清理失败的问题。',
                 },
                 {
@@ -86,11 +88,13 @@ export const launcherAnnouncements: readonly LauncherAnnouncement[] = [
                     'zh-CN': '修复 macOS 初始设置时窗口按钮错位以及全屏时按钮消失的问题。',
                 },
                 {
-                    'en-US': 'Fixed the launcher font failing to load after a redirect from Modrinth.',
+                    'en-US':
+                        'Fixed the launcher font failing to load after a redirect from Modrinth.',
                     'zh-CN': '修复 Modrinth 重定向字体请求后启动器字体加载失败的问题。',
                 },
                 {
-                    'en-US': 'Fixed LogShare version details overlapping the export buttons in short windows.',
+                    'en-US':
+                        'Fixed LogShare version details overlapping the export buttons in short windows.',
                     'zh-CN': '修复窗口高度较小时 LogShare 版本信息与导出按钮重叠的问题。',
                 },
             ],

@@ -1404,7 +1404,7 @@ defineExpose({
 
                 <div
                     v-if="isLogShareAutoAnalysis"
-                    class="flex min-h-32 flex-col gap-2 rounded-lg bg-surface-2 p-3"
+                    class="flex min-h-32 shrink-0 flex-col gap-2 rounded-lg bg-surface-2 p-3"
                 >
                     <span class="text-sm font-semibold text-[var(--color-text-primary)]">
                         {{ formatMessage(messages.logShareSummaryTitle) }}

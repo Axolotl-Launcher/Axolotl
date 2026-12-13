@@ -89,7 +89,6 @@ vi.mock('@modrinth/ui', async () => ({
         },
     }),
 }))
-vi.mock('@modrinth/utils/highlightjs', () => ({ renderHighlightedString: (text: string) => text }))
 vi.mock('@/components/ui/CrashModChangesModal.vue', () => ({
     default: defineComponent({ setup: () => () => null }),
 }))
@@ -178,7 +177,7 @@ afterEach(() => {
     calls.chinese = false
 })
 
-async function mountCrashModal(instanceId: string, instanceName = 'Test') {
+async function mountCrashModal(instanceId: string, instanceName = 'Test', attachTo?: HTMLElement) {
     calls.logs.mockResolvedValue([])
     const router = createRouter({
         history: createMemoryHistory(),
@@ -189,6 +188,7 @@ async function mountCrashModal(instanceId: string, instanceName = 'Test') {
     })
     await router.push('/')
     const wrapper = mount(MinecraftCrashModal, {
+        attachTo,
         global: { directives: { tooltip: () => {} }, plugins: [router] },
     })
     cleanup.push(() => wrapper.unmount())
@@ -422,6 +422,73 @@ it('loads structured LogShare analysis for the selected file without a LogAgent 
         .trigger('click')
     await vi.waitFor(() => expect(calls.insights).toHaveBeenLastCalledWith('sAbCdEf', 'latest.log'))
     expect(calls.upload).toHaveBeenCalledTimes(1)
+})
+
+it('keeps LogShare version rows above the export actions when the sidebar scrolls', async () => {
+    await page.viewport(1454, 798)
+    calls.chinese = true
+    calls.enabled = false
+    calls.source = 'logshare'
+    calls.autoUpload = true
+    calls.upload.mockResolvedValue({
+        id: 'sAbCdEf',
+        url: 'https://logshare.cn/sAbCdEf',
+        raw: 'raw',
+        token: '',
+        files: [],
+    })
+    calls.insights.mockResolvedValue({
+        name: 'Minecraft',
+        version: '26.3',
+        type: '崩溃报告',
+        analysis: {
+            information: [
+                { label: 'Minecraft 版本', value: '26.3' },
+                { label: 'Java 版本', value: '25.0.1' },
+                { label: 'Fabric 加载器版本', value: '0.18.4' },
+            ],
+        },
+    })
+
+    const wrapper = await mountCrashModal('logshare-layout', 'Fabric 26.3', document.body)
+    wrapper.element.setAttribute('style', 'width: 80vw')
+    const sidebar = wrapper.get<HTMLElement>('.crash-modal-sidebar').element
+    await vi.waitFor(() =>
+        expect(wrapper.findAll('.crash-modal-sidebar .markdown-body li')).toHaveLength(3),
+    )
+    const summary = wrapper.get('.crash-modal-sidebar .markdown-body')
+    const card = summary.element.parentElement!
+    const lastVersion = summary.findAll('li')[2]
+    const actions = ['导出分享', '导出诊断包'].map((label) => actionButton(wrapper, label).element)
+    const qrCode = wrapper.get('[data-testid="crash-diagnostic-link"] svg').element
+
+    for (const height of [798, 700, 560]) {
+        await page.viewport(1454, height)
+        const cardBottom = card.getBoundingClientRect().bottom
+        const versionBottom = lastVersion.element.getBoundingClientRect().bottom
+        const firstActionTop = Math.min(
+            ...actions.map((action) => action.getBoundingClientRect().top),
+        )
+        expect(
+            firstActionTop - versionBottom,
+            `clearance above the actions at ${height}px`,
+        ).toBeGreaterThanOrEqual(0)
+        expect(
+            cardBottom - versionBottom,
+            `clearance inside the card at ${height}px`,
+        ).toBeGreaterThan(0)
+        expect(firstActionTop).toBeGreaterThanOrEqual(cardBottom)
+    }
+
+    expect(sidebar.scrollHeight).toBeGreaterThan(sidebar.clientHeight)
+    sidebar.scrollTop = sidebar.scrollHeight
+    expect(sidebar.scrollTop).toBeGreaterThan(0)
+    const sidebarBounds = sidebar.getBoundingClientRect()
+    for (const element of [...actions, qrCode]) {
+        const bounds = element.getBoundingClientRect()
+        expect(bounds.top).toBeGreaterThanOrEqual(sidebarBounds.top)
+        expect(bounds.bottom).toBeLessThanOrEqual(sidebarBounds.bottom + 1)
+    }
 })
 
 it('shows the QR code as soon as upload finishes, copies its URL and clears it for another crash', async () => {

@@ -31,7 +31,8 @@ RUST_MIN_STACK = "67108864"
 rustflags = ["-C", "link-arg=-fuse-ld=mold"]
 
 # Clang supplies the macOS SDK and system libraries to ld64.lld, which must
-# be on PATH (provided by Homebrew's lld@21 formula).
+# be on PATH. Intel macOS CI uses the pinned Rust toolchain's wrapper;
+# Apple Silicon CI uses Homebrew's lld@21.
 [target.'cfg(target_os = "macos")']
 rustflags = ["-C", "link-arg=-fuse-ld=lld"]
 

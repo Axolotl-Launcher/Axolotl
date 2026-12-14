@@ -61,8 +61,17 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        brew install lld@21
-        linker_dir="$(brew --prefix lld@21)/bin"
+        if [[ "$RUNNER_ARCH" == X64 ]]; then
+          # Intel Homebrew builds LLVM from source and can conflict with the runner's Python.
+          linker_dir="$(rustc --print sysroot)/lib/rustlib/x86_64-apple-darwin/bin/gcc-ld"
+          if [[ ! -x "$linker_dir/ld64.lld" ]]; then
+            echo "Missing Rust-bundled macOS linker: $linker_dir/ld64.lld" >&2
+            exit 1
+          fi
+        else
+          brew install lld@21
+          linker_dir="$(brew --prefix lld@21)/bin"
+        fi
         echo "$linker_dir" >> "$GITHUB_PATH"
         export PATH="$linker_dir:$PATH"
         ld64.lld --version

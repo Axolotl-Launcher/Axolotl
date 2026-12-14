@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: 2026 Axolotl Team
+# SPDX-License-Identifier: GPL-3.0-only
+
+name: Verify Intel macOS bundled LLD
+
+on:
+  push:
+    branches: [ci/verify-intel-macos-bundled-lld]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-linker:
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: ./.github/actions/setup-desktop-rust
+        with:
+          profile: release
+          target: x86_64-apple-darwin
+          save-cache: 'false'
+      - name: Verify the selected linker and run a native fat-LTO executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RUNNER_ARCH" == X64 && "$(uname -m)" == x86_64 ]]
+          [[ "$CARGO_PROFILE_RELEASE_LTO" == true ]]
+          expected="$(rustc --print sysroot)/lib/rustlib/x86_64-apple-darwin/bin/gcc-ld/ld64.lld"
+          [[ "$(command -v ld64.lld)" == "$expected" ]]
+          ld64.lld --version
+          smoke="$(mktemp -d "$RUNNER_TEMP/axolotl-lld-rust.XXXXXXXX")"
+          mkdir "$smoke/src"
+          printf '%s\n' '[package]' 'name = "intel-link-smoke"' 'version = "0.0.0"' 'edition = "2021"' > "$smoke/Cargo.toml"
+          printf '%s\n' 'fn main() { assert!(cfg!(all(target_os = "macos", target_arch = "x86_64"))); println!("Intel smoke passed"); }' > "$smoke/src/main.rs"
+          # Stay in the checkout so Cargo reads the repository's .cargo/config.toml.
+          cargo run --offline --release --verbose --target x86_64-apple-darwin \
+            --manifest-path "$smoke/Cargo.toml" 2>&1 | tee "$smoke/build.log"
+          grep -Fq -- 'link-arg=-fuse-ld=lld' "$smoke/build.log"
+          grep -Eq -- '-C lto(=fat)?[[:space:]]' "$smoke/build.log"

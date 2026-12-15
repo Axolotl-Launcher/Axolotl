@@ -2243,6 +2243,27 @@
   "app.drop.import-progress-title": {
     "message": "正在导入实例…"
   },
+  "app.drop.unknown-mod.title": {
+    "message": "审核缺少可识别元数据的模组"
+  },
+  "app.drop.mod-file-changed": {
+    "message": "模组文件在检查后发生了变化。请重新拖入文件以审核当前版本。"
+  },
+  "app.drop.mod-snapshot-failed": {
+    "message": "启动器无法准备安装此模组。请确认文件可以读取后重试。"
+  },
+  "app.drop.mod-lock-processes": {
+    "message": "正在使用此文件的进程"
+  },
+  "app.drop.unknown-mod.body": {
+    "message": "启动器无法确认这些文件支持的 Minecraft 版本和模组加载器。"
+  },
+  "app.drop.unknown-mod.warning": {
+    "message": "模组可以在你的电脑上运行代码。请只保留来自作者官方发布渠道或其他可信来源的文件。"
+  },
+  "app.drop.unknown-mod.continue": {
+    "message": "继续安装"
+  },
   "app.drop.install-failed-title": {
     "message": "安装失败"
   },

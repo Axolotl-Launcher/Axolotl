@@ -3014,6 +3014,45 @@
   "notification.error.title": {
     "defaultMessage": "An error occurred"
   },
+  "modal.share.copied-link": {
+    "defaultMessage": "Link copied to clipboard"
+  },
+  "modal.share.copied-qr": {
+    "defaultMessage": "QR code copied to clipboard"
+  },
+  "modal.share.copied-text": {
+    "defaultMessage": "Text copied to clipboard"
+  },
+  "modal.share.copy-failed": {
+    "defaultMessage": "Copy failed"
+  },
+  "modal.share.copy-qr": {
+    "defaultMessage": "Copy QR code"
+  },
+  "modal.share.copy-text": {
+    "defaultMessage": "Copy text"
+  },
+  "modal.share.email": {
+    "defaultMessage": "Send as an email"
+  },
+  "modal.share.mastodon": {
+    "defaultMessage": "Share on Mastodon"
+  },
+  "modal.share.open-browser": {
+    "defaultMessage": "Open link in browser"
+  },
+  "modal.share.open-tab": {
+    "defaultMessage": "Open in new tab"
+  },
+  "modal.share.reddit": {
+    "defaultMessage": "Share on Reddit"
+  },
+  "modal.share.share": {
+    "defaultMessage": "Share"
+  },
+  "modal.share.twitter": {
+    "defaultMessage": "Share on X"
+  },
   "notification.panel.copy": {
     "defaultMessage": "Copy to clipboard"
   },

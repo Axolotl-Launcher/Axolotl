@@ -4192,5 +4192,44 @@
   },
   "content.page-layout.view-dependencies": {
     "defaultMessage": "檢視依賴關係"
+  },
+  "modal.share.copied-link": {
+    "defaultMessage": "連結已複製到剪貼簿"
+  },
+  "modal.share.copied-qr": {
+    "defaultMessage": "QR 碼已複製到剪貼簿"
+  },
+  "modal.share.copied-text": {
+    "defaultMessage": "文字已複製到剪貼簿"
+  },
+  "modal.share.copy-failed": {
+    "defaultMessage": "複製失敗"
+  },
+  "modal.share.copy-qr": {
+    "defaultMessage": "複製 QR 碼"
+  },
+  "modal.share.copy-text": {
+    "defaultMessage": "複製文字"
+  },
+  "modal.share.email": {
+    "defaultMessage": "透過電子郵件傳送"
+  },
+  "modal.share.mastodon": {
+    "defaultMessage": "分享到 Mastodon"
+  },
+  "modal.share.open-browser": {
+    "defaultMessage": "在瀏覽器中開啟連結"
+  },
+  "modal.share.open-tab": {
+    "defaultMessage": "在新分頁中開啟"
+  },
+  "modal.share.reddit": {
+    "defaultMessage": "分享到 Reddit"
+  },
+  "modal.share.share": {
+    "defaultMessage": "分享"
+  },
+  "modal.share.twitter": {
+    "defaultMessage": "分享到 X"
   }
 }

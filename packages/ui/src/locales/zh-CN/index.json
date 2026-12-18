@@ -2303,6 +2303,45 @@
   "modal.install-to-play.title": {
     "defaultMessage": "安装后游玩"
   },
+  "modal.share.copied-link": {
+    "defaultMessage": "链接已复制到剪贴板"
+  },
+  "modal.share.copied-qr": {
+    "defaultMessage": "二维码已复制到剪贴板"
+  },
+  "modal.share.copied-text": {
+    "defaultMessage": "文本已复制到剪贴板"
+  },
+  "modal.share.copy-failed": {
+    "defaultMessage": "复制失败"
+  },
+  "modal.share.copy-qr": {
+    "defaultMessage": "复制二维码"
+  },
+  "modal.share.copy-text": {
+    "defaultMessage": "复制文本"
+  },
+  "modal.share.email": {
+    "defaultMessage": "通过邮件发送"
+  },
+  "modal.share.mastodon": {
+    "defaultMessage": "分享到 Mastodon"
+  },
+  "modal.share.open-browser": {
+    "defaultMessage": "在浏览器中打开链接"
+  },
+  "modal.share.open-tab": {
+    "defaultMessage": "在新标签页中打开"
+  },
+  "modal.share.reddit": {
+    "defaultMessage": "分享到 Reddit"
+  },
+  "modal.share.share": {
+    "defaultMessage": "分享"
+  },
+  "modal.share.twitter": {
+    "defaultMessage": "分享到 X"
+  },
   "notification.panel.copy": {
     "defaultMessage": "复制到剪贴板"
   },

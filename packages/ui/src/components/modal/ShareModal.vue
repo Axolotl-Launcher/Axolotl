@@ -20,12 +20,31 @@ import Button from '#ui/components/base/buttons/Button.vue'
 import ButtonLink from '#ui/components/base/buttons/ButtonLink.vue'
 import { injectNotificationManager } from '#ui/providers'
 
+import { defineMessages, useVIntl } from '../../composables/i18n'
+import { commonMessages } from '../../utils/common-messages'
 import { NewModal, StyledInput } from '../index'
+
+const { formatMessage } = useVIntl()
+const messages = defineMessages({
+    share: { id: 'modal.share.share', defaultMessage: 'Share' },
+    copyText: { id: 'modal.share.copy-text', defaultMessage: 'Copy text' },
+    copyQr: { id: 'modal.share.copy-qr', defaultMessage: 'Copy QR code' },
+    copiedText: { id: 'modal.share.copied-text', defaultMessage: 'Text copied to clipboard' },
+    copiedLink: { id: 'modal.share.copied-link', defaultMessage: 'Link copied to clipboard' },
+    copiedQr: { id: 'modal.share.copied-qr', defaultMessage: 'QR code copied to clipboard' },
+    copyFailed: { id: 'modal.share.copy-failed', defaultMessage: 'Copy failed' },
+    openTab: { id: 'modal.share.open-tab', defaultMessage: 'Open in new tab' },
+    openBrowser: { id: 'modal.share.open-browser', defaultMessage: 'Open link in browser' },
+    email: { id: 'modal.share.email', defaultMessage: 'Send as an email' },
+    mastodon: { id: 'modal.share.mastodon', defaultMessage: 'Share on Mastodon' },
+    twitter: { id: 'modal.share.twitter', defaultMessage: 'Share on X' },
+    reddit: { id: 'modal.share.reddit', defaultMessage: 'Share on Reddit' },
+})
 
 const props = defineProps({
     header: {
         type: String,
-        default: 'Share',
+        default: null,
     },
     shareTitle: {
         type: String,
@@ -86,44 +105,45 @@ const show = async (passedContent) => {
     content.value = props.shareText ? `${props.shareText}\n\n${passedContent}` : passedContent
     shareModal.value.show()
     if (props.link) {
+        qrImage.value = null
         url.value = passedContent
         nextTick(() => {
-            console.log(qrCode.value)
             fetch(qrCode.value.getElementsByTagName('canvas')[0].toDataURL('image/png'))
                 .then((res) => res.blob())
                 .then((blob) => {
-                    console.log(blob)
                     qrImage.value = blob
                 })
         })
     }
-    if (navigator.canShare({ title: props.shareTitle.toString(), text: content.value })) {
+    if (navigator.canShare?.({ title: props.shareTitle.toString(), text: content.value })) {
         canShare.value = true
     }
 }
 
-const copyImage = async () => {
-    const item = new ClipboardItem({ 'image/png': qrImage.value })
-    await navigator.clipboard.write([item])
-}
-
-const copyText = async () => {
+async function copy(write, success) {
     try {
-        await navigator.clipboard.writeText(url.value ?? content.value)
-        addNotification({
-            type: 'success',
-            title: 'Link copied',
-            text: 'The link has been copied to your clipboard.',
-        })
+        await write()
+        addNotification({ type: 'success', title: formatMessage(success) })
     } catch (error) {
-        const message = error instanceof Error ? error.message : String(error)
         addNotification({
             type: 'error',
-            title: 'Failed to copy text',
-            text: message,
+            title: formatMessage(messages.copyFailed),
+            text: error instanceof Error ? error.message : String(error),
         })
     }
 }
+
+const copyImage = () =>
+    copy(
+        () => navigator.clipboard.write([new ClipboardItem({ 'image/png': qrImage.value })]),
+        messages.copiedQr,
+    )
+
+const copyText = () =>
+    copy(
+        () => navigator.clipboard.writeText(props.link ? url.value : content.value),
+        props.link ? messages.copiedLink : messages.copiedText,
+    )
 
 const sendEmail = computed(
     () =>
@@ -153,7 +173,12 @@ defineExpose({
 </script>
 
 <template>
-    <NewModal ref="shareModal" :header="header" :noblur="noblur" :on-hide="onHide">
+    <NewModal
+        ref="shareModal"
+        :header="header ?? formatMessage(messages.share)"
+        :noblur="noblur"
+        :on-hide="onHide"
+    >
         <div class="flex flex-col items-center gap-2">
             <div
                 :class="[
@@ -170,12 +195,13 @@ defineExpose({
                         />
                     </div>
                     <Button
-                        v-tooltip="'Copy QR code'"
+                        v-tooltip="formatMessage(messages.copyQr)"
                         type="quiet"
                         circular
                         icon-only
                         class="absolute top-0 right-0 m-2"
-                        aria-label="Copy QR code"
+                        :label="formatMessage(messages.copyQr)"
+                        :disabled="!qrImage"
                         @click="copyImage"
                         ><ClipboardCopyIcon class="h-5 w-5" aria-hidden="true" />
                     </Button>
@@ -189,11 +215,11 @@ defineExpose({
                 >
                     <template #right>
                         <Button
-                            v-tooltip="'Copy Text'"
+                            v-tooltip="formatMessage(messages.copyText)"
                             type="quiet"
                             circular
                             icon-only
-                            aria-label="Copy Text"
+                            :label="formatMessage(messages.copyText)"
                             class="absolute top-0 right-0 m-2"
                             @click="copyText"
                             ><ClipboardCopyIcon class="h-5 w-5" aria-hidden="true" />
@@ -209,9 +235,9 @@ defineExpose({
                 >
                     <button
                         v-if="link"
-                        v-tooltip="'Copy Link'"
+                        v-tooltip="formatMessage(commonMessages.copyLinkButton)"
                         type="button"
-                        aria-label="Copy Link"
+                        :aria-label="formatMessage(commonMessages.copyLinkButton)"
                         class="flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border-none bg-surface-4 px-3 pr-1.5 text-[var(--color-text-default)] transition-all hover:bg-button-bg-hover hover:brightness-125 active:scale-95"
                         @click="copyText"
                     >
@@ -231,24 +257,24 @@ defineExpose({
                         rel="noopener noreferrer"
                         class="w-full"
                     >
-                        Open in new tab
+                        {{ formatMessage(messages.openTab) }}
                         <ExternalIcon aria-hidden="true" />
                     </ButtonLink>
                     <div v-if="socialButtons" class="flex flex-row gap-1">
                         <Button
                             v-if="canShare"
-                            v-tooltip="'Share'"
+                            v-tooltip="formatMessage(messages.share)"
                             circular
                             icon-only
-                            aria-label="Share"
+                            :label="formatMessage(messages.share)"
                             @click="share"
                             ><ShareIcon aria-hidden="true" />
                         </Button>
                         <ButtonLink
-                            v-tooltip="'Send as an email'"
+                            v-tooltip="formatMessage(messages.email)"
                             circular
                             icon-only
-                            label="Send as an email"
+                            :label="formatMessage(messages.email)"
                             :href="sendEmail"
                             :target="targetParameter"
                         >
@@ -256,40 +282,40 @@ defineExpose({
                         </ButtonLink>
                         <ButtonLink
                             v-if="link"
-                            v-tooltip="'Open link in browser'"
+                            v-tooltip="formatMessage(messages.openBrowser)"
                             circular
                             icon-only
-                            label="Open link in browser"
+                            :label="formatMessage(messages.openBrowser)"
                             :target="targetParameter"
                             :href="url"
                         >
                             <GlobeIcon aria-hidden="true" />
                         </ButtonLink>
                         <ButtonLink
-                            v-tooltip="'Toot about it'"
+                            v-tooltip="formatMessage(messages.mastodon)"
                             circular
                             icon-only
-                            label="Toot about it"
+                            :label="formatMessage(messages.mastodon)"
                             :target="targetParameter"
                             :href="sendToot"
                         >
                             <MastodonIcon aria-hidden="true" />
                         </ButtonLink>
                         <ButtonLink
-                            v-tooltip="'Tweet about it'"
+                            v-tooltip="formatMessage(messages.twitter)"
                             circular
                             icon-only
-                            label="Tweet about it"
+                            :label="formatMessage(messages.twitter)"
                             :target="targetParameter"
                             :href="sendTweet"
                         >
                             <TwitterIcon aria-hidden="true" />
                         </ButtonLink>
                         <ButtonLink
-                            v-tooltip="'Share on Reddit'"
+                            v-tooltip="formatMessage(messages.reddit)"
                             circular
                             icon-only
-                            label="Share on Reddit"
+                            :label="formatMessage(messages.reddit)"
                             :target="targetParameter"
                             :href="postOnReddit"
                         >

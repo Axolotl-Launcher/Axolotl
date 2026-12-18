@@ -253,6 +253,11 @@ it('stretches the month across the card, left-aligned with the title', async () 
     const last = wrapper.get('[data-date-key="2026-01-11"]').element.getBoundingClientRect()
     expect(Math.abs(first.left - grid.left)).toBeLessThan(1)
     expect(Math.abs(last.right - grid.right)).toBeLessThan(1)
+    // Edge cells sit flush with the frame. The outer selection ring and hover scale need
+    // room inside the widget padding on both sides of that frame.
+    const frameStyle = getComputedStyle(wrapper.get('.home-calendar').element)
+    expect(frameStyle.overflowX).toBe('clip')
+    expect(parseFloat(frameStyle.overflowClipMargin)).toBeGreaterThanOrEqual(3 + first.width * 0.06)
     // A cell flattens rather than leaving a gap, and is never taller than wide.
     expect(first.width).toBeGreaterThanOrEqual(22)
     expect(first.height).toBeLessThanOrEqual(first.width + 0.5)

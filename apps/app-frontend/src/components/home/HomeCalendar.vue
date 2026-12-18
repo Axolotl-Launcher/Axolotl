@@ -579,7 +579,7 @@ watch(instanceRevision, async () => {
 
 <template>
     <HomeWidgetFrame
-        class="home-calendar"
+        class="home-calendar !overflow-clip [overflow-clip-margin:0.5rem]"
         :data-layout="layout"
         :title="title"
         :icon="CalendarIcon"

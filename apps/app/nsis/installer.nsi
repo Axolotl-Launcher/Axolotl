@@ -140,6 +140,7 @@ Var StatusFile
 Var NoRunAfterInstall
 Var UninstallUiChild
 Var UninstallFailure
+Var UninstallDataFailed
 Var WebView2Status
 
 !macro AxlUninstallFile PATH
@@ -1018,6 +1019,7 @@ LangString axlResourceDirectoryNotWritable ${LANG_ENGLISH} "Axolotl cannot write
 LangString axlFinishTitle ${LANG_ENGLISH} "Axolotl Launcher is installed"
 LangString axlFinishText ${LANG_ENGLISH} "Everything is ready. Your application directory is:$\r$\n$ResourceDir"
 LangString axlFinishButton ${LANG_ENGLISH} "Finish"
+LangString axlDataCleanupFailed ${LANG_ENGLISH} "Some application data could not be removed. Retry cleanup or choose Ignore to keep remaining data and continue uninstalling."
 
 LangString axlWelcomeTitle ${LANG_SIMPCHINESE} "安装 Axolotl Launcher"
 LangString axlWelcomeText ${LANG_SIMPCHINESE} "为你的 Minecraft 实例准备的现代化启动器。$\r$\n$\r$\n版本 ${VERSION} · 64 位 · 当前用户"
@@ -1043,6 +1045,7 @@ LangString axlResourceDirectoryNotWritable ${LANG_SIMPCHINESE} "Axolotl 无法�
 LangString axlFinishTitle ${LANG_SIMPCHINESE} "Axolotl Launcher 已安装"
 LangString axlFinishText ${LANG_SIMPCHINESE} "一切准备就绪。当前应用目录：$\r$\n$ResourceDir"
 LangString axlFinishButton ${LANG_SIMPCHINESE} "完成"
+LangString axlDataCleanupFailed ${LANG_SIMPCHINESE} "无法删除部分应用数据。重试清理，或选择忽略以保留剩余数据并继续卸载。"
 
 Function CheckInstallerWebView2
   Push $0
@@ -1576,6 +1579,7 @@ Function un.onInit
   !insertmacro SetContext
 
   StrCpy $UninstallFailure ""
+  StrCpy $UninstallDataFailed 0
   ${GetOptions} $CMDLINE "/STATUS_FILE=" $StatusFile
   ${If} ${Errors}
     StrCpy $StatusFile ""
@@ -1666,7 +1670,11 @@ Function un.onUninstFailed
   ${EndIf}
   Push "error:$UninstallFailure"
   Call un.ReportInstallerProgress
-  SetErrorLevel 2
+  ${If} $UninstallDataFailed = 1
+    SetErrorLevel 3
+  ${Else}
+    SetErrorLevel 2
+  ${EndIf}
 FunctionEnd
 
 Function un.onUninstSuccess
@@ -1698,17 +1706,6 @@ Section Uninstall
   {{#each binaries}}
     !insertmacro AxlUninstallFile "$INSTDIR\\{{this}}"
   {{/each}}
-
-  ; Keep the uninstaller and registration available if optional data removal fails.
-  ${If} $DeleteAppDataCheckboxState = 1
-  ${AndIf} $UpdateMode <> 1
-    RmDir /r "$APPDATA\${BUNDLEID}"
-    Push "$APPDATA\${BUNDLEID}"
-    Call un.CheckPathRemoved
-    RmDir /r "$LOCALAPPDATA\${BUNDLEID}"
-    Push "$LOCALAPPDATA\${BUNDLEID}"
-    Call un.CheckPathRemoved
-  ${EndIf}
 
   Push 66
   Call un.ReportInstallerProgress

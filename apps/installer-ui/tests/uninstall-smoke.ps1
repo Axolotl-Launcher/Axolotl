@@ -103,6 +103,23 @@ if ((Test-Path $roaming) -or (Test-Path $local)) { throw 'Selected app data rema
 if (!(Test-Path (Join-Path $external 'save.txt'))) { throw 'External data was deleted' }
 Write-Output 'PASS: retry succeeds, selected app data removed, junction target preserved'
 
+# The optional cleanup runs before binary removal. A locked file must leave
+# the installation retryable, including when the user chooses to keep it.
+Install-Fixture
+New-Item -ItemType Directory -Path $roaming -Force | Out-Null
+$lockedData = Join-Path $roaming '锁定的数据库.db'
+Set-Content -LiteralPath $lockedData -Value 'locked'
+$lock = [System.IO.File]::Open($lockedData, 'Open', 'Read', 'None')
+try {
+  $code = Uninstall-Fixture '/DELETE_APP_DATA'
+  $failure = Get-Content $status -Raw
+  if ($code -ne 3 -or !$failure.Contains($lockedData) -or !$failure.Contains('32')) { throw "Missing locked data diagnostic: $code $failure" }
+  if (!(Test-Path $reg) -or !(Test-Path (Join-Path $install 'AxolotlUninstallFixture.exe'))) { throw 'Data failure removed the launcher' }
+  $code = Uninstall-Fixture
+  if ($code -ne 0 -or !(Test-Path $lockedData)) { throw 'Retry did not keep the locked file' }
+} finally { $lock.Dispose() }
+Write-Output 'PASS: locked data reports its name and permits retry without optional cleanup'
+
 # Access denied must behave like any other failed deletion, even when directory creation succeeds.
 Install-Fixture
 $principal = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value

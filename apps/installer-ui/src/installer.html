@@ -1365,6 +1365,9 @@
                     uninstallFailed: 'Uninstallation failed',
                     uninstallFailedDetail:
                         'Close Axolotl Launcher and check access to the installation directory, then retry.',
+                    cleanupFailedDetail:
+                        'Some application data could not be removed. Close programs using it and retry, or keep the remaining data and continue uninstalling.',
+                    keepRemainingData: 'Keep data and uninstall',
                     uninstallFooter: 'Custom application directories are kept.',
                     uninstallCompleteFooter: 'You can now close this uninstaller.',
                     uninstallCompleteTitle: 'Axolotl Launcher was removed',
@@ -1448,6 +1451,8 @@
                     uninstallWait: '卸载完成前请保持此窗口打开。',
                     uninstallFailed: '卸载失败',
                     uninstallFailedDetail: '请关闭 Axolotl Launcher，检查安装目录的访问权限，然后重试。',
+                    cleanupFailedDetail: '部分应用数据无法删除。请关闭占用文件的程序后重试，或保留剩余数据并继续卸载。',
+                    keepRemainingData: '保留剩余数据并卸载',
                     uninstallFooter: '自定义应用目录会保留。',
                     uninstallCompleteFooter: '现在可以关闭卸载程序。',
                     uninstallCompleteTitle: 'Axolotl Launcher 已卸载',
@@ -1490,6 +1495,7 @@
                 screen: boot.uninstall ? 'uninstall' : 'welcome',
                 progress: 4,
                 failed: false,
+                cleanupFailed: false,
                 launchFailed: false,
                 launchAfter: !boot.uninstall,
             }
@@ -1587,7 +1593,7 @@
                             ? t.uninstalling
                             : t.install
                     if (boot.uninstall && state.failed) {
-                        secondary.textContent = t.close
+                        secondary.textContent = state.cleanupFailed ? t.keepRemainingData : t.close
                         secondary.classList.remove('hidden')
                     }
                     icon.classList.toggle('hidden', !state.failed)
@@ -1613,6 +1619,7 @@
                 $('#install-error').classList.remove('visible')
                 $('#launch-error').classList.remove('visible')
                 state.failed = false
+                state.cleanupFailed = false
                 state.launchFailed = false
                 if (boot.uninstall) {
                     window.axolotlInstaller.receive({ type: 'installStarted' })
@@ -1692,9 +1699,13 @@
                     install()
                 else if (state.screen === 'complete') post({ command: 'finish', launch: state.launchAfter })
             })
-            $('#secondary-action').addEventListener('click', () =>
-                boot.uninstall ? post({ command: 'close' }) : setScreen('welcome'),
-            )
+            $('#secondary-action').addEventListener('click', () => {
+                if (state.cleanupFailed) {
+                    $('#delete-app-data').checked = false
+                    install()
+                } else if (boot.uninstall) post({ command: 'close' })
+                else setScreen('welcome')
+            })
 
             window.axolotlInstaller = {
                 receive(message) {
@@ -1730,9 +1741,16 @@
                         setScreen('complete')
                     } else if (message.type === 'installFailed') {
                         state.failed = true
+                        state.cleanupFailed =
+                            boot.uninstall && message.exitCode === 3 && $('#delete-app-data').checked
                         const suffix = message.exitCode == null ? '' : ` (${message.exitCode})`
+                        const detail = state.cleanupFailed
+                            ? t.cleanupFailedDetail
+                            : boot.uninstall
+                              ? t.uninstallFailedDetail
+                              : t.installFailedDetail
                         $('#install-error').textContent =
-                            `${boot.uninstall ? t.uninstallFailed : t.installFailed}${suffix}. ${boot.uninstall ? t.uninstallFailedDetail : t.installFailedDetail}${boot.uninstall && message.message ? ` ${message.message}` : ''}`
+                            `${boot.uninstall ? t.uninstallFailed : t.installFailed}${suffix}. ${detail}${boot.uninstall && message.message ? ` ${message.message}` : ''}`
                         $('#install-error').classList.add('visible')
                         $('#progress-title').textContent = boot.uninstall ? t.uninstallFailed : t.installFailed
                         $('#progress-detail').textContent = t.retry

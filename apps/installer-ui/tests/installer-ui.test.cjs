@@ -252,6 +252,40 @@ for (const language of ['en', 'zhCn']) {
     })
 }
 
+test('data removal errors allow retrying without deleting remaining data', async () => {
+    const browser = await chromium.launch()
+    try {
+        for (const language of ['en', 'zhCn']) {
+            const { page, errors } = await openPage(browser, { uninstall: true, language })
+            await page.locator('#delete-app-data').check({ force: true })
+            await page.locator('#primary-action').click()
+            await page.evaluate(() =>
+                window.axolotlInstaller.receive({
+                    type: 'installFailed',
+                    exitCode: 3,
+                    message: 'cache.db (os error 32)',
+                }),
+            )
+            assert.match(await page.locator('#install-error').textContent(), /cache.db/)
+            assert.equal(
+                await page.locator('#secondary-action').textContent(),
+                language === 'en' ? 'Keep data and uninstall' : '保留剩余数据并卸载',
+            )
+            await checkBounds(page)
+            await page.locator('#secondary-action').click()
+            assert.deepEqual(await page.evaluate(() => window.testCommands.slice(-2)), [
+                { command: 'uninstall', deleteAppData: true },
+                { command: 'uninstall', deleteAppData: false },
+            ])
+            assert.equal(await page.locator('#primary-action').isDisabled(), true)
+            assert.deepEqual(errors, [])
+            await page.close()
+        }
+    } finally {
+        await browser.close()
+    }
+})
+
 test('cancelled UAC request restores uninstall controls without reporting success', async () => {
     const browser = await chromium.launch({ headless: true })
     try {

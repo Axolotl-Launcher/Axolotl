@@ -85,6 +85,28 @@
       ]
     },
     {
+      "file": "apps/installer-ui/src/uninstall_data.rs",
+      "form": "std::fs import",
+      "count": 5,
+      "reason": "Synchronous NSIS child before GUI or async runtime startup. Removes only the selected product's AppData, checks residual paths without following reparse targets and reports the error next to the extracted helper. No launcher resources are held.",
+      "sites": [
+        "blocked_entry: let file = match OpenOptions::new()",
+        "blocked_entry: match fs::read_dir(&path) {",
+        "remove_tree: let result = fs::remove_dir_all(root);",
+        "remove_tree: match fs::symlink_metadata(root) {",
+        "report: fs::File::create_new(executable.with_extension(\"error\"))"
+      ]
+    },
+    {
+      "file": "apps/installer-ui/src/uninstall_data.rs",
+      "form": "std::thread::sleep",
+      "count": 1,
+      "reason": "Bounded 100 ms backoff for transient file locks in the headless uninstall child before any launcher runtime or UI exists.",
+      "sites": [
+        "remove_tree: std::thread::sleep(Duration::from_millis(100))"
+      ]
+    },
+    {
       "file": "apps/app/src/api/auth.rs",
       "form": "tokio::spawn",
       "count": 1,

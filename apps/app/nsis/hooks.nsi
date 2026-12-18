@@ -13,14 +13,6 @@
 
 !include "${__FILEDIR__}\executable-install.nsh"
 
-!macro AxlCheckReparseRemoved PATH
-    System::Call 'kernel32::GetFileAttributes(t "${PATH}") i.r5'
-    ${If} $5 != -1
-        SetErrorLevel 2
-        Abort "Could not remove directory link: ${PATH}"
-    ${EndIf}
-!macroend
-
 !macro ShellExecWait verb app param workdir show exitoutvar ;only app and show must be != "", every thing else is optional
     #define SEE_MASK_NOCLOSEPROCESS 0x40
     System::Store S
@@ -118,85 +110,34 @@ Var /GLOBAL OldInstallDir
 !macro NSIS_HOOK_PREUNINSTALL
     ${If} $DeleteAppDataCheckboxState = 1
     ${AndIf} $UpdateMode <> 1
-        ${If} ${FileExists} "$APPDATA\${BUNDLEID}"
-            Push "$APPDATA\${BUNDLEID}"
-            Call un.RemoveReparsePoints
+        ; Run before removing the application. On failure the user can retry
+        ; with cleanup unchecked and still has a working uninstaller.
+        InitPluginsDir
+        File "/oname=$PLUGINSDIR\AxolotlUninstallData.exe" "${AXL_INSTALLER_UI_PATH}"
+        retry_data_cleanup:
+        Delete "$PLUGINSDIR\AxolotlUninstallData.error"
+        ClearErrors
+        ExecWait '"$PLUGINSDIR\AxolotlUninstallData.exe" --remove-app-data "${BUNDLEID}"' $0
+        ${If} ${Errors}
+        ${OrIf} $0 != 0
+            StrCpy $UninstallFailure "Could not remove application data."
+            FileOpen $0 "$PLUGINSDIR\AxolotlUninstallData.error" r
+            ${IfNot} ${Errors}
+                FileReadUTF16LE $0 $1
+                FileClose $0
+                ${If} $1 != ""
+                    StrCpy $UninstallFailure "$1"
+                ${EndIf}
+            ${EndIf}
+            ${IfNot} ${Silent}
+                MessageBox MB_ABORTRETRYIGNORE|MB_ICONEXCLAMATION "$(axlDataCleanupFailed)$\r$\n$UninstallFailure" IDRETRY retry_data_cleanup IDIGNORE keep_remaining_data
+            ${EndIf}
+            StrCpy $UninstallDataFailed 1
+            SetErrorLevel 3
+            Abort
+            keep_remaining_data:
+            StrCpy $DeleteAppDataCheckboxState 0
         ${EndIf}
-        ${If} ${FileExists} "$LOCALAPPDATA\${BUNDLEID}"
-            Push "$LOCALAPPDATA\${BUNDLEID}"
-            Call un.RemoveReparsePoints
-        ${EndIf}
+        StrCpy $UninstallFailure ""
     ${EndIf}
 !macroend
-
-Function un.RemoveReparsePoints
-    Exch $0 ; root directory to scan
-    Push $1 ; FindFirst handle
-    Push $2 ; current entry name
-    Push $3 ; current entry path
-    Push $4 ; entry attributes
-    Push $5 ; spare
-
-    ; A root junction must be removed before enumeration, too.
-    System::Call 'kernel32::GetFileAttributes(t r0) i.r4'
-    IntOp $5 $4 & 0x400
-    ${If} $4 != -1
-    ${AndIf} $5 != 0
-        RmDir "$0"
-        !insertmacro AxlCheckReparseRemoved "$0"
-        Goto restore
-    ${EndIf}
-
-    FindFirst $1 $2 "$0\*"
-    ${If} ${Errors}
-        Goto done
-    ${EndIf}
-
-    loop:
-        StrCmp $2 "." next
-        StrCmp $2 ".." next
-
-        StrCpy $3 "$0\$2"
-        System::Call 'kernel32::GetFileAttributes(t r3) i.r4'
-
-        IntOp $4 $4 & 0x400 ; FILE_ATTRIBUTE_REPARSE_POINT
-        IntCmp $4 0 notReparse isReparse isReparse
-
-        isReparse:
-            System::Call 'kernel32::GetFileAttributes(t r3) i.r4'
-            IntOp $4 $4 & 0x10 ; FILE_ATTRIBUTE_DIRECTORY
-            IntCmp $4 0 removeFileLink removeDirLink removeDirLink
-
-            removeDirLink:
-                RmDir "$3" ; removes the junction / directory symlink itself
-                !insertmacro AxlCheckReparseRemoved "$3"
-                Goto next
-            removeFileLink:
-                Delete "$3" ; removes the file symlink itself
-                !insertmacro AxlCheckReparseRemoved "$3"
-                Goto next
-
-        notReparse:
-            System::Call 'kernel32::GetFileAttributes(t r3) i.r4'
-            IntOp $4 $4 & 0x10
-            IntCmp $4 0 next recurse recurse
-
-            recurse:
-                Push $3
-                Call un.RemoveReparsePoints
-
-        next:
-            FindNext $1 $2
-            IfErrors done
-            Goto loop
-
-    done:
-        FindClose $1
-    restore:
-        Pop $5
-        Pop $4
-        Pop $3
-        Pop $2
-        Pop $1
-        Pop $0
-FunctionEnd

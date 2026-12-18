@@ -138,6 +138,9 @@ const currentSortTypeName = computed<string>({
 const resultContext = computed(() => ctx.committed?.value)
 const resultProjectType = computed(() => resultContext.value?.projectType ?? ctx.projectType.value)
 const resultIsServer = computed(() => resultProjectType.value === 'server')
+const showOfflineState = computed(
+    () => !ctx.loading.value && ctx.offline?.value && ctx.totalHits.value === 0,
+)
 
 const skeletonCount = computed(() => {
     const layout = effectiveLayout.value
@@ -233,16 +236,7 @@ const skeletonCount = computed(() => {
         <Button @click="ctx.refreshSearch()">{{ formatMessage(messages.retryLabel) }}</Button>
     </div>
     <div class="search relative" :aria-busy="ctx.loading.value">
-        <section v-if="ctx.loading.value" class="py-1" aria-busy="true" aria-live="polite">
-            <ProjectCardList :layout="ctx.effectiveLayout.value">
-                <ProjectCardSkeleton
-                    v-for="index in skeletonCount"
-                    :key="`skeleton-${index}`"
-                    :layout="ctx.effectiveLayout.value"
-                />
-            </ProjectCardList>
-        </section>
-        <section v-else-if="ctx.offline?.value && ctx.totalHits.value === 0" class="py-8">
+        <section v-if="showOfflineState" class="py-8">
             <EmptyState type="offline" compact :heading="formatMessage(messages.offlineHeading)">
                 <template #description>{{ formatMessage(messages.offline) }}</template>
                 <template #actions>
@@ -253,7 +247,10 @@ const skeletonCount = computed(() => {
             </EmptyState>
         </section>
         <section
-            v-else-if="
+            v-if="
+                !ctx.loading.value &&
+                !showOfflineState &&
+                !$slots['leading-result'] &&
                 !ctx.searchError?.value &&
                 (resultIsServer
                     ? ctx.serverHits.value.length === 0
@@ -275,8 +272,21 @@ const skeletonCount = computed(() => {
             </EmptyState>
         </section>
 
-        <ProjectCardList v-else :layout="ctx.effectiveLayout.value">
-            <template v-if="resultIsServer">
+        <ProjectCardList
+            v-else-if="$slots['leading-result'] || !showOfflineState"
+            :layout="ctx.effectiveLayout.value"
+            :class="{ 'py-1': ctx.loading.value }"
+            :aria-live="ctx.loading.value ? 'polite' : undefined"
+        >
+            <slot name="leading-result" :layout="ctx.effectiveLayout.value" />
+            <template v-if="ctx.loading.value">
+                <ProjectCardSkeleton
+                    v-for="index in skeletonCount"
+                    :key="`skeleton-${index}`"
+                    :layout="ctx.effectiveLayout.value"
+                />
+            </template>
+            <template v-else-if="resultIsServer">
                 <ContentCardReveal
                     v-for="result in ctx.serverHits.value"
                     :key="`server-card-${result.project_id}`"

@@ -294,6 +294,9 @@ vi.mock('@/providers/server-install', async () => {
 vi.mock('@/components/browse/BrowseInstanceSelector.vue', () => ({
     default: { render: () => null },
 }))
+vi.mock('@/components/browse/SundialCard.vue', () => ({
+    default: { name: 'SundialCard', render: () => null },
+}))
 vi.mock('@/components/multiplayer/servers/modpack/CreateModpackServerModal.vue', () => ({
     default: { render: () => null },
 }))
@@ -332,15 +335,20 @@ vi.mock('@modrinth/ui', async () => {
             ].map((name) => [
                 name,
                 {
-                    render: () =>
-                        name === 'BrowsePageLayout'
-                            ? h('nav', [
-                                  h('span', 'Categories'),
-                                  h('input', { placeholder: 'Search' }),
-                              ])
-                            : name === 'ProjectPageSkeleton'
-                              ? h('div', { 'data-testid': 'project-skeleton' })
-                              : null,
+                    setup:
+                        (_: unknown, { slots }: { slots: import('vue').Slots }) =>
+                        () =>
+                            name === 'BrowsePageLayout'
+                                ? h('div', [
+                                      h('nav', [
+                                          h('span', 'Categories'),
+                                          h('input', { placeholder: 'Search' }),
+                                      ]),
+                                      slots['leading-result']?.({ layout: 'list' }),
+                                  ])
+                                : name === 'ProjectPageSkeleton'
+                                  ? h('div', { 'data-testid': 'project-skeleton' })
+                                  : null,
                 },
             ]),
         ),
@@ -553,7 +561,10 @@ it('renders the shared browse layout with the desktop page context before and af
                     maxResults: ref(20),
                     pageCount: computed(() => 1),
                 })
-                return () => h(BrowsePageLayout)
+                return () =>
+                    h(BrowsePageLayout, null, {
+                        'leading-result': () => h('div', { 'data-testid': 'leading-result' }),
+                    })
             },
         })
         layout = mount(Harness, {
@@ -568,7 +579,6 @@ it('renders the shared browse layout with the desktop page context before and af
                 stubs: {
                     BrowseToolbar: true,
                     BrowseResultControls: true,
-                    ProjectCardList: true,
                     ProjectCardSkeleton: true,
                     Pagination: true,
                 },
@@ -576,12 +586,51 @@ it('renders the shared browse layout with the desktop page context before and af
             },
         })
         expect(layout.getComponent({ name: 'BrowseToolbar' }).props('showTabs')).toBe(true)
+        expect(
+            layout.get('[role="list"]').element.firstElementChild?.getAttribute('data-testid'),
+        ).toBe('leading-result')
+        context.loading.value = false
+        await flushPromises()
+        expect(
+            layout.get('[role="list"]').element.firstElementChild?.getAttribute('data-testid'),
+        ).toBe('leading-result')
         context.projectType.value = 'modpack'
         await flushPromises()
         expect(layout.getComponent({ name: 'BrowseToolbar' }).props('showTabs')).toBe(true)
     } finally {
         layout?.unmount()
         page.unmount()
+    }
+})
+
+it('shows the leading project for a mixed-case substring across sources and clears it with the query', async () => {
+    const { useRoute } = await import('vue-router')
+    const route = useRoute()
+    route.params.projectType = 'mod'
+    route.query = { q: 'find SuNdIaL extras', source: 'modrinth' }
+    api.capability.mockResolvedValue({ configured: true })
+    api.categories.mockResolvedValue([])
+    api.initializeFilters.mockImplementationOnce((query) => {
+        query.value = String(route.query.q)
+    })
+    const wrapper = mount(Browse, {
+        global: { stubs: { Teleport: true, SundialCard: true }, directives: { tooltip: {} } },
+    })
+    try {
+        expect(wrapper.find('sundial-card-stub').exists()).toBe(true)
+        await flushPromises()
+        const page = wrapper.vm as unknown as { selectContentSource: (source: string) => void }
+        page.selectContentSource('curseforge')
+        await flushPromises()
+        expect(wrapper.find('sundial-card-stub').exists()).toBe(true)
+        const context = api.context as BrowseManagerContext
+        context.query.value = 'sunrise'
+        await flushPromises()
+        expect(wrapper.find('sundial-card-stub').exists()).toBe(false)
+    } finally {
+        wrapper.unmount()
+        route.query = {}
+        api.initializeFilters.mockReset()
     }
 })
 

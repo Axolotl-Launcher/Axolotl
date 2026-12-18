@@ -44,6 +44,7 @@ import {
     schematicSourceMessages,
 } from '@/components/browse/schematics/messages'
 import SchematicCard from '@/components/browse/schematics/SchematicCard.vue'
+import SundialCard from '@/components/browse/SundialCard.vue'
 import InstanceIcon from '@/components/ui/InstanceIcon.vue'
 import { createBrowseProjectTabs, getBrowseProjectTabOptions } from '@/helpers/browse-project-tabs'
 import { list as listInstances } from '@/helpers/instance'
@@ -81,6 +82,7 @@ const search = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const submittedSearch = computed(() =>
     typeof route.query.q === 'string' ? route.query.q.trim() : '',
 )
+const showSundial = computed(() => search.value.toLowerCase().includes('sundial'))
 const currentPage = computed(() => {
     const page = Number(route.query.page ?? 1)
     return Number.isInteger(page) && page > 0 && page <= 10000 ? page : 1
@@ -240,6 +242,7 @@ const pageQuery = useQuery({
     retry: false,
 })
 const projects = computed(() => pageQuery.data.value?.items ?? [])
+const loadingProjects = computed(() => pageQuery.isPending.value || pageQuery.isFetching.value)
 const pageCount = computed(() => pageQuery.data.value?.pageCount ?? 1)
 const displayedPage = computed(() => pageQuery.data.value?.page ?? currentPage.value)
 const failedSourceNames = computed(() =>
@@ -445,39 +448,41 @@ const projectTabs = computed(() =>
                 <Button @click="pageQuery.refetch()">{{ formatMessage(messages.retry) }}</Button>
             </div>
         </Admonition>
-        <section
-            v-if="pageQuery.isPending.value || pageQuery.isFetching.value"
-            class="py-1"
-            aria-busy="true"
-            aria-live="polite"
-            :aria-label="formatMessage(messages.loading)"
+        <EmptyState
+            v-if="!loadingProjects && !showSundial && !projects.length && !pageQuery.isError.value"
+            :icon="BoxIcon"
+            :heading="formatMessage(messages.emptyTitle)"
+            :description="formatMessage(messages.emptyDescription)"
+        />
+        <ProjectCardList
+            v-else
+            :layout="displayMode"
+            :class="{ 'py-1': loadingProjects }"
+            :aria-busy="loadingProjects || undefined"
+            :aria-live="loadingProjects ? 'polite' : undefined"
+            :aria-label="loadingProjects ? formatMessage(messages.loading) : undefined"
         >
-            <ProjectCardList :layout="displayMode">
+            <SundialCard v-if="showSundial" :layout="displayMode" />
+            <template v-if="loadingProjects">
                 <ProjectCardSkeleton
                     v-for="index in skeletonCount"
                     :key="`skeleton-${index}`"
                     :layout="displayMode"
                 />
-            </ProjectCardList>
-        </section>
-        <EmptyState
-            v-else-if="!projects.length && !pageQuery.isError.value"
-            :icon="BoxIcon"
-            :heading="formatMessage(messages.emptyTitle)"
-            :description="formatMessage(messages.emptyDescription)"
-        />
-        <ProjectCardList v-else :layout="displayMode">
-            <SchematicCard
-                v-for="project in projects"
-                :key="`${project.source}:${project.id}`"
-                :layout="displayMode"
-                :project="project"
-                :instance-id="selectedInstance?.id ?? null"
-                @choose-instance="picker?.show()"
-                @authorization-error="
-                    queryClient.invalidateQueries({ queryKey: thirdPartyAccountKey })
-                "
-            />
+            </template>
+            <template v-else>
+                <SchematicCard
+                    v-for="project in projects"
+                    :key="`${project.source}:${project.id}`"
+                    :layout="displayMode"
+                    :project="project"
+                    :instance-id="selectedInstance?.id ?? null"
+                    @choose-instance="picker?.show()"
+                    @authorization-error="
+                        queryClient.invalidateQueries({ queryKey: thirdPartyAccountKey })
+                    "
+                />
+            </template>
         </ProjectCardList>
         <div v-if="pageQuery.isError.value" role="alert" class="flex flex-wrap items-center gap-3">
             <p class="m-0 text-red">{{ formatMessage(messages.loadError) }}</p>

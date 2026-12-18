@@ -7,6 +7,7 @@
         <template v-if="link" #clickable>
             <AutoLink
                 :to="link"
+                :aria-label="title"
                 class="rounded-xl no-outline no-click-animation custom-focus-indicator"
                 @mouseenter="$emit('mouseenter')"
                 @mouseleave="$emit('mouseleave')"
@@ -95,6 +96,7 @@
                 class="project-card--compact__date gap-1 text-[13px] [&>svg]:size-4"
                 :type="autoDisplayDate"
                 :date="date"
+                :relative-label="relativeDateLabel"
             />
             <div
                 v-if="!!$slots.actions"
@@ -212,6 +214,7 @@
                                 v-if="date && autoDisplayDate"
                                 :type="autoDisplayDate"
                                 :date="date"
+                                :relative-label="relativeDateLabel"
                             />
                         </div>
                     </div>
@@ -273,6 +276,7 @@
                     v-if="date && autoDisplayDate"
                     :type="autoDisplayDate"
                     :date="date"
+                    :relative-label="relativeDateLabel"
                 />
             </div>
             <div class="mt-auto flex items-center gap-3 grid-project-card-list__tags">
@@ -379,6 +383,7 @@ const props = defineProps<{
     downloads?: number
     dateUpdated?: string
     datePublished?: string
+    relativeDateLabel?: string
     displayedDate?:
         | 'updated'
         | 'published'

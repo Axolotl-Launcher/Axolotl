@@ -19,6 +19,7 @@ const formatDateTime = useFormatDateTime({
 
 const props = defineProps<{
     date: Date
+    relativeLabel?: string
     type:
         | 'updated'
         | 'published'
@@ -91,6 +92,6 @@ const tooltip = computed(() =>
 <template>
     <div v-tooltip="tooltip" class="flex items-center gap-2 smart-clickable:allow-pointer-events">
         <component :is="types[props.type].icon" class="size-5 shrink-0" />
-        {{ capitalizeString(formatRelativeTime(date)) }}
+        {{ capitalizeString(relativeLabel ?? formatRelativeTime(date)) }}
     </div>
 </template>

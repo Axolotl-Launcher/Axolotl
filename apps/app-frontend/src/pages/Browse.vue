@@ -55,6 +55,7 @@ import type { LocationQuery } from 'vue-router'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
 import BrowseInstanceSelector from '@/components/browse/BrowseInstanceSelector.vue'
+import SundialCard from '@/components/browse/SundialCard.vue'
 import ContextMenu from '@/components/ui/ContextMenu.vue'
 import InstanceIcon from '@/components/ui/InstanceIcon.vue'
 import { useAppServerBrowse } from '@/composables/browse/use-app-server-browse'
@@ -1990,6 +1991,7 @@ const searchQuery = computed({
         else initialSearchDraft.value = value
     },
 })
+const showSundial = computed(() => searchQuery.value.toLowerCase().includes('sundial'))
 
 function restoreBrowseReturnPage() {
     if (!browseReturnSnapshot || !Number.isInteger(browseReturnSnapshot.state.currentPage)) return
@@ -2542,6 +2544,9 @@ provideBrowseManager({
             v-if="!filtersReady || !isWorldMapBrowse || curseForgeCapability.configured"
             :reserve-scroll-to-top-space="themeStore.showScrollTop"
         >
+            <template v-if="showSundial" #leading-result="{ layout }">
+                <SundialCard :layout="layout" />
+            </template>
             <template #nav-tabs-actions>
                 <Button
                     type="quiet"

@@ -2718,23 +2718,12 @@ pub async fn launch_minecraft(
     )?;
 
     #[cfg(target_os = "windows")]
+    // The preference belongs to the game runtime. Preserve the user's choice
+    // for the launcher and its WebView on hybrid-GPU machines.
     if settings.auto_set_java_high_performance_mode {
         if let Err(error) = set_high_performance_gpu_preference(&minecraft_java)
         {
             tracing::warn!(%error, java = %java_version.path, "Failed to set Java high-performance GPU preference");
-        }
-
-        match std::env::current_exe() {
-            Ok(launcher_path) => {
-                if let Err(error) =
-                    set_high_performance_gpu_preference(&launcher_path)
-                {
-                    tracing::warn!(%error, launcher = %launcher_path.display(), "Failed to set launcher high-performance GPU preference");
-                }
-            }
-            Err(error) => {
-                tracing::warn!(%error, "Failed to determine launcher executable for high-performance GPU preference");
-            }
         }
     }
 

@@ -136,13 +136,38 @@ pub(super) fn start(app: &AppHandle) {
                         .collect(),
                 }
             };
-            let result = match &mut menu {
-                Some(menu) => menu.update(&app, model),
-                None => TrayMenu::attach(&app, model)
-                    .map(|native| menu = Some(native)),
-            };
-            if let Err(error) = result {
-                tracing::warn!(%error, "Failed to update tray menu");
+            if menu.as_ref().is_some_and(|native| native.applied == model) {
+                continue;
+            }
+            // Tauri menu methods synchronously dispatch to the event loop.
+            // Keep native menu work on that thread and release the runtime
+            // worker while Windows processes WebView and tray messages.
+            let (done, mut result) = tokio::sync::oneshot::channel();
+            let handle = app.clone();
+            let mut current = menu.take();
+            if let Err(error) = app.run_on_main_thread(move || {
+                let update = match &mut current {
+                    Some(menu) => menu.update(&handle, model),
+                    None => TrayMenu::attach(&handle, model)
+                        .map(|native| current = Some(native)),
+                };
+                if let Err(error) = update {
+                    tracing::warn!(%error, "Failed to update tray menu");
+                }
+                let _ = done.send(current);
+            }) {
+                tracing::warn!(%error, "Failed to dispatch tray refresh");
+                break;
+            }
+            if let Ok(reply) =
+                tokio::time::timeout(Duration::from_secs(5), &mut result).await
+            {
+                menu = reply.unwrap_or_default();
+            } else {
+                tracing::warn!(
+                    "Launcher event loop has not completed tray refresh in five seconds"
+                );
+                menu = result.await.unwrap_or_default();
             }
         }
     });

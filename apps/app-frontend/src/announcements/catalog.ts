@@ -30,6 +30,113 @@ export const ANNOUNCEMENT_CHANGE_TYPES: readonly AnnouncementChangeType[] = [
 
 export const launcherAnnouncements: readonly LauncherAnnouncement[] = [
     {
+        id: 'launcher-1.11.6',
+        version: '1.11.6',
+        publishedAt: '2026-12-18',
+        title: {
+            'en-US': 'Axolotl Launcher 1.11.6',
+            'zh-CN': 'Axolotl Launcher 1.11.6',
+        },
+        changes: {
+            added: [
+                {
+                    'en-US': 'Added an Easter egg to Discover.',
+                    'zh-CN': '在「发现」页面藏了一个彩蛋。',
+                },
+            ],
+            changed: [
+                {
+                    'en-US':
+                        'Windows uninstallation can now continue with remaining app data intact if cleanup fails, or retry after the blocked file is released.',
+                    'zh-CN':
+                        'Windows 卸载时若应用数据清理失败，可以保留剩余数据并继续卸载，或解除文件占用后重试。',
+                },
+                {
+                    'en-US':
+                        'Improved responsiveness when copying instances with many small files.',
+                    'zh-CN': '复制包含大量小文件的实例时，启动器响应更流畅。',
+                },
+                {
+                    'en-US':
+                        'The launcher now periodically removes obsolete data left behind by pack syncing.',
+                    'zh-CN': '启动器会定期清理同步资源包和数据包留下的废弃数据。',
+                },
+            ],
+            fixed: [
+                {
+                    'en-US': 'Fixed stalled downloads that could hang indefinitely during a retry.',
+                    'zh-CN': '修复部分下载停滞后，重试时一直卡住的问题。',
+                },
+                {
+                    'en-US': 'Fixed some CurseForge downloads failing after a redirect.',
+                    'zh-CN': '修复部分 CurseForge 文件在重定向后下载失败的问题。',
+                },
+                {
+                    'en-US':
+                        'Fixed game setup failing to download the Minecraft logging configuration when one Mojang download host was unavailable.',
+                    'zh-CN':
+                        '修复 Mojang 的一个下载站点不可用时，游戏安装无法下载 Minecraft 日志配置的问题。',
+                },
+                {
+                    'en-US': 'Fixed some OptiFine installers failing to download.',
+                    'zh-CN': '修复部分 OptiFine 安装器下载失败的问题。',
+                },
+                {
+                    'en-US':
+                        'Fixed active download progress disappearing from the title bar when other jobs entered the queue.',
+                    'zh-CN': '修复其他任务加入队列后，标题栏不再显示正在进行的下载进度的问题。',
+                },
+                {
+                    'en-US':
+                        'Fixed earlier launcher versions rejecting some Windows portable updates.',
+                    'zh-CN': '修复较早版本的启动器无法安装部分 Windows 便携版更新的问题。',
+                },
+                {
+                    'en-US':
+                        'Fixed instance removal failing when portable task history was missing.',
+                    'zh-CN': '修复便携版任务记录缺失时无法移除实例的问题。',
+                },
+                {
+                    'en-US':
+                        'Fixed the high-performance GPU preference for Minecraft also affecting the launcher on Windows.',
+                    'zh-CN':
+                        '修复 Windows 下为 Minecraft 启用高性能 GPU 后，启动器也受到影响的问题。',
+                },
+                {
+                    'en-US':
+                        'Fixed memory cleanup interfering with reopening the launcher on Windows.',
+                    'zh-CN': '修复 Windows 下内存清理可能干扰启动器窗口恢复的问题。',
+                },
+                {
+                    'en-US':
+                        'Fixed maximizing the game window and applying a custom title for Minecraft versions that use SDL on Windows.',
+                    'zh-CN':
+                        '修复 Windows 下使用 SDL 的 Minecraft 版本无法自动最大化游戏窗口或应用自定义标题的问题。',
+                },
+                {
+                    'en-US':
+                        'Fixed notifications failing to reappear when the same action was repeated.',
+                    'zh-CN': '修复重复执行同一操作时通知不再出现的问题。',
+                },
+                {
+                    'en-US':
+                        'Fixed sharing messages for copied text, links, and QR codes appearing in the wrong language.',
+                    'zh-CN': '修复分享时复制文本、链接和二维码的提示语言不正确的问题。',
+                },
+                {
+                    'en-US':
+                        'Fixed outlines being clipped at the edges of the Home calendar widget.',
+                    'zh-CN': '修复首页日历组件边缘的选中、悬停和焦点描边被裁切的问题。',
+                },
+                {
+                    'en-US':
+                        'Fixed the account selection badge being hidden by moving cards during first-run setup.',
+                    'zh-CN': '修复首次设置时，账号选中标记被移动中的卡片遮挡的问题。',
+                },
+            ],
+        },
+    },
+    {
         id: 'launcher-1.11.5',
         version: '1.11.5',
         publishedAt: '2026-12-13',

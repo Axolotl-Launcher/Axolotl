@@ -1215,6 +1215,61 @@ async fn standalone_loader_download_ignores_the_experimental_batch_setting() {
 }
 
 #[tokio::test]
+async fn optifine_installer_skips_range_probes_and_keeps_jar_validation() {
+    use crate::launcher::optifine::installer_request;
+    use std::io::Write as _;
+
+    let directory = tempfile::tempdir().unwrap();
+    let destination = directory.path().join("OptiFine_1.14.4_HD_U_G5.jar");
+    let mut request = installer_request(
+        "https://bmclapi2.bangbang93.com/optifine/1.14.4/HD_U/G5".into(),
+    );
+    request.enable_experimental_ranges(true);
+    assert!(!request.force_multiconnection);
+    assert_eq!(request.integrity.content, ContentValidation::Jar);
+    let route = official_route(&request.url, request.resource);
+    assert!(
+        select_h2_download_route(&request, &[route], &destination)
+            .await
+            .is_none()
+    );
+
+    let mut archive = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    archive
+        .start_file(
+            "optifine/OptiFineTweaker.class",
+            zip::write::SimpleFileOptions::default()
+                .compression_method(zip::CompressionMethod::Stored),
+        )
+        .unwrap();
+    archive
+        .write_all(&vec![24; SEGMENTED_DOWNLOAD_THRESHOLD as usize + 1])
+        .unwrap();
+    let data = Arc::new(archive.finish().unwrap().into_inner());
+    let (url, requests, normal_requests, server) = spawn_range_server(
+        data.clone(),
+        RangeServerBehavior {
+            vary_range_validators: true,
+            ..Default::default()
+        },
+    )
+    .await;
+    request.url = url;
+    download_to_path(
+        request,
+        &destination,
+        &FetchSemaphore(Semaphore::new(8)),
+        None,
+    )
+    .await
+    .unwrap();
+    assert_eq!(requests.load(Ordering::Relaxed), 1);
+    assert_eq!(normal_requests.load(Ordering::Relaxed), 1);
+    assert_eq!(tokio::fs::read(destination).await.unwrap(), *data);
+    server.abort();
+}
+
+#[tokio::test]
 async fn forced_multiconnection_retries_transport_failures_without_losing_ranges()
  {
     let _guard = fixtures::RANGE_SPLITTING_TEST_LOCK.lock().await;

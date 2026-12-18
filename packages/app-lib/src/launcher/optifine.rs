@@ -258,11 +258,7 @@ async fn ensure_installer(
         })?;
 
     download_to_path(
-        DownloadRequest::new(entry.download_url(), ResourceClass::Loader)
-            .with_integrity(Integrity {
-                content: ContentValidation::Jar,
-                ..Integrity::default()
-            }),
+        installer_request(entry.download_url()),
         &path,
         &state.download_semaphore,
         None,
@@ -270,6 +266,17 @@ async fn ensure_installer(
     .await?;
 
     Ok(path)
+}
+
+pub(crate) fn installer_request(url: String) -> DownloadRequest {
+    // BMCLAPI redirects can give each range a different validator. The
+    // installer metadata supplies no digest to authenticate a combined JAR.
+    DownloadRequest::new(url, ResourceClass::Loader)
+        .with_segmented_download(false)
+        .with_integrity(
+            Integrity::default()
+                .with_content_validation(ContentValidation::Jar),
+        )
 }
 
 fn strip_loader_prefix(loader_version_id: &str) -> &str {

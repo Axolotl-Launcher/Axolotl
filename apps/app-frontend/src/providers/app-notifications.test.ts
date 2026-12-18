@@ -4,10 +4,14 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { AppNotificationManager } from './app-notifications.ts'
+import { AppPopupNotificationManager } from './app-popup-notifications.ts'
 
 // The UI barrel pulls in Vue components the node environment cannot load; the manager only
 // needs its base class.
 vi.mock('@modrinth/ui', async () => ({
+    AbstractPopupNotificationManager: (
+        await import('../../../../packages/ui/src/providers/popup-notifications.ts')
+    ).AbstractPopupNotificationManager,
     AbstractWebNotificationManager: (
         await import('../../../../packages/ui/src/providers/web-notifications.ts')
     ).AbstractWebNotificationManager,
@@ -80,4 +84,52 @@ it('does not resurrect a held notification the app removed meanwhile', () => {
     manager.removeNotification(progress.id)
     manager.releaseNotifications()
     expect(manager.getNotifications()).toEqual([])
+})
+
+it('dismisses a single event without silencing a later occurrence of the same message', () => {
+    const message = { title: 'Copied', type: 'success' } as const
+    const manager = new AppNotificationManager()
+    const event = manager.addNotification(message)
+    manager.removeNotification(event.id)
+    expect(visible(manager)).toEqual([])
+    manager.addNotification(message)
+    expect(visible(manager)).toEqual(['Copied'])
+    manager.clearAllNotifications()
+    manager.addNotification(message)
+    expect(visible(manager)).toEqual(['Copied'])
+    expect(new AppNotificationManager().getNotifications()).toHaveLength(1)
+})
+
+it('applies legacy dismissals once to restored history and accepts new events', () => {
+    const message = { title: 'Copied', type: 'success' } as const
+    localStorage.setItem(
+        'axolotl:active-web-notifications-v1',
+        JSON.stringify([{ ...message, id: 1, createdAt: Date.now() }]),
+    )
+    localStorage.setItem(
+        'axolotl:dismissed-web-notifications-v2',
+        JSON.stringify({ keys: [JSON.stringify(['Copied', '', 'success', ''])] }),
+    )
+    const manager = new AppNotificationManager()
+    expect(manager.getNotifications()).toEqual([])
+    manager.addNotification(message)
+    expect(visible(manager)).toEqual(['Copied'])
+    expect(new AppNotificationManager().getNotifications()).toHaveLength(1)
+})
+
+it('allows a download popup to be replaced without suppressing the replacement', () => {
+    const manager = new AppPopupNotificationManager()
+    const popup = {
+        title: 'Downloading',
+        type: 'download',
+        progressItems: [{ id: 'job', title: 'File', progress: 0, waiting: false }],
+    } as const
+    const add = () =>
+        manager.addPopupNotification({ ...popup, progressItems: [...popup.progressItems] })
+    manager.removeNotification(add().id)
+    const replacement = add()
+    expect(manager.getNotifications().map((item) => item.id)).toEqual([replacement.id])
+    manager.clearAllNotifications()
+    add()
+    expect(manager.getNotifications()).toHaveLength(1)
 })

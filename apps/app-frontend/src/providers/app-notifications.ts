@@ -22,8 +22,6 @@ export class AppNotificationManager extends AbstractWebNotificationManager {
     private static readonly MAX_SUPPORT_DATA_BYTES = 32 * 1024
     private readonly state: Ref<WebNotification[]>
     private readonly locationState: Ref<NotificationPanelLocation>
-    private readonly dismissedKeys: Set<string>
-    private dismissedBefore: number | null
     /** Notifications raised while the first-run OOBE covers the app, shown once it closes. */
     private held: Set<string | number> | null = null
 
@@ -36,13 +34,12 @@ export class AppNotificationManager extends AbstractWebNotificationManager {
             ],
             4,
         )
-        this.dismissedKeys = dismissed.keys
-        this.dismissedBefore = dismissed.clearedAt
+        // Older clients recorded dismissed text. Apply it only to their saved history.
         const restoredNotifications = this.loadActiveNotifications().filter(
             (notification) =>
-                !this.dismissedKeys.has(webNotificationKey(notification)) &&
-                (this.dismissedBefore === null ||
-                    (notification.createdAt ?? 0) > this.dismissedBefore),
+                !dismissed.keys.has(webNotificationKey(notification)) &&
+                (dismissed.clearedAt === null ||
+                    (notification.createdAt ?? 0) > dismissed.clearedAt),
         )
         // Persisted entries belong to the history panel after a restart. Only notifications
         // created during the current session should enter the visible toast stack.
@@ -51,7 +48,7 @@ export class AppNotificationManager extends AbstractWebNotificationManager {
         })
         this.state = ref<WebNotification[]>(restoredNotifications)
         this.locationState = ref<NotificationPanelLocation>('right')
-        this.saveActiveNotifications()
+        this.saveActiveNotifications(true)
     }
 
     public getNotificationLocation(): NotificationPanelLocation {
@@ -67,11 +64,6 @@ export class AppNotificationManager extends AbstractWebNotificationManager {
     }
 
     protected addNotificationToStorage(notification: WebNotification): void {
-        if (
-            this.dismissedKeys.has(webNotificationKey(notification)) ||
-            (this.dismissedBefore !== null && (notification.createdAt ?? 0) <= this.dismissedBefore)
-        )
-            return
         this.state.value.unshift(notification)
         this.saveActiveNotifications()
     }
@@ -90,12 +82,8 @@ export class AppNotificationManager extends AbstractWebNotificationManager {
     }
 
     protected clearAllNotificationsFromStorage(): void {
-        for (const notification of this.state.value) {
-            this.dismissedKeys.add(webNotificationKey(notification))
-        }
         this.state.value.splice(0)
         this.saveActiveNotifications()
-        this.saveDismissedKeys()
     }
 
     public override addNotification = (notification: Partial<WebNotification>): WebNotification =>
@@ -169,37 +157,6 @@ export class AppNotificationManager extends AbstractWebNotificationManager {
         this.saveActiveNotifications()
     }
 
-    public override removeNotification = (id: string | number): WebNotification | undefined => {
-        const existing = this.state.value.find((notification) => notification.id === id)
-        const notification = super.removeNotification(id)
-        if (existing && notification) {
-            this.dismissedKeys.add(webNotificationKey(existing))
-            this.saveDismissedKeys()
-        }
-        this.saveActiveNotifications()
-        return notification
-    }
-
-    public override clearAllNotifications = (): void => {
-        this.dismissedBefore = Date.now()
-        super.clearAllNotifications()
-        this.saveDismissedKeys()
-    }
-
-    private saveDismissedKeys(): void {
-        try {
-            localStorage.setItem(
-                AppNotificationManager.DISMISSED_STORAGE_KEY,
-                JSON.stringify({
-                    clearedAt: this.dismissedBefore,
-                    keys: [...this.dismissedKeys].slice(-100),
-                }),
-            )
-        } catch {
-            // Notification history remains usable when storage is unavailable.
-        }
-    }
-
     private loadActiveNotifications(): WebNotification[] {
         try {
             const parsed = JSON.parse(
@@ -225,7 +182,7 @@ export class AppNotificationManager extends AbstractWebNotificationManager {
         }
     }
 
-    private saveActiveNotifications(): void {
+    private saveActiveNotifications(migrateDismissals = false): void {
         try {
             const cutoff = Date.now() - AppNotificationManager.MAX_NOTIFICATION_AGE_MS
             const active = this.state.value.filter(
@@ -250,6 +207,10 @@ export class AppNotificationManager extends AbstractWebNotificationManager {
                     }
                 })
             localStorage.setItem(AppNotificationManager.STORAGE_KEY, JSON.stringify(persisted))
+            if (migrateDismissals) {
+                localStorage.removeItem(AppNotificationManager.DISMISSED_STORAGE_KEY)
+                localStorage.removeItem(AppNotificationManager.LEGACY_DISMISSED_STORAGE_KEY)
+            }
         } catch {
             // Notification history remains usable when storage is unavailable.
         }

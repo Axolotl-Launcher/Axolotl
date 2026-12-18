@@ -137,6 +137,7 @@ fn component(value: &str) -> bool {
 
 fn program_path(path: &str) -> bool {
     (path == HELPER
+        || path == "licenses/Hongshi-2.1-MIT.txt"
         || path.starts_with("resources/blockbench-skin/")
         || path.starts_with("resources/seed-map/"))
         && path.split('/').all(component)
@@ -243,7 +244,8 @@ pub(crate) fn prepare(
             continue;
         }
         if entry.is_dir() {
-            if relative == "resources"
+            if relative == "licenses"
+                || relative == "resources"
                 || relative == "resources/blockbench-skin"
                 || relative == "resources/seed-map"
                 || program_path(&format!("{relative}/file"))
@@ -730,6 +732,11 @@ mod tests {
         .into_iter()
         .chain(extra.iter().copied())
         {
+            if name.ends_with('/') {
+                zip.add_directory(name, SimpleFileOptions::default())
+                    .unwrap();
+                continue;
+            }
             zip.start_file(name, SimpleFileOptions::default()).unwrap();
             zip.write_all(bytes).unwrap();
         }
@@ -780,6 +787,8 @@ mod tests {
         let executable = root.path().join(MAIN);
         for name in [
             "Axolotl/.Axolotl/app.db",
+            "Axolotl/licenses/other.txt",
+            "Axolotl/licenses/Hongshi-2.1-MIT.txt.exe",
             "Axolotl/../outside",
             "Axolotl/resources/seed-map/../file",
             "Axolotl/resources/seed-map/CON.txt",
@@ -836,6 +845,29 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn portable_license_is_staged_and_published_in_both_release_layouts() {
+        let license =
+            include_bytes!("../../../third-party/licenses/Hongshi-2.1-MIT.txt");
+        for directory in ["licenses", "resources/seed-map/licenses"] {
+            let root = installation();
+            let target = root.path().join(MAIN);
+            let relative = format!("{directory}/Hongshi-2.1-MIT.txt");
+            let bytes = archive(&[
+                (&format!("Axolotl/{directory}/"), b""),
+                (&format!("Axolotl/{relative}"), license),
+            ]);
+            let prepared = prepare(&bytes, target.clone()).unwrap();
+            let _lock = ownership(root.path()).unwrap();
+            activate(root.path(), prepared.stage.path(), &target).unwrap();
+            assert_eq!(
+                fs::read(root.path().join(relative)).unwrap(),
+                license.as_slice()
+            );
+            assert_user_data(root.path());
+        }
     }
 
     #[test]

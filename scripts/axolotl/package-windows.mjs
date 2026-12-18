@@ -110,11 +110,6 @@ const portable = path.join(
 fs.mkdirSync(path.join(portable, '.Axolotl'), { recursive: true })
 fs.copyFileSync(binary, path.join(portable, 'Axolotl Launcher.exe'))
 fs.copyFileSync(process.env.AXOLOTL_INSTALLER_UI_PATH, path.join(portable, 'axolotl-updater.exe'))
-fs.mkdirSync(path.join(portable, 'licenses'))
-fs.copyFileSync(
-    path.join(root, 'third-party/licenses/Hongshi-2.1-MIT.txt'),
-    path.join(portable, 'licenses/Hongshi-2.1-MIT.txt'),
-)
 requireFile(path.join(app, 'resources/seed-map/axolotl-cubiomes.dll'))
 fs.cpSync(path.join(app, 'resources/seed-map'), path.join(portable, 'resources/seed-map'), {
     recursive: true,
@@ -126,13 +121,34 @@ fs.cpSync(
         recursive: true,
     },
 )
+// Older portable updaters only stage files under the two resource trees.
+// Keep the notice inside an accepted tree so those builds can install this update.
+const notices = path.join(portable, 'resources/seed-map/licenses')
+fs.mkdirSync(notices, { recursive: true })
+fs.copyFileSync(
+    path.join(root, 'third-party/licenses/Hongshi-2.1-MIT.txt'),
+    path.join(notices, 'Hongshi-2.1-MIT.txt'),
+)
 run(
     'powershell.exe',
     [
         '-NoProfile',
         '-NonInteractive',
         '-Command',
-        'Compress-Archive -LiteralPath $env:AXOLOTL_PORTABLE_SOURCE -DestinationPath $env:AXOLOTL_PORTABLE_ZIP -Force',
+        `$ErrorActionPreference = 'Stop'
+        Compress-Archive -LiteralPath $env:AXOLOTL_PORTABLE_SOURCE -DestinationPath $env:AXOLOTL_PORTABLE_ZIP -Force
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $archive = [IO.Compression.ZipFile]::OpenRead($env:AXOLOTL_PORTABLE_ZIP)
+        try {
+            foreach ($entry in $archive.Entries) {
+                if ($entry.FullName -cnotmatch '^Axolotl/(?:[.]Axolotl/|Axolotl Launcher[.]exe|axolotl-updater[.]exe|resources/(?:blockbench-skin/.*|seed-map/.*)?)?$') {
+                    throw "Unsupported legacy portable update path: $($entry.FullName)"
+                }
+            }
+            if (!$archive.GetEntry('Axolotl/resources/seed-map/licenses/Hongshi-2.1-MIT.txt')) {
+                throw 'Missing portable license notice'
+            }
+        } finally { $archive.Dispose() }`,
     ],
     {
         env: {

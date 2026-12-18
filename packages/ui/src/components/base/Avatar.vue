@@ -9,6 +9,8 @@
         class="avatar shrink-0"
         :style="`--_size: ${cssSize}`"
         :class="{
+            'object-contain': fit === 'contain',
+            'object-cover': fit === 'cover',
             circle: circle,
             'no-shadow': noShadow,
             raised: raised,
@@ -64,6 +66,7 @@ const props = withDefaults(
         src?: string | null
         alt?: string
         size?: string
+        fit?: 'contain' | 'cover'
         circle?: boolean
         noShadow?: boolean
         loading?: 'eager' | 'lazy'
@@ -77,6 +80,7 @@ const props = withDefaults(
         src: null,
         alt: '',
         size: '2rem',
+        fit: 'contain',
         circle: false,
         noShadow: false,
         loading: 'eager',
@@ -148,7 +152,6 @@ function hash(str: string): number {
 
     border: 1px solid var(--surface-5);
     background-color: var(--surface-4);
-    object-fit: contain;
     border-radius: calc(16 / 96 * var(--_override-size, var(--_size)));
     position: relative;
     height: var(--_override-size, var(--_size));

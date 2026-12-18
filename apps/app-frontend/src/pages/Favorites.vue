@@ -51,11 +51,13 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
 import BrowseInstanceSelector from '@/components/browse/BrowseInstanceSelector.vue'
+import SundialCard from '@/components/browse/SundialCard.vue'
 import FavoriteGroupModal from '@/components/ui/favorites/FavoriteGroupModal.vue'
 import FavoritesSidebar, {
     type FavoriteGroupEntry,
 } from '@/components/ui/favorites/FavoritesSidebar.vue'
 import InstanceIcon from '@/components/ui/InstanceIcon.vue'
+import { sundialProject, useSundialFavorite } from '@/composables/browse/use-sundial-favorite'
 import { useContentFavorites } from '@/composables/useContentFavorites'
 import { useFavoriteGroups } from '@/composables/useFavoriteGroups'
 import { createBrowseProjectTabs, getBrowseProjectTabOptions } from '@/helpers/browse-project-tabs'
@@ -110,7 +112,22 @@ type FavoriteProject = {
     unavailable: boolean
 }
 
-type FavoriteRow = { favorite: ContentFavorite; project?: FavoriteProject }
+type BundledFavorite = {
+    provider: typeof sundialProject.provider
+    project_id: typeof sundialProject.id
+    saved_at: number
+}
+type SavedFavoriteProject =
+    | FavoriteProject
+    | {
+          provider: BundledFavorite['provider']
+          favorite: BundledFavorite
+          projectId: string
+          title: string
+          description: string
+          tags: readonly string[]
+      }
+type FavoriteRow = { favorite: ContentFavorite | BundledFavorite; project?: SavedFavoriteProject }
 type FavoritesView = {
     search: string
     filter: FavoriteFilter
@@ -118,7 +135,7 @@ type FavoritesView = {
     categories: string[]
     page: number
     pageSize: number
-    projects: FavoriteProject[]
+    projects: SavedFavoriteProject[]
 }
 
 type FavoritesReturnState = {
@@ -149,6 +166,7 @@ const { formatMessage } = useVIntl()
 const { handleError } = injectNotificationManager()
 const contentSelection = injectContentSelection()
 const contentFavorites = useContentFavorites()
+const { savedAt: sundialSavedAt } = useSundialFavorite()
 const favoriteGroups = useFavoriteGroups()
 const instanceSelector = ref<InstanceType<typeof BrowseInstanceSelector>>()
 const favoriteGroupModal = ref<InstanceType<typeof FavoriteGroupModal> | null>(null)
@@ -574,7 +592,8 @@ function projectTitleKey(project: FavoriteProject) {
     ].join(':')
 }
 
-function displayTitle(project: FavoriteProject) {
+function displayTitle(project: SavedFavoriteProject) {
+    if (project.provider === 'axolotl') return project.title
     return localizedTitles.value.get(projectTitleKey(project)) ?? project.title
 }
 
@@ -768,22 +787,47 @@ onBeforeUnmount(() => {
     chromeObserver = null
 })
 
+const sundialFavorite = computed(() => {
+    if (!sundialSavedAt.value) return null
+    return {
+        provider: sundialProject.provider,
+        projectId: sundialProject.id,
+        title: sundialProject.title,
+        description: sundialProject.summary,
+        tags: sundialProject.tags,
+        favorite: {
+            provider: sundialProject.provider,
+            project_id: sundialProject.id,
+            saved_at: sundialSavedAt.value,
+        },
+    }
+})
+const savedFavorites = computed(() => {
+    const favorites = contentFavorites.favorites.value
+    return sundialFavorite.value
+        ? [...favorites, sundialFavorite.value.favorite].sort((a, b) => b.saved_at - a.saved_at)
+        : favorites
+})
+const hasSavedProjects = computed(() => hasProjectsSnapshot.value || !!sundialFavorite.value)
 const activeFavoriteIdentities = computed(
-    () => new Set(contentFavorites.favorites.value.map((favorite) => JSON.stringify(favorite))),
+    () => new Set(savedFavorites.value.map((favorite) => JSON.stringify(favorite))),
 )
 
-const availableProjects = computed(() =>
-    projects.value
+const availableProjects = computed<SavedFavoriteProject[]>(() => {
+    const current = sundialFavorite.value
+        ? [...projects.value, sundialFavorite.value]
+        : projects.value
+    return current
         .filter((project) => activeFavoriteIdentities.value.has(JSON.stringify(project.favorite)))
-        .sort((left, right) => right.favorite.saved_at - left.favorite.saved_at),
-)
+        .sort((left, right) => right.favorite.saved_at - left.favorite.saved_at)
+})
 
 const favoriteGroupEntries = computed<FavoriteGroupEntry[]>(() => {
     const favoriteKeys = contentFavorites.favorites.value.map((favorite) =>
         contentFavoriteKey(favorite.provider, favorite.project_id),
     )
     const counts = new Map<string, number>()
-    let ungrouped = 0
+    let ungrouped = sundialFavorite.value ? 1 : 0
     for (const key of favoriteKeys) {
         const groups = favoriteGroups.groupsFor(key)
         if (groups.length === 0) ungrouped++
@@ -795,7 +839,7 @@ const favoriteGroupEntries = computed<FavoriteGroupEntry[]>(() => {
         {
             id: GROUP_ALL,
             name: formatMessage(messages.allFavorites),
-            count: favoriteKeys.length,
+            count: savedFavorites.value.length,
             custom: false,
         },
     ]
@@ -852,21 +896,27 @@ function favoriteKeyOf(project: FavoriteProject) {
     return contentFavoriteKey(project.favorite.provider, project.favorite.project_id)
 }
 
-function matchesGroup(project: FavoriteProject, group: FavoriteGroupFilter) {
+function matchesGroup(project: SavedFavoriteProject, group: FavoriteGroupFilter) {
     if (group === GROUP_ALL) return true
+    if (project.provider === 'axolotl') return group === GROUP_NONE
     const groups = favoriteGroups.groupsFor(favoriteKeyOf(project))
     if (group === GROUP_NONE) return groups.length === 0
     return groups.includes(group)
 }
 
 function matchesFilter(
-    project: FavoriteProject,
+    project: SavedFavoriteProject,
     query: string,
     kind: FavoriteFilter,
     group: FavoriteGroupFilter,
     categories: string[],
 ) {
-    if (kind !== 'all' && project.favorite.content_type !== kind) return false
+    if (
+        kind !== 'all' &&
+        (project.provider === 'axolotl' || project.favorite.content_type !== kind)
+    ) {
+        return false
+    }
     if (!matchesGroup(project, group)) return false
     if (categories.length && !categories.every((category) => project.tags.includes(category))) {
         return false
@@ -892,12 +942,15 @@ watch(
         currentPage,
         pageSize,
         loadingProjects,
+        sundialSavedAt,
         localizedTitles,
         () => i18n.global.locale.value,
     ],
     () => {
         const groupsReady = groupFilter.value === GROUP_ALL || favoriteGroups.loaded.value
-        if (!loadingProjects.value && metadataComplete.value && groupsReady) {
+        const canFilter =
+            metadataComplete.value || (projectsLoadFailed.value && !!sundialFavorite.value)
+        if (!loadingProjects.value && canFilter && groupsReady) {
             const matching = availableProjects.value.filter((project) =>
                 matchesFilter(
                     project,
@@ -961,7 +1014,7 @@ const displayRows = computed<FavoriteRow[]>(() => {
     const known = new Map(
         availableProjects.value.map((project) => [JSON.stringify(project.favorite), project]),
     )
-    return contentFavorites.favorites.value.map((favorite) => ({
+    return savedFavorites.value.map((favorite) => ({
         favorite,
         project: known.get(JSON.stringify(favorite)),
     }))
@@ -1133,10 +1186,10 @@ const filteredSelectionCandidates = computed(() => {
     const view = committedView.value
     if (!view || loadingProjects.value || !metadataComplete.value) return []
     return view.projects.filter(
-        (project) =>
+        (project): project is FavoriteProject =>
             activeFavoriteIdentities.value.has(JSON.stringify(project.favorite)) &&
-            !project.unavailable &&
             (project.provider === 'modrinth' || project.provider === 'curseforge') &&
+            !project.unavailable &&
             !isInstalling(project) &&
             !contentSelection.isSelected(
                 makeContentSelectionKey(project.provider, project.projectId),
@@ -1489,7 +1542,7 @@ onMounted(() => {
             :style="{ '--favorites-sidebar-top': `${chromeHeight + 12}px` }"
         >
             <FavoritesSidebar
-                v-if="contentFavorites.favorites.value.length > 0"
+                v-if="savedFavorites.length > 0"
                 :entries="favoriteGroupEntries"
                 :active-group="groupFilter"
                 :category-filter-type="categoryFilterType"
@@ -1504,11 +1557,11 @@ onMounted(() => {
             <div
                 class="flex min-w-0 flex-col gap-3"
                 :class="{
-                    'col-span-full': contentFavorites.favorites.value.length === 0,
+                    'col-span-full': savedFavorites.length === 0,
                 }"
             >
                 <Admonition
-                    v-if="projectsLoadFailed && hasProjectsSnapshot"
+                    v-if="projectsLoadFailed && hasSavedProjects"
                     type="warning"
                     :header="formatMessage(messages.loadFailed)"
                 >
@@ -1517,7 +1570,7 @@ onMounted(() => {
                     }}</Button>
                 </Admonition>
                 <EmptyState
-                    v-if="projectsLoadFailed && !hasProjectsSnapshot"
+                    v-if="projectsLoadFailed && !hasSavedProjects"
                     type="error"
                     :heading="formatMessage(messages.loadFailed)"
                 >
@@ -1532,7 +1585,7 @@ onMounted(() => {
                 </EmptyState>
                 <section
                     v-else-if="
-                        !committedView || (!contentFavorites.loaded.value && !hasProjectsSnapshot)
+                        !committedView || (!contentFavorites.loaded.value && !hasSavedProjects)
                     "
                     aria-busy="true"
                 >
@@ -1545,10 +1598,7 @@ onMounted(() => {
                     </ProjectCardList>
                 </section>
                 <EmptyState
-                    v-else-if="
-                        contentFavorites.loaded.value &&
-                        contentFavorites.favorites.value.length === 0
-                    "
+                    v-else-if="contentFavorites.loaded.value && savedFavorites.length === 0"
                     type="empty-inbox"
                     :heading="formatMessage(messages.emptyTitle)"
                     :description="formatMessage(messages.emptyDescription)"
@@ -1574,9 +1624,13 @@ onMounted(() => {
                 <ProjectCardList v-else :layout="displayMode" :aria-busy="loadingProjects">
                     <template
                         v-for="row in pagedRows"
-                        :key="contentFavoriteKey(row.favorite.provider, row.favorite.project_id)"
+                        :key="`${row.favorite.provider}:${row.favorite.project_id}`"
                     >
                         <ProjectCardSkeleton v-if="!row.project" :layout="displayMode" />
+                        <SundialCard
+                            v-else-if="row.project.provider === 'axolotl'"
+                            :layout="displayMode"
+                        />
                         <ProjectCard
                             v-else
                             :layout="displayMode"

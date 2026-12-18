@@ -208,6 +208,10 @@ vi.mock('@/components/browse/BrowseInstanceSelector.vue', async () => {
     }
 })
 vi.mock('@/components/ui/InstanceIcon.vue', () => ({ default: { render: () => null } }))
+vi.mock('@/components/browse/SundialCard.vue', async () => {
+    const { h } = await import('vue')
+    return { default: { render: () => h('article', { 'data-favorite': '' }, 'Project Sundial') } }
+})
 vi.mock('@modrinth/ui', async () => {
     const { defineComponent, h, ref } = await import('vue')
     const MAX_RESULTS_DEFAULT = 20
@@ -400,6 +404,7 @@ afterEach(() => {
     fixture.updateFavoriteGroups.mockReset().mockResolvedValue(undefined)
     fixture.prefetch.mockReset().mockResolvedValue(new Map())
     localStorage.removeItem('favorites-max-results')
+    localStorage.removeItem('axolotl:favorite:project-sundial')
 })
 function render() {
     const wrapper = mount(Favorites, { global: { directives: { tooltip: {} } } })
@@ -429,6 +434,16 @@ const bulkTarget = {
     game_version: '1.21.1',
     icon_path: null,
 }
+
+it('includes the saved local project in search without resolving it through a remote source', async () => {
+    localStorage.setItem('axolotl:favorite:project-sundial', '100')
+    fixture.query = { q: 'sundial' }
+    fixture.load.mockResolvedValue([])
+    const wrapper = render()
+    await vi.waitFor(() => expect(wrapper.get('[data-favorite]').text()).toBe('Project Sundial'))
+    expect(fixture.metadata).not.toHaveBeenCalled()
+    expect(wrapper.text()).not.toContain('Select all')
+})
 
 it('shows a saved list immediately after remount while background refresh is pending or fails', async () => {
     fixture.load.mockResolvedValue([savedFavorite])

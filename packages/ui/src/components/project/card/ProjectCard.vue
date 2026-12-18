@@ -25,6 +25,7 @@
                 loading="lazy"
                 decoding="async"
                 :src="iconUrl"
+                :fit="iconFit"
                 size="48px"
                 class="ease-brightness"
                 no-shadow
@@ -127,6 +128,7 @@
                         loading="lazy"
                         decoding="async"
                         :src="iconUrl"
+                        :fit="iconFit"
                         size="96px"
                         class="project-card__icon ease-brightness"
                         no-shadow
@@ -238,6 +240,7 @@
                 loading="lazy"
                 decoding="async"
                 :src="iconUrl"
+                :fit="iconFit"
                 size="100px"
                 class="project-card__icon grid-project-card-list__icon ease-brightness"
                 no-shadow
@@ -370,6 +373,7 @@ const props = defineProps<{
     layout: 'list' | 'compact' | 'grid'
     link?: string | RouteLocationRaw | (() => void)
     iconUrl?: string
+    iconFit?: 'contain' | 'cover'
     title: string
     author?: {
         name: string

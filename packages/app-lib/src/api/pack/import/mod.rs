@@ -7,7 +7,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use futures::stream::{FuturesUnordered, StreamExt};
+use futures::stream::{self, StreamExt};
 use io::IOError;
 use serde::{Deserialize, Serialize};
 use tempfile::Builder as TempFileBuilder;
@@ -1328,6 +1328,20 @@ async fn create_import_temp_path(
 
 /// Copies the collected files into the instance profile concurrently, bounded
 /// by the I/O semaphore, reporting progress after every completed file.
+fn copy_progress_due(
+    last: &mut Option<std::time::Instant>,
+    now: std::time::Instant,
+) -> bool {
+    if last.is_some_and(|previous| {
+        now.duration_since(previous)
+            < crate::util::download::constants::LIVE_PROGRESS_EMIT_INTERVAL
+    }) {
+        return false;
+    }
+    *last = Some(now);
+    true
+}
+
 async fn copy_files_with_progress(
     instance_path: &Path,
     files: Vec<(PathBuf, PathBuf)>,
@@ -1337,24 +1351,16 @@ async fn copy_files_with_progress(
 ) -> crate::Result<()> {
     let total = files.len() as u64;
 
-    // Build (src, dst) pairs, then copy concurrently bounded by IoSemaphore
-    let mut copy_tasks: FuturesUnordered<_> = files
-        .into_iter()
+    // Bound the number of pending paths as well as the open file count.
+    let mut copy_tasks = stream::iter(files)
         .map(|(src, rel)| {
-            let dst = instance_path.join(&rel);
-            (src, dst)
-        })
-        .map(|(src, dst)| {
+            let dst = instance_path.join(rel);
             async move {
-                // Always copy the source file. Size and modification time are not
-                // a content identity, and the temporary-file swap prevents a
-                // failed copy from leaving a partial destination behind.
-                copy_import_file_atomically(&src, &dst, io_semaphore).await?;
-                Ok::<(), crate::Error>(())
+                copy_import_file_atomically(&src, &dst, io_semaphore).await
             }
         })
-        .collect();
-
+        .buffer_unordered(32);
+    let mut last_report = None;
     let mut completed: u64 = 0;
     let mut first_error = None;
     while let Some(result) = copy_tasks.next().await {
@@ -1362,6 +1368,11 @@ async fn copy_files_with_progress(
             Ok(()) => {
                 completed += 1;
                 if first_error.is_none()
+                    && completed < total
+                    && copy_progress_due(
+                        &mut last_report,
+                        std::time::Instant::now(),
+                    )
                     && let Err(error) = reporter
                         .update(
                             InstallPhaseId::PreparingInstance,
@@ -1389,7 +1400,7 @@ async fn copy_files_with_progress(
         return Err(error);
     }
 
-    // Final 100% report (ensures the bar fills even if reporter throttles the last update)
+    // Always publish completion, including when the whole copy took one interval.
     reporter
         .update(
             InstallPhaseId::PreparingInstance,
@@ -1411,6 +1422,21 @@ mod import_copy_tests {
     use std::fs;
     use tempfile::tempdir;
     use tokio::sync::Semaphore;
+
+    #[test]
+    fn copy_progress_coalesces_bursts_without_postponing_the_next_frame() {
+        let start = std::time::Instant::now();
+        let mut last = None;
+        assert!(super::copy_progress_due(&mut last, start));
+        for _ in 0..10_000 {
+            assert!(!super::copy_progress_due(&mut last, start));
+        }
+        assert!(super::copy_progress_due(
+            &mut last,
+            start
+                + crate::util::download::constants::LIVE_PROGRESS_EMIT_INTERVAL
+        ));
+    }
 
     #[tokio::test]
     async fn replaces_existing_file_without_leaving_staging_files() {

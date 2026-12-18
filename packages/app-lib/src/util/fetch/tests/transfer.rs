@@ -412,6 +412,103 @@ async fn file_download_allows_data_that_keeps_arriving_slowly() {
 }
 
 #[tokio::test]
+async fn single_stream_retry_recovers_from_an_idle_or_trickling_body() {
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+    let _guard = fixtures::RANGE_SPLITTING_TEST_LOCK.lock().await;
+    for trickle in [false, true] {
+        const PREFIX_BYTES: usize = 256;
+        let size = if trickle { 2 * 1024 * 1024 } else { 1024 };
+        let data = Arc::new(vec![37; size]);
+        let listener =
+            tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/file", listener.local_addr().unwrap());
+        let server_data = data.clone();
+        let server = tokio::spawn(async move {
+            for attempt in 1..=3 {
+                let (stream, _) = listener.accept().await.unwrap();
+                let mut stream = BufReader::new(stream);
+                let mut resume_offset = None;
+                loop {
+                    let mut line = String::new();
+                    assert!(stream.read_line(&mut line).await.unwrap() > 0);
+                    if line == "\r\n" {
+                        break;
+                    }
+                    let line = line.to_ascii_lowercase();
+                    if let Some(offset) = line
+                        .trim_end()
+                        .strip_prefix("range: bytes=")
+                        .and_then(|range| range.strip_suffix('-'))
+                    {
+                        resume_offset = Some(offset.parse::<usize>().unwrap());
+                    }
+                }
+                let stream = stream.get_mut();
+                if attempt == 1 {
+                    stream.write_all(b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").await.unwrap();
+                } else if attempt == 2 {
+                    assert!(resume_offset.is_none());
+                    stream.write_all(format!("HTTP/1.1 200 OK\r\nContent-Length: {size}\r\nConnection: close\r\n\r\n").as_bytes()).await.unwrap();
+                    stream
+                        .write_all(&server_data[..PREFIX_BYTES])
+                        .await
+                        .unwrap();
+                    let mut sent = PREFIX_BYTES;
+                    if trickle {
+                        for _ in 0..20 {
+                            tokio::time::sleep(Duration::from_millis(100))
+                                .await;
+                            if stream
+                                .write_all(&server_data[sent..sent + 1])
+                                .await
+                                .is_err()
+                            {
+                                break;
+                            }
+                            sent += 1;
+                        }
+                    } else {
+                        tokio::time::sleep(Duration::from_millis(1500)).await;
+                    }
+                    // Without recovery, the original response can finish.
+                    let _ = stream.write_all(&server_data[sent..]).await;
+                } else {
+                    let offset = resume_offset
+                        .expect("retry must preserve the downloaded prefix");
+                    assert!((PREFIX_BYTES..size).contains(&offset));
+                    stream.write_all(format!("HTTP/1.1 206 Partial Content\r\nContent-Length: {}\r\nContent-Range: bytes {offset}-{}/{size}\r\nConnection: close\r\n\r\n", size - offset, size - 1).as_bytes()).await.unwrap();
+                    stream.write_all(&server_data[offset..]).await.unwrap();
+                }
+            }
+        });
+
+        let directory = tempfile::tempdir().unwrap();
+        let destination = directory.path().join("recovered.bin");
+        let request = DownloadRequest::new(url, ResourceClass::Other)
+            .with_integrity(
+                Integrity::sha1(sha1_smol::Sha1::from(&data[..]).hexdigest())
+                    .with_size(size as u64),
+            );
+        let result = tokio::time::timeout(
+            Duration::from_secs(10),
+            download_to_path(
+                request,
+                &destination,
+                &FetchSemaphore(Semaphore::new(4)),
+                None,
+            ),
+        )
+        .await
+        .expect("the download should complete within its retry budget")
+        .unwrap();
+        server.abort();
+        assert_eq!(result.attempts, 3, "trickle={trickle}");
+        assert_eq!(tokio::fs::read(&destination).await.unwrap(), *data);
+    }
+}
+
+#[tokio::test]
 async fn file_download_completes_normally() {
     let _guard = fixtures::RANGE_SPLITTING_TEST_LOCK.lock().await;
     RANGE_SPLITTING_PROTOCOL_FAILURES.lock().clear();

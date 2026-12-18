@@ -15,7 +15,8 @@ use crate::util::download::constants::NATIVE_SLOW_RECONNECT_OVERHEAD as RECONNEC
 use crate::util::download::constants::NATIVE_SLOW_REQUIRED_WINDOWS as REQUIRED_SLOW_WINDOWS;
 use crate::util::download::constants::NATIVE_SLOW_WINDOW as WINDOW;
 use crate::util::download::constants::{
-    DOWNLOAD_PERCENT_BASE, NATIVE_SLOW_EXPECTED_PERCENT,
+    DOWNLOAD_PERCENT_BASE, NATIVE_BODY_SLOW_REMAINING_TIME,
+    NATIVE_BODY_SLOW_WINDOW, NATIVE_SLOW_EXPECTED_PERCENT,
     NATIVE_SWITCH_MIN_SAVINGS_RATIO, NATIVE_SWITCH_PERCENT_BASE,
     NATIVE_SWITCH_SPEED_PERCENT, RECONNECT_OVERHEAD_MAX,
     RECONNECT_OVERHEAD_MIN,
@@ -28,6 +29,46 @@ pub(crate) enum SlowDecision {
     Probe { bytes_per_second: u64 },
     Idle { elapsed: Duration },
     Commit,
+}
+
+/// A long window for retrying a single response that keeps the read timeout alive.
+pub(crate) struct BodyThroughputWindow {
+    started_at: Instant,
+    start_bytes: u64,
+}
+
+impl BodyThroughputWindow {
+    pub(crate) fn new(downloaded: u64, now: Instant) -> Self {
+        Self {
+            started_at: now,
+            start_bytes: downloaded,
+        }
+    }
+
+    pub(crate) fn stalled_speed(
+        &mut self,
+        downloaded: u64,
+        remaining: u64,
+        pressure: super::local_resources::Pressure,
+        now: Instant,
+    ) -> Option<u64> {
+        if pressure.blocks_expansion() {
+            *self = Self::new(downloaded, now);
+            return None;
+        }
+        let elapsed = now.duration_since(self.started_at);
+        if elapsed < NATIVE_BODY_SLOW_WINDOW {
+            return None;
+        }
+        let speed = ((downloaded - self.start_bytes) as f64
+            / elapsed.as_secs_f64()) as u64;
+        *self = Self::new(downloaded, now);
+        (remaining > 0
+            && speed < ABSOLUTE_SPEED_FLOOR
+            && estimated_duration(remaining, speed)
+                >= NATIVE_BODY_SLOW_REMAINING_TIME)
+            .then_some(speed)
+    }
 }
 
 pub(crate) struct NativeSlowPolicy {

@@ -246,6 +246,10 @@ pub(crate) const NATIVE_REPUTATION_MAX_ENTRIES: usize = 256;
 pub(crate) const NATIVE_REPUTATION_SCHEMA_VERSION: u32 = 3;
 pub(crate) const NATIVE_REPUTATION_WRITE_DELAY: Duration =
     Duration::from_secs(5);
+pub(crate) const NATIVE_BODY_SLOW_REMAINING_TIME: Duration =
+    Duration::from_secs(5 * 60);
+#[cfg(not(test))]
+pub(crate) const NATIVE_BODY_SLOW_WINDOW: Duration = Duration::from_secs(60);
 pub(crate) const NATIVE_SLOW_ABSOLUTE_SPEED_FLOOR: u64 = 16 * 1024;
 pub(crate) const NATIVE_SLOW_COLD_SPEED_FLOOR: u64 = 256 * 1024;
 pub(crate) const NATIVE_SLOW_EXPECTED_PERCENT: u64 = 40;
@@ -788,6 +792,8 @@ pub(crate) const H2_POOL_TEST_INVALID_443: &str = "test.invalid:443";
 pub(crate) const JOB_PROBE_WINDOW: Duration = Duration::from_secs(10);
 #[cfg(test)]
 pub(crate) const METADATA_HEDGE_DELAY: Duration = Duration::from_millis(100);
+#[cfg(test)]
+pub(crate) const NATIVE_BODY_SLOW_WINDOW: Duration = Duration::from_secs(1);
 /// Slow-detection window used by the download fixtures.
 ///
 /// `NATIVE_SLOW_REQUIRED_WINDOWS` windows must complete before the policy

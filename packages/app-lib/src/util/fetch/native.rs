@@ -86,6 +86,7 @@ use crate::util::download::integrity::{
 use crate::util::download::native_request::{
     send_path_request, send_path_request_with_clients,
 };
+use crate::util::download::native_slow::{BodyThroughputWindow, SlowDecision};
 use crate::util::io::IOError;
 use futures::StreamExt;
 #[cfg(test)]
@@ -1170,6 +1171,8 @@ async fn run_native_route_attempts(
             .unwrap_or(starting_size.saturating_add(response_length));
         let transfer_started = Instant::now();
         let mut downloaded = starting_size;
+        let mut body_throughput =
+            BodyThroughputWindow::new(starting_size, transfer_started);
         let mut batch_tail =
             crate::util::download::h2_receive::BatchTailWindow::new(
                 transfer_started,
@@ -1270,43 +1273,79 @@ async fn run_native_route_attempts(
                     if progress_gate.should_report(persisted, total_size) {
                         record_install_download_progress(request, persisted, total_size).await;
                     }
+                    let remaining = total_size.saturating_sub(downloaded);
+                    let pressure = crate::util::download::local_resources::pressure(part_path);
                     let can_recover = !batch_ranges_attempted
                         && !retry_with_single_thread
                         && !session.single_thread_routes.contains(&route.url)
                         && route.supports_range
                         && range_splitting_allowed(route)
-                        && can_recover_file_ranges(request, total_size.saturating_sub(downloaded))
-                        && !crate::util::download::local_resources::pressure(part_path).blocks_expansion()
+                        && can_recover_file_ranges(request, remaining)
+                        && !pressure.blocks_expansion()
                         && semaphore.0.available_permits() >= crate::util::download::constants::BATCH_DOWNLOAD_CONNECTION_FLOOR
                         && crate::util::download::native_budget::available(route) >= crate::util::download::constants::BATCH_DOWNLOAD_CONNECTION_FLOOR;
                     if batch_tail.observe(downloaded.saturating_sub(starting_size), can_recover, Instant::now()) {
                         recover_file_ranges = true;
                         break;
                     }
-                    let slow_decision = slow_policy.observe_with_pressure(
-                        downloaded,
-                        total_size.saturating_sub(downloaded),
-                        crate::util::download::local_resources::pressure(part_path),
-                    );
-                    if let crate::util::download::native_slow::SlowDecision::Probe { bytes_per_second } = slow_decision {
+                    let slow_decision = slow_policy.observe_with_pressure(downloaded, remaining, pressure);
+                    if let SlowDecision::Idle { elapsed } = slow_decision {
+                        tracing::warn!(
+                            path = %destination.display(),
+                            url = %log_url,
+                            source = route.source.as_str(),
+                            http_version = ?http_version,
+                            remote_addr = ?remote_addr,
+                            downloaded_bytes = downloaded,
+                            elapsed_ms = transfer_started.elapsed().as_millis(),
+                            reason = "body_idle_timeout",
+                            idle_ms = elapsed.as_millis(),
+                            "Download body idle deadline exceeded"
+                        );
+                        transfer_error = Some(ErrorKind::NetworkError(
+                            format!("download body idle for {} ms", elapsed.as_millis()),
+                        ).into());
+                        break;
+                    }
+                    if let SlowDecision::Probe { bytes_per_second } = slow_decision {
                         last_endpoint_speed = bytes_per_second;
                         if !dns_slow_recovery_requested {
                             super::policy::request_dns_system_recovery(route, &final_url);
                             dns_slow_recovery_requested = true;
                         }
                     }
-                    if !crate::util::download::local_resources::pressure(part_path).blocks_expansion()
+                    if !pressure.blocks_expansion()
                         && let Some(clients) = crate::util::download::proxy_context::clients() {
                         let protocol = if http_version == reqwest::Version::HTTP_2 {
                             crate::util::download::endpoint_selection::Protocol::H2
                         } else { crate::util::download::endpoint_selection::Protocol::Http1 };
                         if clients.endpoints.recovery_lease(request, route, protocol, remote_addr,
-                            last_endpoint_speed, total_size.saturating_sub(downloaded)).is_some() {
+                            last_endpoint_speed, remaining).is_some() {
                             switched_endpoint = true;
                             break;
                         }
                     }
-                    if matches!(slow_decision, crate::util::download::native_slow::SlowDecision::Probe { .. })
+                    if let Some(bytes_per_second) = body_throughput.stalled_speed(
+                        downloaded, remaining, pressure, Instant::now(),
+                    ) {
+                        tracing::warn!(
+                            path = %destination.display(),
+                            url = %log_url,
+                            source = route.source.as_str(),
+                            http_version = ?http_version,
+                            remote_addr = ?remote_addr,
+                            downloaded_bytes = downloaded,
+                            remaining_bytes = remaining,
+                            elapsed_ms = transfer_started.elapsed().as_millis(),
+                            bytes_per_second,
+                            "Download body throughput stayed too low"
+                        );
+                        transfer_error = Some(ErrorKind::NetworkError(format!(
+                            "download body stalled at {bytes_per_second} bytes/s with {remaining} bytes remaining"
+                        )).into());
+                        break;
+                    }
+                    if matches!(slow_decision, SlowDecision::Probe { .. })
                         && let Some(clients) = crate::util::download::proxy_context::clients()
                     {
                         let protocol = if http_version == reqwest::Version::HTTP_2 {
@@ -1314,11 +1353,11 @@ async fn run_native_route_attempts(
                         } else { crate::util::download::endpoint_selection::Protocol::Http1 };
                         clients.endpoints.on_slow_region(request, route, &clients, protocol,
                             remote_addr.map(|address| address.ip()), downloaded..total_size, Some(last_endpoint_speed),
-                            crate::util::download::local_resources::pressure(part_path));
+                            pressure);
                         if clients.endpoints.is_probing() { continue; }
                     }
                     if downgrade_slow_http2 && alternate_probe_finished
-                        && let crate::util::download::native_slow::SlowDecision::Probe {
+                        && let SlowDecision::Probe {
                             bytes_per_second,
                         } = slow_decision
                     {
@@ -1341,7 +1380,7 @@ async fn run_native_route_attempts(
                         && !force_multiconnection
                         && !alternate_probe_finished
                         && alternate_probe.is_none()
-                        && let crate::util::download::native_slow::SlowDecision::Probe {
+                        && let SlowDecision::Probe {
                             bytes_per_second,
                         } = slow_decision
                     {
@@ -1359,32 +1398,7 @@ async fn run_native_route_attempts(
                             downgrade_slow_http2, semaphore,
                         )));
                     }
-                    if (allow_low_throughput_abort || downgrade_slow_http2)
-                        && let crate::util::download::native_slow::SlowDecision::Idle {
-                            elapsed,
-                        } = slow_decision
-                    {
-                        tracing::warn!(
-                            path = %destination.display(),
-                            url = %log_url,
-                            source = route.source.as_str(),
-                            http_version = ?http_version,
-                            remote_addr = ?remote_addr,
-                            downloaded_bytes = downloaded,
-                            elapsed_ms = transfer_started.elapsed().as_millis(),
-                            reason = "body_idle_timeout",
-                            idle_ms = elapsed.as_millis(),
-                            "Download body idle deadline exceeded"
-                        );
-                        transfer_error = Some(crate::ErrorKind::NetworkError(
-                            format!("download body idle for {}", elapsed.as_secs()),
-                        ).into());
-                        break;
-                    }
-                    if matches!(
-                        slow_decision,
-                        crate::util::download::native_slow::SlowDecision::Commit
-                    ) {
+                    if matches!(slow_decision, SlowDecision::Commit) {
                         alternate_probe = None;
                         alternate_probe_finished = true;
                         slow_policy.commit();

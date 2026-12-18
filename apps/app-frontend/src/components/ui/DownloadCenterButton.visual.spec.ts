@@ -210,3 +210,42 @@ it('keeps initial download loading local and offers retry after startup failure'
         wrapper.unmount()
     }
 })
+
+it('keeps the measured task visible when newer tasks queue or have unknown progress', async () => {
+    const active = {
+        job_id: 'active',
+        status: 'running',
+        phase: 'downloading_minecraft',
+        display: { title: 'Active download' },
+        progress: { current: 4, total: 10 },
+        summary: { bytes_downloaded: 0, files_completed: 0 },
+        items: [],
+    } as unknown as InstallJobSnapshot
+    const jobs = ref([active])
+    const legacyDownloads = ref<{ current: number; total: number }[]>([])
+    fixture.manager = { initializationState: ref('ready'), activeJobs: jobs, legacyDownloads }
+    const wrapper = mount(DownloadCenterButton, { global: { directives: { tooltip: () => {} } } })
+    try {
+        const trigger = () => wrapper.get<HTMLElement>('[aria-label="Downloads"]')
+        const title = trigger().attributes('title')
+        const newer = { ...active, job_id: 'new', display: { ...active.display, title: 'New' } }
+        for (const status of ['queued', 'running'] as const) {
+            jobs.value = [{ ...newer, status, progress: null }, active]
+            await flushPromises()
+            expect(trigger().attributes('title')).toBe(title)
+            expect(trigger().element.style.backgroundImage).toContain('40%')
+        }
+        jobs.value = [{ ...newer, progress: { current: 1, total: 10 } }, active]
+        await flushPromises()
+        expect(trigger().element.style.backgroundImage).toContain('40%')
+        jobs.value.pop()
+        await flushPromises()
+        expect(trigger().element.style.backgroundImage).toContain('10%')
+        jobs.value = []
+        legacyDownloads.value = [{ current: 3, total: 4 }]
+        await flushPromises()
+        expect(trigger().element.style.backgroundImage).toContain('75%')
+    } finally {
+        wrapper.unmount()
+    }
+})

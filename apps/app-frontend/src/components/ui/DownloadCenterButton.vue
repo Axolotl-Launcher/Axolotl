@@ -12,7 +12,7 @@
             <button
                 type="button"
                 :aria-label="formatMessage(messages.downloads)"
-                :title="firstJobTitle"
+                :title="triggerTitle"
                 :class="[
                     'inline-flex h-9 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-solid border-transparent px-2.5 text-base font-semibold leading-5 text-[var(--color-text-primary)] transition-colors',
                     activeJobs.length || hasLegacyDownload
@@ -25,14 +25,14 @@
                 <DownloadIcon v-else class="size-5 shrink-0" />
                 <template v-if="activeJobs.length || hasLegacyDownload">
                     <span class="max-w-[12rem] truncate text-sm font-semibold">
-                        {{ firstJobTitle }}
+                        {{ triggerTitle }}
                     </span>
                     <span
-                        v-if="firstJobSpeed"
+                        v-if="triggerSpeed"
                         class="min-w-0 truncate text-xs text-[var(--color-text-tertiary)]"
-                        :title="`${formatBytes(firstJobSpeed)}/s`"
+                        :title="`${formatBytes(triggerSpeed)}/s`"
                     >
-                        {{ formatBytes(firstJobSpeed) }}/s
+                        {{ formatBytes(triggerSpeed) }}/s
                     </span>
                     <span
                         class="flex size-5 shrink-0 items-center justify-center rounded-full bg-green text-xs font-semibold text-white"
@@ -252,15 +252,39 @@ const phaseDescriptors: Partial<Record<InstallPhaseId, (typeof messages)[keyof t
     }
 
 const activeJobs = computed(() => downloadManager.activeJobs.value)
-const firstJobTitle = computed(() =>
-    activeJobs.value[0]
-        ? installJobTitle(activeJobs.value[0], formatMessage, formatMessage(messages.downloads))
+// Newly queued jobs sort first. Keep the same running job in the trigger while its
+// progress is measurable, even as other jobs enter the queue or change phase.
+const triggerJob = computed<InstallJobSnapshot | undefined>((previous) => {
+    const running = activeJobs.value.filter((job) => job.status === 'running')
+    const measured = running.filter((job) => progressPercent(job) !== null)
+    const candidates = measured.length ? measured : running
+    return (
+        candidates.find((job) => job.job_id === previous?.job_id) ??
+        candidates[0] ??
+        activeJobs.value[0]
+    )
+})
+const legacyProgress = computed(() => {
+    for (const { current, total } of downloadManager.legacyDownloads.value) {
+        if (
+            current != null &&
+            total != null &&
+            Number.isFinite(current) &&
+            Number.isFinite(total) &&
+            total > 0
+        ) {
+            return Math.max(0, Math.min(1, current / total)) * 100
+        }
+    }
+    return null
+})
+const triggerTitle = computed(() =>
+    triggerJob.value
+        ? installJobTitle(triggerJob.value, formatMessage, formatMessage(messages.downloads))
         : formatMessage(messages.downloads),
 )
 const displayedTelemetry = useDownloadTelemetry(activeJobs)
-const firstJobSpeed = computed(
-    () => displayedTelemetry(activeJobs.value[0])?.speed_bytes_per_second,
-)
+const triggerSpeed = computed(() => displayedTelemetry(triggerJob.value)?.speed_bytes_per_second)
 const hasLegacyDownload = computed(() => downloadManager.legacyDownloads.value.length > 0)
 const hasActivity = computed(() => activeJobs.value.length > 0 || hasLegacyDownload.value)
 const totalSpeedLabel = computed(() => {
@@ -271,8 +295,7 @@ const totalSpeedLabel = computed(() => {
     return speed > 0 ? `${formatBytes(speed)}/s` : ''
 })
 const triggerStyle = computed(() => {
-    if (!activeJobs.value.length) return undefined
-    const percent = progressPercent(activeJobs.value[0])
+    const percent = triggerJob.value ? progressPercent(triggerJob.value) : legacyProgress.value
     if (percent === null) return undefined
     return {
         backgroundImage: `linear-gradient(90deg, var(--color-brand-highlight) ${percent}%, var(--surface-4) ${percent}%)`,

@@ -2966,7 +2966,15 @@ pub async fn download_log_config(
 
     let path = st.directories.log_configs_dir().join(&log_download.id);
 
-    if !path.exists() || force {
+    if force
+        || !verified_asset_is_usable(
+            &path,
+            &log_download.sha1,
+            log_download.size as u64,
+        )
+        .await?
+    {
+        let urls = log_config_urls(&log_download.url, &log_download.sha1);
         let context = InstallErrorContext::new("download Minecraft log config")
             .minecraft_version(version_info.id.clone())
             .file_path(log_download.id.clone())
@@ -2983,9 +2991,9 @@ pub async fn download_log_config(
             context.clone(),
             force,
             || {
-                download_minecraft_file(
+                download_minecraft_file_with_candidates(
                     st,
-                    &log_download.url,
+                    &urls,
                     Some(&log_download.sha1),
                     Some(log_download.size as u64),
                     &path,
@@ -2994,6 +3002,8 @@ pub async fn download_log_config(
                     force,
                     progress.clone(),
                     context,
+                    &st.download_semaphore,
+                    0,
                 )
             },
         )
@@ -3012,10 +3022,64 @@ pub async fn download_log_config(
     Ok(true)
 }
 
+/// Both Mojang object hosts serve the same immutable XML. A mirror can be
+/// missing this object even when the other official endpoint is healthy.
+fn log_config_urls(url: &str, sha1: &str) -> Vec<String> {
+    use crate::util::download::constants::{
+        FETCH_LAUNCHER_MOJANG_COM, FETCH_PISTON_DATA_MOJANG_COM,
+    };
+
+    let mut urls = vec![url.to_owned()];
+    if sha1.len() != 40 || !sha1.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return urls;
+    }
+    for (source, alternate) in [
+        (FETCH_PISTON_DATA_MOJANG_COM, FETCH_LAUNCHER_MOJANG_COM),
+        (FETCH_LAUNCHER_MOJANG_COM, FETCH_PISTON_DATA_MOJANG_COM),
+    ] {
+        if let Some(name) =
+            url.strip_prefix(&format!("https://{source}/v1/objects/{sha1}/"))
+            && name.ends_with(".xml")
+            && name.bytes().all(|byte| {
+                byte.is_ascii_alphanumeric()
+                    || matches!(byte, b'.' | b'-' | b'_')
+            })
+        {
+            urls.push(format!("https://{alternate}/v1/objects/{sha1}/{name}"));
+            break;
+        }
+    }
+    urls
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::launcher::natives::prepare_native_libraries as prepare_test_natives;
+
+    #[test]
+    fn log_config_retries_only_matching_public_mojang_objects() {
+        let hash = "39384bd14c0606d812afec88d8aff595b2587dd9";
+        let object = format!("/v1/objects/{hash}/client-1.21.2.xml");
+        let primary = format!("https://piston-data.mojang.com{object}");
+        let alternate = format!("https://launcher.mojang.com{object}");
+        assert_eq!(
+            log_config_urls(&primary, hash),
+            [primary.clone(), alternate.clone()]
+        );
+        assert_eq!(
+            log_config_urls(&alternate, hash),
+            [alternate, primary.clone()]
+        );
+        for url in [
+            format!("https://other.example{object}"),
+            format!("{primary}?token=private"),
+            primary.replace(hash, &"0".repeat(40)),
+            primary.replace("client-", "extra/client-"),
+        ] {
+            assert_eq!(log_config_urls(&url, hash), [url]);
+        }
+    }
 
     async fn client_sha1(bytes: &[u8]) -> String {
         sha1_async(bytes.to_vec().into()).await.expect("hash")

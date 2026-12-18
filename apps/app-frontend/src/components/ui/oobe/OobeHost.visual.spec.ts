@@ -596,6 +596,11 @@ describe('account art', () => {
             head('Notch'),
             head('Alex'),
         ])
+        const badge = document.querySelector<SVGSVGElement>('.oobe-account-badge')!
+        const stack = cardOf('Zuri').parentElement!
+        expect(badge.parentElement).toBe(stack.parentElement)
+        expect(getComputedStyle(stack).isolation).toBe('isolate')
+        expect(Number(getComputedStyle(badge).zIndex)).toBeGreaterThan(0)
         await shot('oobe-account-art-swapped')
     })
 

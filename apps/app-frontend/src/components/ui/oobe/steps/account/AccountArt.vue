@@ -219,97 +219,108 @@ const cards = computed(() => [
                 <!-- HTML, so the cards can trade stacking order halfway through a swap. -->
                 <foreignObject x="0" y="0" width="400" height="440">
                     <div class="relative h-[440px] w-[400px]">
-                        <!-- Drawn at the front card's size and place, then posed into its slot. -->
-                        <div
-                            v-for="card in cards"
-                            :key="card.key"
-                            :ref="(element) => bindCard(card.id, element)"
-                            class="absolute left-[104px] top-[96px] h-[252px] w-[192px] origin-center"
-                            :class="`slot-${card.slot}`"
-                            :style="card.style"
-                            data-testid="oobe-account-card"
-                            :data-slot="card.slot"
-                            :data-account="card.id"
-                        >
-                            <svg class="block h-full w-full" viewBox="0 0 192 252" fill="none">
-                                <rect width="192" height="252" rx="26" fill="var(--surface-3)" />
-                                <g class="front-only">
+                        <div class="absolute inset-0 isolate">
+                            <!-- Drawn at the front card's size and place, then posed into its slot. -->
+                            <div
+                                v-for="card in cards"
+                                :key="card.key"
+                                :ref="(element) => bindCard(card.id, element)"
+                                class="absolute left-[104px] top-[96px] h-[252px] w-[192px] origin-center"
+                                :class="`slot-${card.slot}`"
+                                :style="card.style"
+                                data-testid="oobe-account-card"
+                                :data-slot="card.slot"
+                                :data-account="card.id"
+                            >
+                                <svg class="block h-full w-full" viewBox="0 0 192 252" fill="none">
                                     <rect
-                                        x="1"
-                                        y="1"
-                                        width="190"
-                                        height="250"
-                                        rx="25"
-                                        fill="var(--surface-4)"
-                                        stroke="var(--color-brand)"
-                                        stroke-opacity="0.5"
-                                        stroke-width="2"
+                                        width="192"
+                                        height="252"
+                                        rx="26"
+                                        fill="var(--surface-3)"
                                     />
-                                </g>
-                                <image
-                                    v-if="card.head"
-                                    class="[image-rendering:pixelated]"
-                                    data-testid="oobe-account-head"
-                                    :href="card.head"
-                                    x="48"
-                                    y="36"
-                                    width="96"
-                                    height="96"
-                                    preserveAspectRatio="none"
-                                />
-                                <rect
-                                    v-else
-                                    x="48"
-                                    y="36"
-                                    width="96"
-                                    height="96"
-                                    rx="14"
-                                    fill="var(--surface-4)"
-                                />
-                                <rect
-                                    x="36"
-                                    y="156"
-                                    width="120"
-                                    height="13"
-                                    rx="6.5"
-                                    fill="var(--surface-5)"
-                                />
-                                <rect
-                                    x="56"
-                                    y="180"
-                                    width="80"
-                                    height="10"
-                                    rx="5"
-                                    fill="var(--surface-5)"
-                                    opacity="0.6"
-                                />
-                                <g class="front-only">
+                                    <g class="front-only">
+                                        <rect
+                                            x="1"
+                                            y="1"
+                                            width="190"
+                                            height="250"
+                                            rx="25"
+                                            fill="var(--surface-4)"
+                                            stroke="var(--color-brand)"
+                                            stroke-opacity="0.5"
+                                            stroke-width="2"
+                                        />
+                                    </g>
+                                    <image
+                                        v-if="card.head"
+                                        class="[image-rendering:pixelated]"
+                                        data-testid="oobe-account-head"
+                                        :href="card.head"
+                                        x="48"
+                                        y="36"
+                                        width="96"
+                                        height="96"
+                                        preserveAspectRatio="none"
+                                    />
+                                    <rect
+                                        v-else
+                                        x="48"
+                                        y="36"
+                                        width="96"
+                                        height="96"
+                                        rx="14"
+                                        fill="var(--surface-4)"
+                                    />
                                     <rect
                                         x="36"
-                                        y="208"
+                                        y="156"
                                         width="120"
-                                        height="24"
-                                        rx="12"
-                                        fill="var(--color-brand)"
-                                        opacity="0.9"
+                                        height="13"
+                                        rx="6.5"
+                                        fill="var(--surface-5)"
                                     />
-                                </g>
-                            </svg>
+                                    <rect
+                                        x="56"
+                                        y="180"
+                                        width="80"
+                                        height="10"
+                                        rx="5"
+                                        fill="var(--surface-5)"
+                                        opacity="0.6"
+                                    />
+                                    <g class="front-only">
+                                        <rect
+                                            x="36"
+                                            y="208"
+                                            width="120"
+                                            height="24"
+                                            rx="12"
+                                            fill="var(--color-brand)"
+                                            opacity="0.9"
+                                        />
+                                    </g>
+                                </svg>
+                            </div>
                         </div>
+                        <!-- Keep the badge above the whole stack, including cards trading z-index. -->
+                        <svg
+                            :key="layout.front ?? 'none'"
+                            class="oobe-account-badge absolute left-[262px] top-[82px] z-10 size-[56px]"
+                            viewBox="262 82 56 56"
+                            fill="none"
+                        >
+                            <circle cx="290" cy="110" r="28" fill="var(--color-brand)" />
+                            <path
+                                d="M277 111 l9 9 l17 -19"
+                                stroke="var(--color-accent-contrast)"
+                                stroke-width="5"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            />
+                        </svg>
                     </div>
                 </foreignObject>
-
-                <!-- Keyed by the front account, so it pops again on the card that took its place. -->
-                <g :key="layout.front ?? 'none'" class="oobe-account-badge">
-                    <circle cx="290" cy="110" r="28" fill="var(--color-brand)" />
-                    <path
-                        d="M277 111 l9 9 l17 -19"
-                        stroke="var(--color-accent-contrast)"
-                        stroke-width="5"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                    />
-                </g>
             </g>
         </svg>
     </div>
@@ -330,7 +341,7 @@ const cards = computed(() => [
 }
 
 .oobe-account-badge {
-    transform-origin: 290px 110px;
+    transform-origin: center;
     animation: oobe-account-pop 700ms 300ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 

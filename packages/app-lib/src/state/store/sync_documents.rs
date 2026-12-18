@@ -562,6 +562,7 @@ pub(crate) async fn cleanup_history(
     .await
 }
 
+#[cfg(test)]
 const HISTORY_CLEANUP_RECEIPT: &str = "state/history-cleanup-v1.complete";
 const STARTUP_CLEANUP_BATCH: usize = 16;
 
@@ -573,18 +574,14 @@ pub(crate) async fn cleanup_history_at_startup(
     let persistence = handle.persistence();
     super::recovery_mode::ensure_path_writable(persistence.root())?;
     let root = sync_state::root(&persistence).await?;
-    let receipt = root.join(HISTORY_CLEANUP_RECEIPT);
     gc::require_path(&root, true).await?;
     gc::require_path(&root.join("state"), true).await?;
-    if gc::checked_path(&receipt, false).await?.is_some() {
-        return Ok(());
-    }
     authority(&persistence).await?;
 
     let mut report = gc::SyncCleanupReport::default();
+    let mut retention = None;
     if let Some(mut entries) = gc::open_journals(&root).await? {
         let mut batch = Vec::with_capacity(STARTUP_CLEANUP_BATCH);
-        let mut retention = None;
         loop {
             batch.clear();
             for _ in 0..STARTUP_CLEANUP_BATCH {
@@ -599,7 +596,7 @@ pub(crate) async fn cleanup_history_at_startup(
             cleanup_startup_batch(
                 handle,
                 &root,
-                &batch,
+                CleanupBatch::Journals(&batch),
                 &mut retention,
                 &mut report,
             )
@@ -607,16 +604,25 @@ pub(crate) async fn cleanup_history_at_startup(
             tokio::time::sleep(std::time::Duration::from_millis(10)).await;
         }
     }
-    if report.failed == 0 {
-        crate::state::persistence::document::write_blob(
-            &receipt,
-            b"complete\n".to_vec(),
+    if report.failed == 0
+        && let Some(mut entries) = gc::open_shared(&root).await?
+    {
+        while cleanup_startup_batch(
+            handle,
+            &root,
+            CleanupBatch::Shared(&mut entries),
+            &mut retention,
+            &mut report,
         )
-        .await?;
+        .await?
+        {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
     }
-    if report.removed > 0 || report.failed > 0 {
+    if report.removed > 0 || report.shared_removed > 0 || report.failed > 0 {
         tracing::info!(
             removed = report.removed,
+            shared_removed = report.shared_removed,
             bytes = report.removed_bytes,
             failed = report.failed,
             "Finished startup sync history scan"
@@ -625,13 +631,18 @@ pub(crate) async fn cleanup_history_at_startup(
     Ok(())
 }
 
+enum CleanupBatch<'a> {
+    Journals(&'a [String]),
+    Shared(&'a mut tokio::fs::ReadDir),
+}
+
 async fn cleanup_startup_batch(
     handle: &super::Handle,
     root: &Path,
-    tokens: &[String],
+    batch: CleanupBatch<'_>,
     retention: &mut Option<sync_state::gc::Retention>,
     report: &mut sync_state::gc::SyncCleanupReport,
-) -> crate::Result<()> {
+) -> crate::Result<bool> {
     let mut connection = handle.pool().acquire().await?;
     sync_state::gc::require_path(&root.join("state/transaction.lock"), false)
         .await?;
@@ -641,7 +652,15 @@ async fn cleanup_startup_batch(
     let token = decision(&mut connection).await?;
     drop(connection);
     sync_state::gc::refresh_retention(root, token, retention).await?;
-    let retention = retention.as_ref().expect("validated recovery roots");
+    let retention = retention.as_mut().expect("validated recovery roots");
+    let tokens = match batch {
+        CleanupBatch::Shared(entries) => {
+            return retention
+                .sweep_batch(root, entries, true, STARTUP_CLEANUP_BATCH, report)
+                .await;
+        }
+        CleanupBatch::Journals(tokens) => tokens,
+    };
     for token in tokens {
         if let Err(error) =
             retention.process_journal(root, token, true, report).await
@@ -650,7 +669,7 @@ async fn cleanup_startup_batch(
             tracing::warn!(%token, %error, "Could not reclaim sync history entry");
         }
     }
-    Ok(())
+    Ok(false)
 }
 
 async fn same_sync_directory(
@@ -699,7 +718,8 @@ mod tests {
     };
 
     #[tokio::test]
-    async fn startup_history_cleanup_resumes_and_records_completion() {
+    async fn startup_history_cleanup_resumes_and_reclaims_shared_shards_after_legacy_receipt()
+     {
         let root = tempfile::tempdir().unwrap();
         let pool = super::super::databases::open(root.path()).await.unwrap();
         let handle = super::super::Handle::new(pool.clone());
@@ -739,14 +759,23 @@ mod tests {
         cleanup_startup_batch(
             &handle,
             &shared,
-            &old[..1],
+            CleanupBatch::Journals(&old[..1]),
             &mut retention,
             &mut report,
         )
         .await
         .unwrap();
         assert_eq!(report.removed, 1);
-        assert!(!receipt.exists());
+        tokio::fs::write(&receipt, b"complete").await.unwrap();
+        let old_shard =
+            sync_state::journal::read_intent(&shared, &old[1], true)
+                .await
+                .unwrap()
+                .desired
+                .shards[0]
+                .file
+                .clone();
+        assert!(shared.join(&old_shard).exists());
         assert!(journal(&old[1]).exists());
 
         // A reserved core writer can wait for the file lock without blocking
@@ -760,7 +789,7 @@ mod tests {
         .expect("cleanup must not reserve the core writer")
         .unwrap();
         writer.rollback().await.unwrap();
-        assert!(receipt.is_file());
+        assert!(!shared.join(&old_shard).exists());
         assert!(old.iter().all(|token| !journal(token).exists()));
         assert!(retained.iter().all(|token| journal(token).is_file()));
         assert!(journal(&pending).is_file());
@@ -773,10 +802,9 @@ mod tests {
             pending
         );
         cleanup_history_at_startup(&handle).await.unwrap();
-        assert!(
-            journal(&retained[0]).is_file(),
-            "completed startup work must not scan again"
-        );
+        assert!(!journal(&retained[0]).exists());
+        assert!(journal(&retained[1]).is_file());
+        assert!(manifest::load(&shared).await.is_ok());
     }
 
     #[tokio::test]

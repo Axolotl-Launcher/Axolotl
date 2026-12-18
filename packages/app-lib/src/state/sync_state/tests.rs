@@ -325,6 +325,8 @@ async fn cleanup_dry_run_and_resume_keep_previous_and_replayable_decision() {
     .await
     .unwrap();
     assert_eq!(preview.candidates, 2);
+    assert!(preview.shared_candidates > 0);
+    assert_eq!(preview.shared_removed, 0);
     assert_eq!(preview.retained_for_recovery, 3);
     assert_eq!(preview.retained_recent_or_uncommitted, 1);
     assert!(old_file.exists());
@@ -354,6 +356,7 @@ async fn cleanup_dry_run_and_resume_keep_previous_and_replayable_decision() {
     .await
     .unwrap();
     assert_eq!(second.removed, 1);
+    assert_eq!(second.shared_removed, preview.shared_candidates);
     for token in &tokens[..2] {
         assert!(!journal_path(token).exists());
     }
@@ -406,6 +409,7 @@ async fn cleanup_retains_unknown_journal_and_stops_on_corrupt_recovery_root() {
     );
     assert_eq!(tokio::fs::read(previous).await.unwrap(), b"damaged");
     assert!(unknown.exists());
+    assert_eq!(report.shared_candidates, 0);
     assert!(
         root.join(format!("state/journals/{}.json", tokens[1]))
             .exists()

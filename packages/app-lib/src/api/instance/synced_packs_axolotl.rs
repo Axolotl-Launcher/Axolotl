@@ -290,20 +290,29 @@ async fn record_materialization(
     excluded: bool,
     materialized_path: Option<&str>,
 ) -> crate::Result<()> {
-    SyncedPackInstances::set(
-        &state.data,
-        &SyncedPackInstanceKey {
-            pack_id: pack_id.to_string(),
-            instance_id: instance_id.to_string(),
-        },
-        Some(&SyncedPackInstanceRecord {
-            excluded,
-            materialized_path: materialized_path.map(ToString::to_string),
-            modified_at: Utc::now().timestamp(),
-        }),
-    )
-    .await?;
-    Ok(())
+    let mut unit = atom(&state.data).await?;
+    let key = SyncedPackInstanceKey {
+        pack_id: pack_id.to_owned(),
+        instance_id: instance_id.to_owned(),
+    };
+    let current = SyncedPackInstances::atom_get(&mut unit, &key).await?;
+    // Reconciliation visits every link. Only update the timestamp on a real change.
+    if !current.as_ref().is_some_and(|record| {
+        record.excluded == excluded
+            && record.materialized_path.as_deref() == materialized_path
+    }) {
+        SyncedPackInstances::atom_set(
+            &mut unit,
+            &key,
+            Some(&SyncedPackInstanceRecord {
+                excluded,
+                materialized_path: materialized_path.map(ToString::to_string),
+                modified_at: Utc::now().timestamp(),
+            }),
+        )
+        .await?;
+    }
+    unit.commit().await
 }
 
 fn row_item(row: &PackRow) -> crate::Result<ContentItem> {

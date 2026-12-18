@@ -134,7 +134,7 @@ pub(crate) async fn replay(root: &Path, token: &str) -> crate::Result<()> {
     manifest::publish(root, intent.desired, intent.expected).await
 }
 
-pub(super) async fn read_intent(
+pub(crate) async fn read_intent(
     root: &Path,
     token: &str,
     strict: bool,

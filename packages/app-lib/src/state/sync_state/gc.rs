@@ -25,6 +25,8 @@ pub struct SyncCleanupReport {
     pub candidate_files: usize,
     pub candidate_bytes: u64,
     pub removed: usize,
+    pub shared_candidates: usize,
+    pub shared_removed: usize,
     pub removed_files: usize,
     pub removed_bytes: u64,
     pub limit_reached: bool,
@@ -235,6 +237,7 @@ pub(crate) struct Retention {
     heads: RecoveryHeads,
     oldest: u64,
     tokens: HashSet<String>,
+    shared: HashSet<String>,
 }
 
 /// Called under the sync transaction lock. Reuse validation of immutable
@@ -266,10 +269,17 @@ pub(crate) async fn refresh_retention(
     }) {
         return Err(invalid("Current and previous sync heads disagree"));
     }
+    // Publication may advance between batches. Protect the union of the
+    // recovery heads and uncommitted intents observed throughout the scan.
+    let mut shared = cached
+        .as_ref()
+        .map(|r| r.shared.clone())
+        .unwrap_or_default();
     let mut tokens = HashSet::new();
     let mut oldest = current.revision;
     for head in std::iter::once(current).chain(previous.as_ref()) {
         validate_root(root, head).await?;
+        shared.extend(head.shards.iter().map(|s| s.sha256.clone()));
         oldest = oldest.min(head.revision);
         tokens.insert(head.transaction.clone());
         if checked_path(&journal_path(root, &head.transaction), false)
@@ -295,12 +305,14 @@ pub(crate) async fn refresh_retention(
             ));
         }
         validate_root(root, &intent.desired).await?;
+        shared.extend(intent.desired.shards.iter().map(|s| s.sha256.clone()));
         tokens.insert(token.to_owned());
     }
     *cached = Some(Retention {
         heads,
         oldest,
         tokens,
+        shared,
     });
     Ok(())
 }
@@ -439,10 +451,89 @@ pub(crate) async fn next_journal(
     Ok(None)
 }
 
+pub(crate) async fn open_shared(
+    root: &Path,
+) -> crate::Result<Option<fs::ReadDir>> {
+    let dir = root.join(manifest::SHARED_SHARDS);
+    if checked_path(&root.join("state/generations"), true)
+        .await?
+        .is_some()
+        && checked_path(&dir, true).await?.is_some()
+    {
+        return Ok(Some(fs::read_dir(dir).await?));
+    }
+    Ok(None)
+}
+
 impl Retention {
+    /// A partial journal inventory cannot establish that a shard is unused.
+    /// Only call under the sync lock after a successful journal pass.
+    pub(crate) async fn sweep_batch(
+        &self,
+        root: &Path,
+        entries: &mut fs::ReadDir,
+        apply: bool,
+        budget: usize,
+        report: &mut SyncCleanupReport,
+    ) -> crate::Result<bool> {
+        use sha2::{Digest, Sha256};
+        require_path(&root.join("state/generations"), true).await?;
+        let dir = root.join(manifest::SHARED_SHARDS);
+        require_path(&dir, true).await?;
+        for _ in 0..budget {
+            let Some(entry) = entries.next_entry().await? else {
+                return Ok(false);
+            };
+            let name = entry.file_name();
+            let Some(hash) = name
+                .to_str()
+                .and_then(|n| n.strip_suffix(".json"))
+                .filter(|h| is_sha256(h))
+            else {
+                continue;
+            };
+            if self.shared.contains(hash) {
+                continue;
+            }
+            let path = dir.join(&name);
+            let Some(size) = checked_path(&path, false).await? else {
+                continue;
+            };
+            if size > 1 << 20 {
+                continue;
+            }
+            let body = manifest::read_bounded(&path, 1 << 20).await?;
+            if format!("{:x}", Sha256::digest(&body)) != hash
+                || !matches!(
+                    serde_json::from_slice::<Value>(&body),
+                    Ok(Value::Object(_))
+                )
+            {
+                continue;
+            }
+            let lock = writer_lock(&path);
+            let sidecar = checked_path(&lock, false).await? == Some(0);
+            report.shared_candidates += 1;
+            report.candidate_files += 1 + usize::from(sidecar);
+            report.candidate_bytes += size;
+            if apply {
+                // Writers hold the transaction lock from prepare through publication.
+                if sidecar {
+                    fs::remove_file(lock).await?;
+                    report.removed_files += 1;
+                }
+                fs::remove_file(path).await?;
+                report.shared_removed += 1;
+                report.removed_files += 1;
+                report.removed_bytes += size;
+            }
+        }
+        Ok(true)
+    }
+
     /// Evaluate and optionally remove a journal while holding the sync lock.
     pub(crate) async fn process_journal(
-        &self,
+        &mut self,
         root: &Path,
         token: &str,
         apply: bool,
@@ -456,6 +547,9 @@ impl Retention {
         require_path(&journal_path(root, token), false).await?;
         let intent = journal::read_intent(root, token, true).await?;
         if intent.desired.revision >= self.oldest {
+            generation_paths(&intent.desired)?;
+            self.shared
+                .extend(intent.desired.shards.iter().map(|s| s.sha256.clone()));
             report.retained_recent_or_uncommitted += 1;
             return Ok(());
         }
@@ -486,7 +580,7 @@ pub(crate) async fn scan(
     let mut retention = None;
     refresh_retention(root, decision.map(str::to_owned), &mut retention)
         .await?;
-    let retention = retention.expect("validated recovery roots");
+    let mut retention = retention.expect("validated recovery roots");
     let Some(mut entries) = entries else {
         return Ok(report);
     };
@@ -504,6 +598,33 @@ pub(crate) async fn scan(
         if limit.is_some_and(|limit| report.candidates >= limit) {
             report.limit_reached = true;
             break;
+        }
+    }
+    if report.failed == 0
+        && !report.limit_reached
+        && let Some(mut entries) = open_shared(root).await?
+    {
+        loop {
+            let remaining = limit
+                .unwrap_or(usize::MAX)
+                .saturating_sub(report.candidates + report.shared_candidates);
+            if remaining == 0 {
+                report.limit_reached = true;
+                break;
+            }
+            if !retention
+                .sweep_batch(
+                    root,
+                    &mut entries,
+                    apply,
+                    remaining.min(BATCH),
+                    &mut report,
+                )
+                .await?
+            {
+                break;
+            }
+            progress(&report);
         }
     }
     Ok(report)

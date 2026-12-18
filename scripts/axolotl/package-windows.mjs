@@ -129,6 +129,11 @@ fs.copyFileSync(
     path.join(root, 'third-party/licenses/Hongshi-2.1-MIT.txt'),
     path.join(notices, 'Hongshi-2.1-MIT.txt'),
 )
+const portableArchive = path.join(
+    destination,
+    `Axolotl_Launcher_${version()}_${architecture}_portable.zip`,
+)
+fs.rmSync(portableArchive, { force: true })
 run(
     'powershell.exe',
     [
@@ -136,8 +141,15 @@ run(
         '-NonInteractive',
         '-Command',
         `$ErrorActionPreference = 'Stop'
-        Compress-Archive -LiteralPath $env:AXOLOTL_PORTABLE_SOURCE -DestinationPath $env:AXOLOTL_PORTABLE_ZIP -Force
+        # Force forward slashes in ZIP paths for compatibility with portable updaters.
+        [AppContext]::SetSwitch('Switch.System.IO.Compression.ZipFile.UseBackslash', $false)
         Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [IO.Compression.ZipFile]::CreateFromDirectory(
+            $env:AXOLOTL_PORTABLE_SOURCE,
+            $env:AXOLOTL_PORTABLE_ZIP,
+            [IO.Compression.CompressionLevel]::Optimal,
+            $true
+        )
         $archive = [IO.Compression.ZipFile]::OpenRead($env:AXOLOTL_PORTABLE_ZIP)
         try {
             foreach ($entry in $archive.Entries) {
@@ -154,20 +166,13 @@ run(
         env: {
             ...process.env,
             AXOLOTL_PORTABLE_SOURCE: portable,
-            AXOLOTL_PORTABLE_ZIP: path.join(
-                destination,
-                `Axolotl_Launcher_${version()}_${architecture}_portable.zip`,
-            ),
+            AXOLOTL_PORTABLE_ZIP: portableArchive,
         },
     },
 )
 if (profile === 'release') {
-    const archive = path.join(
-        destination,
-        `Axolotl_Launcher_${version()}_${architecture}_portable.zip`,
-    )
-    run('pnpm', ['tauri', 'signer', 'sign', archive], { cwd: app })
-    requireFile(`${archive}.sig`)
+    run('pnpm', ['tauri', 'signer', 'sign', portableArchive], { cwd: app })
+    requireFile(`${portableArchive}.sig`)
 }
 for (const file of files(destination).filter((file) => path.dirname(file) === destination))
     console.log(file)

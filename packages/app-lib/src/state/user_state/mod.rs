@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! Independent user choices. Native files remain the authority for file facts.
+pub(crate) mod content_baselines;
 pub(crate) mod favorites;
 pub(crate) mod joins;
 pub(crate) mod shared_logs;
@@ -116,5 +117,8 @@ pub(crate) async fn forget_instance(persistence: &Persistence, instance: &str) {
             });
             Ok(())
         }).await { tracing::warn!(%error, "Instance user-state cleanup deferred; records retained"); }
+    }
+    if let Err(error) = content_baselines::forget(persistence, instance).await {
+        tracing::warn!(%error, "Instance content baseline cleanup deferred; records retained");
     }
 }

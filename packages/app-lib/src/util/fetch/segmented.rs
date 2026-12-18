@@ -69,7 +69,9 @@ use crate::util::download::constants::{
 use crate::util::download::integrity::{
     compute_file_integrity, validate_file_content, verify_computed_integrity,
 };
-use crate::util::download::native_request::send_path_request_with_clients;
+use crate::util::download::native_request::{
+    is_forgecdn_edge, send_path_request_with_clients,
+};
 use crate::util::download::range_journal::{Checkpoint, RangeJournal};
 use crate::util::download::route_health::ROUTE_HEALTH;
 use crate::util::download_manager::DownloadSpeedTracker;
@@ -1069,7 +1071,9 @@ pub(crate) async fn try_segmented_download(
     }
     let speed = DownloadSpeedTracker::default();
     let validator = Mutex::new(None);
-    let redirect_target = AsyncMutex::new(None);
+    let redirect_target = (route.source == DownloadRouteSource::Mcim
+        || Url::parse(&route.url).is_ok_and(|url| is_forgecdn_edge(&url)))
+    .then(|| AsyncMutex::new(None));
     let hedge_count = AtomicUsize::new(0);
     let hedge_active = AtomicBool::new(false);
     let mut downloads = futures::stream::FuturesUnordered::new();
@@ -1103,8 +1107,7 @@ pub(crate) async fn try_segmented_download(
             progress_tx.clone(),
             &speed,
             &validator,
-            (route.source == DownloadRouteSource::Mcim)
-                .then_some(&redirect_target),
+            redirect_target.as_ref(),
             semaphore,
             &hedge_count,
             &hedge_active,
@@ -1334,7 +1337,7 @@ pub(crate) async fn try_segmented_download(
                         route, range, size, request.header.as_ref(), None,
                         part_path, &output, permit, system_client, direct_client,
                         progress_tx.clone(), &speed, &validator,
-                        (route.source == DownloadRouteSource::Mcim).then_some(&redirect_target),
+                        redirect_target.as_ref(),
                         semaphore, &hedge_count, &hedge_active, request,
                     ));
                 }
@@ -1504,8 +1507,7 @@ pub(crate) async fn try_segmented_download(
                         progress_tx.clone(),
                         &speed,
                         &validator,
-                        (route.source == DownloadRouteSource::Mcim)
-                            .then_some(&redirect_target),
+                        redirect_target.as_ref(),
                         semaphore,
                         &hedge_count,
                         &hedge_active,

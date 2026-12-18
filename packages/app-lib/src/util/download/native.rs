@@ -32,6 +32,7 @@ pub(crate) struct NativeH2Policy {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum NativeH2IneligibleReason {
     RetiredSource,
+    RedirectOnly,
     Http1Fallback,
 }
 
@@ -39,6 +40,9 @@ impl NativeH2IneligibleReason {
     pub(crate) const fn as_str(self) -> &'static str {
         match self {
             Self::RetiredSource => NATIVE_DOWNLOAD_SOURCE_HAS_BEEN_RETIRED,
+            Self::RedirectOnly => {
+                "file host must be resolved before requesting ranges"
+            }
             Self::Http1Fallback => {
                 NATIVE_AUTHORITY_IS_TEMPORARILY_USING_HTTP_1_1
             }
@@ -49,10 +53,14 @@ impl NativeH2IneligibleReason {
 pub(crate) fn h2_ineligible_reason(
     route: &DownloadRoute,
 ) -> Option<NativeH2IneligibleReason> {
-    if url::Url::parse(&route.url)
-        .is_ok_and(|url| super::retired_sources::is_retired(&url))
-    {
-        return Some(NativeH2IneligibleReason::RetiredSource);
+    if let Ok(url) = url::Url::parse(&route.url) {
+        if super::retired_sources::is_retired(&url) {
+            return Some(NativeH2IneligibleReason::RetiredSource);
+        }
+        // The raw H2 probe and range streams do not follow redirects.
+        if super::native_request::is_forgecdn_edge(&url) {
+            return Some(NativeH2IneligibleReason::RedirectOnly);
+        }
     }
     let authority = crate::util::fetch::url_authority(&route.url)?;
     if crate::util::fetch::authority_uses_http1_fallback_for(
@@ -210,6 +218,24 @@ mod tests {
             supports_range: true,
             proxy,
         }
+    }
+
+    #[tokio::test]
+    async fn forgecdn_edge_uses_redirect_aware_transport_even_for_an_unknown_size()
+     {
+        let mut route = route(ProxyPolicy::System);
+        route.url = "https://edge.forgecdn.net/files/1/2/mod.jar".into();
+        assert_eq!(
+            h2_ineligible_reason(&route),
+            Some(NativeH2IneligibleReason::RedirectOnly)
+        );
+        assert!(h2_policy(&route, None).await.is_none());
+        assert!(explicit_h2_policy(&route).is_none());
+        route.url = "https://mediafilez.forgecdn.net/files/1/2/mod.jar".into();
+        assert_ne!(
+            h2_ineligible_reason(&route),
+            Some(NativeH2IneligibleReason::RedirectOnly)
+        );
     }
 
     #[tokio::test]

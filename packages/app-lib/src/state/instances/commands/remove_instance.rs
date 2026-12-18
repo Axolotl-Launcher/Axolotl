@@ -993,6 +993,33 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn confirmed_removal_handles_missing_portable_history_parent() {
+        let (_temp, state) = state_with_one_instance().await;
+        let profile = state.directories.instances_dir().join("example");
+        sqlx::query("INSERT INTO operation_publications(kind,id,instance_id,revision,object_path,sha256) VALUES('install_jobs','missing','instance',1,'profiles:example/.axolotl/operations/test.json','unavailable')")
+            .execute(&state.pool).await.unwrap();
+        assert!(
+            remove_instance_files_and_state("instance", &state, false)
+                .await
+                .is_err()
+        );
+        std::fs::remove_dir_all(profile).unwrap();
+        let confirmation = preview_instance_removal("instance", &state)
+            .await
+            .unwrap()
+            .unwrap();
+        remove_confirmed_instance("instance", &state, Some(&confirmation))
+            .await
+            .unwrap();
+        assert!(
+            instance_rows::get_instance_by_id("instance", &state.pool)
+                .await
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    #[tokio::test]
     async fn invalid_storage_is_not_treated_as_a_missing_profile() {
         let temp = tempfile::tempdir().unwrap();
         let storage = temp.path().join("not-a-directory");

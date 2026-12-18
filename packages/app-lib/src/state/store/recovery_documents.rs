@@ -831,6 +831,16 @@ pub(crate) async fn ensure_instance_supported(
     ensure_removal_supported(pool, instance_id, false).await
 }
 
+// Portable parent resolution attaches the path to the underlying OS error.
+fn missing_record(error: &crate::Error) -> bool {
+    let kind = match error.raw.as_ref() {
+        crate::ErrorKind::StdIOError(error) => error.kind(),
+        crate::ErrorKind::IOError(error) => error.kind(),
+        _ => return false,
+    };
+    kind == std::io::ErrorKind::NotFound
+}
+
 pub(crate) async fn ensure_removal_supported(
     pool: &sqlx::SqlitePool,
     instance_id: &str,
@@ -855,7 +865,7 @@ pub(crate) async fn ensure_removal_supported(
                             | "resource_entry_graphs"
                             | "resource_operation_plans"
                     )
-                    && matches!(error.raw.as_ref(), crate::ErrorKind::StdIOError(error) if error.kind() == std::io::ErrorKind::NotFound) =>
+                    && missing_record(&error) =>
             {
                 continue;
             }
@@ -2903,7 +2913,7 @@ pub(crate) async fn review_unavailable_history(
         let Err(error) = record.decode::<Value>().await else {
             continue;
         };
-        let missing = if matches!(error.raw.as_ref(), crate::ErrorKind::StdIOError(error) if error.kind() == std::io::ErrorKind::NotFound)
+        let missing = if missing_record(&error)
             && let Some(path) = record.resolved_path.as_ref()
         {
             matches!(tokio::fs::symlink_metadata(path).await, Err(error) if error.kind() == std::io::ErrorKind::NotFound)

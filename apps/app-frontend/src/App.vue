@@ -214,6 +214,7 @@ import { start_join_server, start_join_singleplayer_world } from '@/helpers/worl
 import { applyLocalePreference, setFollowSystemLocale } from '@/i18n.config'
 import {
     appUpdateState,
+    captureAppUpdateChannel,
     downloadAvailableAppUpdate,
     getNextAppUpdatePopupTime,
     installAvailableAppUpdate,
@@ -645,6 +646,7 @@ const {
 let delayedUpdatePopupTimeout: ReturnType<typeof setTimeout> | null = null
 
 async function checkUpdates() {
+    const isCurrent = captureAppUpdateChannel()
     if (!(await areUpdatesEnabled())) {
         console.log('Skipping update check as updates are disabled in this build or environment')
         updatesEnabled.value = false
@@ -653,13 +655,14 @@ async function checkUpdates() {
     }
 
     updatesEnabled.value = true
-    updatesPaused.value = (await getUpdatePreferences()).updatesPaused
-    if (updatesPaused.value) {
+    const preferences = await getUpdatePreferences()
+    if (isCurrent()) updatesPaused.value = preferences.updatesPaused
+    if (!isCurrent() || updatesPaused.value) {
         setTimeout(checkUpdates, 5 * 60 * 1000)
         return
     }
     if (!offline.value) {
-        await performUpdateCheck().catch((error) => {
+        await performUpdateCheck(isCurrent).catch((error) => {
             console.warn('Failed to check for launcher updates', error)
         })
     }
@@ -2873,9 +2876,10 @@ function showDelayedUpdatePopup() {
 
 let lastUpdateChannel = 'release'
 
-async function performUpdateCheck() {
+async function performUpdateCheck(isCurrent: () => boolean) {
     const channel = await getUpdateChannel()
     const preferences = await getUpdatePreferences()
+    if (!isCurrent()) return 'disabled'
     updatesPaused.value = preferences.updatesPaused
     if (updatesPaused.value) return 'paused'
     if (channel !== lastUpdateChannel) {
@@ -2888,6 +2892,8 @@ async function performUpdateCheck() {
     }
 
     const update = await checkAppUpdate(channel)
+    if (!isCurrent()) return 'disabled'
+    if (downloading.value || finishedDownloading.value || restarting.value) return 'available'
     if (!update) {
         console.log('No update available')
         return 'up-to-date'
@@ -2933,7 +2939,9 @@ async function performUpdateCheck() {
         return 'available'
     }
 
-    metered.value = await isNetworkMetered()
+    const isMetered = await isNetworkMetered()
+    if (!isCurrent() || availableUpdate.value?.rid !== update.rid) return 'disabled'
+    metered.value = isMetered
 
     if (!metered.value) {
         console.log('Starting download of update')
@@ -2945,25 +2953,31 @@ async function performUpdateCheck() {
     }
 
     getUpdateSize(update.rid)
-        .then((size) => (updateSize.value = size))
+        .then((size) => {
+            if (isCurrent() && availableUpdate.value?.rid === update.rid) updateSize.value = size
+        })
         .catch((error) => console.warn('Failed to fetch update size', error))
     return 'available'
 }
 
 async function manualUpdateCheck() {
+    const isCurrent = captureAppUpdateChannel()
+    if (!isCurrent()) return 'disabled'
     if (!(await areUpdatesEnabled())) {
         updatesEnabled.value = false
         return 'disabled'
     }
 
     updatesEnabled.value = true
-    updatesPaused.value = (await getUpdatePreferences()).updatesPaused
+    const preferences = await getUpdatePreferences()
+    if (!isCurrent()) return 'disabled'
+    updatesPaused.value = preferences.updatesPaused
     if (updatesPaused.value) return 'paused'
     if (offline.value) {
         return 'offline'
     }
 
-    return await performUpdateCheck()
+    return await performUpdateCheck(isCurrent)
 }
 
 async function downloadAvailableUpdate() {

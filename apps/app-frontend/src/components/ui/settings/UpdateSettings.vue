@@ -13,9 +13,10 @@ import {
 } from '@modrinth/ui'
 import { getVersion } from '@tauri-apps/api/app'
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http'
-import { inject, nextTick, ref, watch } from 'vue'
+import { inject, ref } from 'vue'
 
 import UpdateAnnouncementHistory from '@/components/ui/announcement/UpdateAnnouncementHistory.vue'
+import AppUpdateButton from '@/components/ui/app-update-button/index.vue'
 import {
     getUpdateChannel,
     getUpdatePreferences,
@@ -23,8 +24,14 @@ import {
     setUpdatePreferences,
     type UpdateChannel,
 } from '@/helpers/settings.ts'
-import { isDev, restartApp } from '@/helpers/utils.js'
-import { type AppUpdateCheckResult, checkForAppUpdate } from '@/providers/app-update.ts'
+import { isDev, removeEnqueuedUpdate, restartApp } from '@/helpers/utils.js'
+import {
+    type AppUpdateCheckResult,
+    appUpdateState,
+    captureAppUpdateChannel,
+    changeAppUpdateChannel,
+    checkForAppUpdate,
+} from '@/providers/app-update.ts'
 
 import SettingsRow from './SettingsRow.vue'
 import SettingsSection from './SettingsSection.vue'
@@ -41,7 +48,7 @@ const latestChannelVersions = ref<Partial<Record<UpdateChannel, string>>>({})
 const latestChannelVersionsLoaded = ref(false)
 const previewUpdateAnnouncement = inject<(version: string) => void>('previewUpdateAnnouncement')
 const restartModal = ref<InstanceType<typeof NewModal>>()
-let restoringChannelSelection = false
+const { changingChannel, channelLocked } = appUpdateState
 
 const messages = defineMessages({
     title: {
@@ -213,27 +220,20 @@ const resultMessages: Record<AppUpdateCheckResult | 'failed', keyof typeof messa
     paused: 'paused',
 }
 
-watch(selectedChannel, async (channel, previousChannel) => {
-    if (restoringChannelSelection) return
+async function selectChannel(channel: UpdateChannel) {
+    if (channelLocked.value || channel === selectedChannel.value) return
 
-    if (channel === 'beta') updatePreferences.value.immediateUpdateFetch = true
-    if (!(await applyChannel(channel))) {
-        restoringChannelSelection = true
-        selectedChannel.value = previousChannel
-        await nextTick()
-        restoringChannelSelection = false
-    }
+    const previousChannel = selectedChannel.value
+    selectedChannel.value = channel
     checkResult.value = null
-})
-
-async function applyChannel(channel: UpdateChannel) {
+    checking.value = false
     try {
-        await setUpdateChannel(channel)
+        await changeAppUpdateChannel(() => setUpdateChannel(channel), removeEnqueuedUpdate)
+        if (channel === 'beta') updatePreferences.value.immediateUpdateFetch = true
         restartModal.value?.show()
-        return true
     } catch (error) {
+        selectedChannel.value = previousChannel
         handleError(error)
-        return false
     }
 }
 
@@ -255,16 +255,20 @@ async function saveUpdatePreferences() {
 }
 
 async function checkForUpdates() {
+    if (checking.value || changingChannel.value) return
+    const isCurrent = captureAppUpdateChannel()
     checking.value = true
     checkResult.value = null
 
     try {
-        checkResult.value = await checkForAppUpdate()
+        const result = await checkForAppUpdate()
+        if (isCurrent()) checkResult.value = result
     } catch (error) {
+        if (!isCurrent()) return
         checkResult.value = 'failed'
         handleError(error)
     } finally {
-        checking.value = false
+        if (isCurrent()) checking.value = false
     }
 }
 </script>
@@ -290,7 +294,8 @@ async function checkForUpdates() {
                         :class="{ 'update-channel-card-selected': selectedChannel === 'release' }"
                         role="radio"
                         :aria-checked="selectedChannel === 'release'"
-                        @click="selectedChannel = 'release'"
+                        :disabled="channelLocked"
+                        @click="selectChannel('release')"
                     >
                         <span class="update-channel-card-title">{{
                             formatMessage(messages.release)
@@ -317,7 +322,8 @@ async function checkForUpdates() {
                         :class="{ 'update-channel-card-selected': selectedChannel === 'beta' }"
                         role="radio"
                         :aria-checked="selectedChannel === 'beta'"
-                        @click="selectedChannel = 'beta'"
+                        :disabled="channelLocked"
+                        @click="selectChannel('beta')"
                     >
                         <span class="update-channel-card-title">{{
                             formatMessage(messages.beta)
@@ -384,16 +390,20 @@ async function checkForUpdates() {
                         {{ formatMessage(messages.security) }}
                     </p>
                 </div>
-                <div class="flex flex-wrap gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                     <Button
                         type="colored"
                         color="brand"
-                        :disabled="checking"
+                        :disabled="checking || changingChannel"
                         @click="checkForUpdates"
                     >
                         <RefreshCwIcon :class="{ 'animate-spin': checking }" />
                         {{ formatMessage(checking ? messages.checking : messages.check) }}
                     </Button>
+                    <AppUpdateButton
+                        v-if="checkResult === 'available' && !updatePreferences.updatesPaused"
+                        in-settings
+                    />
                     <Button
                         v-if="isDevEnvironment && previewUpdateAnnouncement"
                         type="outlined"

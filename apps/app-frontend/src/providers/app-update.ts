@@ -53,6 +53,38 @@ const availableUpdate = ref<AppUpdate | null>(null)
 const updateSize = ref<number | null>(null)
 const updatesEnabled = ref(true)
 const updatesPaused = ref(false)
+const changingChannel = ref(false)
+const channelLocked = computed(() => changingChannel.value || downloading.value || restarting.value)
+let channelGeneration = 0
+
+// Comparing names alone cannot detect switching away and back during an async check.
+export function captureAppUpdateChannel() {
+    const generation = channelGeneration
+    const active = !changingChannel.value
+    return () => active && generation === channelGeneration
+}
+
+export async function changeAppUpdateChannel(
+    save: () => Promise<void>,
+    discard: () => Promise<void>,
+) {
+    if (channelLocked.value) return
+    changingChannel.value = true
+    channelGeneration++
+    try {
+        // Native enqueue owns one slot. Do not change channels until it is empty.
+        if (finishedDownloading.value) {
+            await discard()
+            finishedDownloading.value = false
+        }
+        availableUpdate.value = null
+        updateSize.value = null
+        progress.value = 0
+        await save()
+    } finally {
+        changingChannel.value = false
+    }
+}
 
 let actions: AppUpdateActions = {}
 
@@ -61,6 +93,8 @@ function getCurrentAppUpdatePromptStage(): AppUpdatePromptStage {
 }
 
 export const appUpdateState = {
+    changingChannel,
+    channelLocked,
     progress,
     metered,
     finishedDownloading,
@@ -76,6 +110,7 @@ export const appUpdateState = {
     isVisible: computed(
         () =>
             !!availableUpdate.value &&
+            !changingChannel.value &&
             !restarting.value &&
             updatesEnabled.value &&
             !updatesPaused.value,
@@ -188,12 +223,14 @@ export async function checkForAppUpdate(): Promise<AppUpdateCheckResult> {
 }
 
 export async function downloadAvailableAppUpdate(): Promise<void> {
+    if (channelLocked.value || !availableUpdate.value) return
     recordAppUpdateUserAction(undefined, 'available')
     await actions.download?.()
     recordEvent('app_update', { source: 'download' })
 }
 
 export async function installAvailableAppUpdate(): Promise<void> {
+    if (channelLocked.value || !finishedDownloading.value || !availableUpdate.value) return
     recordAppUpdateUserAction(undefined, 'downloaded')
     await actions.install?.()
     recordEvent('app_update', { source: 'install' })

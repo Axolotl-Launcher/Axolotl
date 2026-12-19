@@ -32,7 +32,7 @@
 
 <script setup lang="ts">
 import { DownloadIcon, RefreshCwIcon } from '@modrinth/assets'
-import { Button, defineMessages, useVIntl } from '@modrinth/ui'
+import { Button, commonMessages, defineMessages, useVIntl } from '@modrinth/ui'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import {
@@ -41,6 +41,7 @@ import {
     installAvailableAppUpdate,
 } from '@/providers/app-update'
 
+const props = defineProps<{ inSettings?: boolean }>()
 const { formatMessage } = useVIntl()
 
 const messages = defineMessages({
@@ -81,18 +82,19 @@ const isUpdateDownloading = computed(
 const showUpdatePill = computed(
     () =>
         isUpdateVisible.value &&
-        (isUpdateDownloading.value ||
+        (props.inSettings ||
+            isUpdateDownloading.value ||
             finishedDownloading.value ||
             metered.value ||
             manualInstall.value),
 )
-const animateReadyPill = ref(false)
+const animateReadyPill = ref(finishedDownloading.value)
 const updateLabel = computed(() => {
     if (finishedDownloading.value) {
         return formatMessage(messages.reloadToUpdate)
     }
 
-    return formatMessage(messages.update)
+    return formatMessage(props.inSettings ? commonMessages.downloadButton : messages.update)
 })
 let readyPillAnimationFrame: number | null = null
 watch([showUpdatePill, finishedDownloading], async ([show, ready], [wasShown, wasReady]) => {

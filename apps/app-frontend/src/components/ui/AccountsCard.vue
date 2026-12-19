@@ -3,6 +3,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 
 <template>
+    <span class="sr-only" role="status">{{
+        copiedAccountId !== null ? formatMessage(messages.copiedUuid) : ''
+    }}</span>
     <div
         v-if="offline"
         class="flex flex-col gap-1 bg-highlight-orange border border-solid border-orange rounded-xl p-3 mt-2"
@@ -184,7 +187,11 @@
                                 class="button-base border-0 bg-transparent p-1.5 cursor-pointer text-[var(--color-text-tertiary)] hover:text-brand"
                                 @click="copyAccountUuid(account)"
                             >
-                                <CopyIcon />
+                                <CheckIcon
+                                    v-if="copiedAccountId === minecraftAccountId(account)"
+                                    class="text-green"
+                                />
+                                <CopyIcon v-else />
                             </button>
                             <button
                                 v-tooltip="formatMessage(messages.removeAccount)"
@@ -420,6 +427,7 @@
 
 <script setup lang="ts">
 import {
+    CheckIcon,
     CopyIcon,
     LogInIcon,
     PlusIcon,
@@ -445,6 +453,7 @@ import {
 } from '@modrinth/ui'
 import { useQueryClient } from '@tanstack/vue-query'
 import { listen } from '@tauri-apps/api/event'
+import { refAutoReset } from '@vueuse/core'
 import type { Ref } from 'vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -1419,11 +1428,19 @@ async function logout(account: MinecraftCredential) {
     trackEvent('AccountLogOut')
 }
 
+const copiedAccountId = refAutoReset<string | null>(null, 2500)
+let uuidCopyGeneration = 0
+
 async function copyAccountUuid(account: MinecraftCredential) {
+    const generation = ++uuidCopyGeneration
+    copiedAccountId.value = null
     try {
         await navigator.clipboard.writeText(account.profile.id)
+        if (generation === uuidCopyGeneration) {
+            copiedAccountId.value = minecraftAccountId(account)
+        }
     } catch (error) {
-        handleError(error as Error)
+        if (generation === uuidCopyGeneration) handleError(error as Error)
     }
 }
 
@@ -1605,6 +1622,10 @@ const messages = defineMessages({
     createOfflineAccount: {
         id: 'minecraft-account.offline-modal.create',
         defaultMessage: 'Create account',
+    },
+    copiedUuid: {
+        id: 'minecraft-account.copied-uuid',
+        defaultMessage: 'UUID copied',
     },
     copyUuid: {
         id: 'minecraft-account.copy-uuid',

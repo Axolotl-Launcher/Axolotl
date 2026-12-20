@@ -1,12 +1,12 @@
 name: Axolotl SignPath test signing
 
 on:
-  workflow_dispatch:
   push:
     branches:
       - signpath-test
     paths:
       - .github/workflows/axolotl-signpath-test.yml
+  workflow_dispatch:
 
 permissions:
   actions: read

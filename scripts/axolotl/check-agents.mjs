@@ -49,6 +49,7 @@ const trackedGuidance = files.filter((file) => {
     const path = relative(root, file).replaceAll('\\', '/')
     return (
         path === 'AGENTS.md' ||
+        path === 'DECLAUDE.md' ||
         /(^|\/)AGENTS\.md$/.test(path) ||
         path === 'REVIEW.md' ||
         path === 'CONTRIBUTING.md' ||

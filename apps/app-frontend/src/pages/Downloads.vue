@@ -223,7 +223,7 @@
                             color="brand"
                             size="2xs"
                             :disabled="
-                                busy.has(job.job_id) || !optionalFilesByJob.has(job.job_id)
+                                busy.has(job.job_id) || optionalFilesState(job)?.status !== 'ready'
                             "
                             @click="confirmOptionalSelection(job)"
                             ><DownloadIcon />{{ formatMessage(messages.confirmOptionalSelection) }}
@@ -354,17 +354,37 @@
                 <div v-if="job.status === 'waiting_for_user'" class="px-4 pb-4">
                     <Admonition
                         v-if="isOptionalSelection(job)"
-                        type="info"
+                        :type="optionalFilesState(job)?.status === 'failed' ? 'warning' : 'info'"
                         :header="formatMessage(messages.optionalContentHeader)"
                     >
-                        {{
-                            formatMessage(messages.optionalContent, {
-                                count:
-                                    job.pause_reason?.type === 'optional_content_selection'
-                                        ? job.pause_reason.optional_files
-                                        : 0,
-                            })
-                        }}
+                        <div role="status">
+                            <template v-if="optionalFilesState(job)?.status === 'ready'">
+                                {{
+                                    formatMessage(messages.optionalContent, {
+                                        count:
+                                            job.pause_reason?.type === 'optional_content_selection'
+                                                ? job.pause_reason.optional_files
+                                                : 0,
+                                    })
+                                }}
+                            </template>
+                            <template v-else-if="optionalFilesState(job)?.status === 'failed'">
+                                {{ formatMessage(messages.optionalFilesLoadFailed) }}
+                            </template>
+                            <template v-else>
+                                {{ formatMessage(commonMessages.loadingLabel) }}
+                            </template>
+                        </div>
+                        <Button
+                            v-if="optionalFilesState(job)?.status === 'failed'"
+                            class="mt-2"
+                            type="outlined"
+                            size="2xs"
+                            :disabled="busy.has(job.job_id)"
+                            @click="ensureOptionalFiles(job, true)"
+                        >
+                            <RefreshCwIcon />{{ formatMessage(messages.retry) }}
+                        </Button>
                     </Admonition>
                     <Admonition
                         v-else
@@ -609,7 +629,7 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { convertFileSrc } from '@tauri-apps/api/core'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, shallowReactive, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { exportMessages } from '@/components/ui/export/messages'
@@ -647,6 +667,7 @@ import {
     stopDownloadFocusAutoFollow,
 } from './download-focus'
 import { isSuccessfulUpgradeJob, upgradeResultLocation } from './instance/upgrade/result'
+import { loadOptionalFiles, type OptionalFilesState } from './optional-files-loader'
 
 type DownloadItem = InstallJobSnapshot['items'][number]
 
@@ -780,10 +801,13 @@ const messages = defineMessages({
         id: 'app.downloads.confirm-optional-selection',
         defaultMessage: 'Install selected files',
     },
+    optionalFilesLoadFailed: {
+        id: 'app.downloads.optional-files-load-failed',
+        defaultMessage: 'Could not load optional files.',
+    },
     optionalFilesWaiting: {
         id: 'app.downloads.optional-files-waiting',
-        defaultMessage:
-            '{count, plural, one {# optional file} other {# optional files}} to review',
+        defaultMessage: '{count, plural, one {# optional file} other {# optional files}} to review',
     },
     missingRequiredContent: {
         id: 'app.downloads.missing-required-content',
@@ -1198,7 +1222,9 @@ function canSkipMissingContent(job: InstallJobSnapshot) {
     )
 }
 
-const optionalFilesByJob = ref(new Map<string, OptionalModpackFileView[]>())
+const optionalFilesByJob = shallowReactive(
+    new Map<string, OptionalFilesState<OptionalModpackFileView>>(),
+)
 const optionalSkipByJob = ref(new Map<string, Set<string>>())
 
 function isOptionalSelection(job: InstallJobSnapshot) {
@@ -1207,35 +1233,28 @@ function isOptionalSelection(job: InstallJobSnapshot) {
     )
 }
 
-function optionalFilesFor(job: InstallJobSnapshot): OptionalModpackFileView[] {
-    return optionalFilesByJob.value.get(job.job_id) ?? []
+function optionalFilesState(job: InstallJobSnapshot) {
+    return optionalFilesByJob.get(job.job_id)
 }
 
-async function ensureOptionalFiles(job: InstallJobSnapshot) {
-    if (!isOptionalSelection(job) || optionalFilesByJob.value.has(job.job_id)) return
-    try {
-        const view = await install_job_optional_files(job.job_id)
-        const files = view.files
-        const nextFiles = new Map(optionalFilesByJob.value)
-        nextFiles.set(job.job_id, files)
-        optionalFilesByJob.value = nextFiles
-        const nextSkip = new Map(optionalSkipByJob.value)
-        if (!nextSkip.has(job.job_id)) {
-            nextSkip.set(
-                job.job_id,
-                new Set(
-                    files.filter((file) => !file.recommended).map((file) => file.itemId),
-                ),
-            )
-            optionalSkipByJob.value = nextSkip
-        }
-    } catch {
-        // The job may already be resolved; the next reconcile drops it from the list.
-    }
+function optionalFilesFor(job: InstallJobSnapshot): OptionalModpackFileView[] {
+    const state = optionalFilesState(job)
+    return state?.status === 'ready' ? state.files : []
+}
+
+async function ensureOptionalFiles(job: InstallJobSnapshot, retry = false) {
+    if (!isOptionalSelection(job)) return
+    await loadOptionalFiles(
+        optionalFilesByJob,
+        job.job_id,
+        async () => (await install_job_optional_files(job.job_id)).files,
+        retry,
+    )
 }
 
 function isOptionalFileChecked(job: InstallJobSnapshot, file: OptionalModpackFileView) {
-    return !optionalSkipByJob.value.get(job.job_id)?.has(file.itemId)
+    const skipped = optionalSkipByJob.value.get(job.job_id)
+    return skipped ? !skipped.has(file.itemId) : file.recommended
 }
 
 function toggleOptionalFile(
@@ -1244,7 +1263,7 @@ function toggleOptionalFile(
     checked: boolean,
 ) {
     const next = new Map(optionalSkipByJob.value)
-    const skipped = new Set(next.get(job.job_id) ?? [])
+    const skipped = new Set(next.get(job.job_id) ?? defaultOptionalSkips(job))
     if (checked) {
         skipped.delete(file.itemId)
     } else {
@@ -1254,23 +1273,30 @@ function toggleOptionalFile(
     optionalSkipByJob.value = next
 }
 
+function defaultOptionalSkips(job: InstallJobSnapshot) {
+    return optionalFilesFor(job)
+        .filter((file) => !file.recommended)
+        .map((file) => file.itemId)
+}
+
 async function confirmOptionalSelection(job: InstallJobSnapshot) {
-    const skippedPaths = [...(optionalSkipByJob.value.get(job.job_id) ?? [])]
-    await withBusy(job.job_id, async () => {
-        await manager.selectOptionalContent(job.job_id, skippedPaths)
-        const nextFiles = new Map(optionalFilesByJob.value)
-        nextFiles.delete(job.job_id)
-        optionalFilesByJob.value = nextFiles
-        const nextSkip = new Map(optionalSkipByJob.value)
-        nextSkip.delete(job.job_id)
-        optionalSkipByJob.value = nextSkip
-    })
+    if (!isOptionalSelection(job) || optionalFilesState(job)?.status !== 'ready') return
+    const skippedPaths = [...(optionalSkipByJob.value.get(job.job_id) ?? defaultOptionalSkips(job))]
+    await withBusy(job.job_id, () => manager.selectOptionalContent(job.job_id, skippedPaths))
 }
 
 watch(
     manager.jobs,
     (jobs) => {
-        for (const job of jobs) {
+        const waiting = jobs.filter(isOptionalSelection)
+        const waitingIds = new Set(waiting.map((job) => job.job_id))
+        for (const jobId of optionalFilesByJob.keys()) {
+            if (!waitingIds.has(jobId)) {
+                optionalFilesByJob.delete(jobId)
+                optionalSkipByJob.value.delete(jobId)
+            }
+        }
+        for (const job of waiting) {
             void ensureOptionalFiles(job)
         }
     },

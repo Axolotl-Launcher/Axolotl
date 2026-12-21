@@ -1703,6 +1703,9 @@
   "app.downloads.optional-content-header": {
     "message": "Choose optional files"
   },
+  "app.downloads.optional-files-load-failed": {
+    "message": "Could not load optional files."
+  },
   "app.downloads.phase.applying-content": {
     "message": "Applying content"
   },

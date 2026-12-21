@@ -1568,6 +1568,9 @@
   "app.downloads.optional-content-header": {
     "message": "选择可选文件"
   },
+  "app.downloads.optional-files-load-failed": {
+    "message": "无法加载可选文件。"
+  },
   "app.downloads.all-sources": {
     "message": "所有来源"
   },

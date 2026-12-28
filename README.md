@@ -37,6 +37,15 @@
   </p>
 </div>
 
+<div>
+  <img align="right" src="./.github/assets/axl2-sunrise.svg" width="44%" alt="" />
+  <h3>Axolotl Launcher 1.x is sunsetting</h3>
+  <p>我们正在重构 Axolotl Launcher，让 2.0 版更轻量、运行更快。1.x 版将进入维护冻结期。</p>
+  <p>
+    详情请见 <a href="https://github.com/Axolotl-Launcher/Project-Sundial">Axolotl-Launcher/Project-Sundial</a>。<br clear="right" />
+  </p>
+</div>
+
 <details open>
 <summary><strong>赞助与合作</strong></summary>
 

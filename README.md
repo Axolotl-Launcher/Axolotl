@@ -27,6 +27,9 @@
     <a href="https://cnb.cool/axlmc/Axolotl">
       <img src="https://img.shields.io/badge/CNB-Mirror-00c2ff?style=for-the-badge&logo=cloud&logoColor=white" alt="CNB Mirror" />
     </a>
+    <a href="./DECLAUDE.md">
+      <img src="https://raw.githubusercontent.com/delip/declauded/main/declauded-large.svg" alt="declauded" height="20">
+    </a>
   </p>
 
   <p>

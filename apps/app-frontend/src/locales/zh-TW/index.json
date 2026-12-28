@@ -10427,6 +10427,9 @@
   "minecraft-account.add-third-party-account": {
     "message": "新增第三方帳號"
   },
+  "minecraft-account.copied-uuid": {
+    "message": "已複製 UUID"
+  },
   "minecraft-account.copy-uuid": {
     "message": "複製 UUID"
   },

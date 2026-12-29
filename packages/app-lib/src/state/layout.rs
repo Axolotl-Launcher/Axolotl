@@ -15,6 +15,8 @@ pub(crate) const TELEMETRY: &str = "data/telemetry/telemetry.json";
 pub(crate) const MEDIA: &str = "data/media/media.json";
 pub(crate) const INSTANCE_GROUPS: &str = "data/groups/instance_groups.json";
 pub(crate) const FAVORITE_GROUPS: &str = "data/groups/favorite_groups.json";
+pub(crate) const CONTENT_BASELINES: &str =
+    "data/user-state/content-baselines.json";
 pub(crate) const SYNC_ROOT: &str = "data/sync";
 pub(crate) const SYNC_AUTHORITY: &str = "data/sync/authority.json";
 pub(crate) const SYNC_PENDING: &str = "data/sync/pending.json";

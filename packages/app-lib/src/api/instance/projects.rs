@@ -696,6 +696,7 @@ pub async fn update_managed_modrinth_version(
         }
     };
 
+    super::content_baselines::record_before_update(&metadata.instance.id).await;
     crate::install::install_pack_to_existing_instance(
         metadata.instance.id,
         crate::api::pack::install_from::CreatePackLocation::FromVersionId {

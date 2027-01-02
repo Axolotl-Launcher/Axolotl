@@ -91,7 +91,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     inherit pname version src;
     pnpm = pnpm_10_33_2;
     fetcherVersion = 4;
-    hash = "sha256-jlXtVzukhYUqUVmvHyutMQS5f2xd8a+Ed7vtyF/4MLA=";
+    hash = "sha256-vb1xR8NbR3kzFt5PKbeV89p++Me8pHGO93SPkyEvd1c=";
   };
   # Gradle
   gradleFlags = [
